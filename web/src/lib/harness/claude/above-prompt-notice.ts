@@ -23,9 +23,8 @@
 // either.
 
 import { lineText, type StyledLine } from "../../blocks";
-import { readCuesFor } from "../../surface/cues";
+import { noticeOver, readCuesFor } from "../../surface/cues";
 import { findInputFrame } from "../../surface/frame";
-import { readAboveNotice } from "../../surface/notice";
 import type { MenuModel } from "../menu-model";
 import { extractInputDraft, inputBoxTail } from "./chrome";
 import { CLAUDE_IDLE } from "./markers";
@@ -58,7 +57,8 @@ export function detectAbovePromptNotice(lines: StyledLine[]): AbovePromptNoticeR
   const frame = findInputFrame(lines, CLAUDE_IDLE);
   if (frame === null) return null;
   const texts = lines.map(lineText);
-  const notice = readAboveNotice(texts, frame.top, CLAUDE_IDLE.notices ?? [], CLAUDE_IDLE.noticeGaps ?? []);
+  // Read as every cue read and the bridge read it: a glyph-less head whose own rows read as a dialog is no notice.
+  const notice = noticeOver(texts, frame, CLAUDE_IDLE);
   if (notice === null) return null;
   // A dialog stacked over the notice holds the keys (the bridge reads the screen `unreadable`): no card.
   if (readCuesFor(lines, frame, CLAUDE_IDLE).strength === "strong") return null;

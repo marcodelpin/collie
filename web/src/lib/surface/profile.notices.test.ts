@@ -1,0 +1,89 @@
+// The `idle.notices` block of a harness profile (ADR 0109), kept beside profile.test.ts because that file
+// sits at the test file size cap (scripts/test-file-size.test.ts).
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { asJsonObject, parseJsonObject, type JsonObject, type JsonValue } from "../json";
+import { parseProfile, ProfileError } from "./profile";
+
+const PROFILES_DIR = join(import.meta.dirname, "profiles");
+
+function rawOf(id: string): JsonObject {
+  const raw = parseJsonObject(readFileSync(join(PROFILES_DIR, `${id}.json`), "utf8"));
+  if (raw === undefined) throw new Error(`${id}.json is not a JSON object`);
+  return raw;
+}
+
+/** Set (or, with undefined, delete) the value at a path of keys inside a parsed profile. */
+function change(raw: JsonObject, path: readonly (string | number)[], value: JsonValue | undefined): JsonObject {
+  const copy: JsonObject = JSON.parse(JSON.stringify(raw));
+  let node: JsonValue | undefined = copy;
+  for (const key of path.slice(0, -1)) {
+    node = Array.isArray(node) ? node[Number(key)] : asJsonObject(node)?.[String(key)];
+  }
+  const last = path.at(-1)!;
+  if (Array.isArray(node)) node[Number(last)] = value ?? null;
+  else if (value === undefined) delete asJsonObject(node)![String(last)];
+  else asJsonObject(node)![String(last)] = value;
+  return copy;
+}
+
+/** The error a bad file raises, so a test can read the path. */
+function failure(raw: JsonValue): ProfileError {
+  try {
+    parseProfile(raw);
+  } catch (error) {
+    if (error instanceof ProfileError) return error;
+    throw error;
+  }
+  throw new Error("parseProfile accepted a bad profile");
+}
+
+const rawClaude = (): JsonObject => rawOf("claude");
+const rawOpencode = (): JsonObject => rawOf("opencode");
+
+describe("the notice heads of a profile (idle.notices)", () => {
+  it("checks the notice heads: each compiles and none matches a blank row", () => {
+    expect(failure(change(rawClaude(), ["idle", "notices", 0, "head"], "[unclosed")).path).toBe("idle.notices[0].head");
+    expect(failure(change(rawClaude(), ["idle", "notices", 0, "head"], "^\\s*$")).path).toBe("idle.notices[0].head");
+    expect(failure(change(rawClaude(), ["idle", "notices"], "no list")).path).toBe("idle.notices");
+    expect(failure(change(rawClaude(), ["idle", "notices", 0], "no object")).path).toBe("idle.notices[0]");
+    expect(parseProfile(rawClaude()).idle.notices).toEqual([
+      { head: "^\u2726 (?:Heads up|You should know) \u00b7(?:\\s|$)", body: true },
+      { head: "^ {2}(?:Heads up|You should know) \u00b7(?:\\s|$)", keyRow: "^ {2}1: Learn more {2,}2: Kn[eo]w this already {2,}0: Dismiss$" },
+      { head: "^[\u25cf\u23fa] How is Claude doing this session\\? \\(optional\\)$" },
+      { head: "^[\u25cf\u23fa] Can Anthropic look at your session transcript to help us improve Claude Code\\?$", letters: true },
+      { head: "^\u2726 Dismissed\\.(?=\\s|$)" },
+    ]);
+    expect(parseProfile(rawOpencode()).idle.notices).toBeUndefined();
+  });
+
+  it("accepts `body: true` on a notice head and rejects any other value", () => {
+    expect(parseProfile(change(rawClaude(), ["idle", "notices", 2, "body"], true)).idle.notices?.[2]).toEqual({
+      head: "^[\u25cf\u23fa] How is Claude doing this session\\? \\(optional\\)$",
+      body: true,
+    });
+    for (const bad of [false, "true", 1, null, {}]) {
+      expect(failure(change(rawClaude(), ["idle", "notices", 0, "body"], bad)).path, JSON.stringify(bad)).toBe("idle.notices[0].body");
+    }
+  });
+
+  it("accepts `letters: true` on a notice head and rejects any other value", () => {
+    expect(parseProfile(change(rawClaude(), ["idle", "notices", 2, "letters"], true)).idle.notices?.[2]).toEqual({
+      head: "^[\u25cf\u23fa] How is Claude doing this session\\? \\(optional\\)$",
+      letters: true,
+    });
+    for (const bad of [false, "true", 1, null, {}]) {
+      expect(failure(change(rawClaude(), ["idle", "notices", 0, "letters"], bad)).path, JSON.stringify(bad)).toBe("idle.notices[0].letters");
+    }
+  });
+
+  it("accepts a `keyRow` pattern on a notice head that names neither `body` nor `letters`", () => {
+    expect(parseProfile(rawClaude()).idle.notices?.[1]?.keyRow).toBe("^ {2}1: Learn more {2,}2: Kn[eo]w this already {2,}0: Dismiss$");
+    for (const bad of ["[unclosed", "^\\s*$", 1, null]) {
+      expect(failure(change(rawClaude(), ["idle", "notices", 1, "keyRow"], bad)).path, JSON.stringify(bad)).toBe("idle.notices[1].keyRow");
+    }
+    expect(failure(change(rawClaude(), ["idle", "notices", 1, "body"], true)).path).toBe("idle.notices[1].keyRow");
+    expect(failure(change(rawClaude(), ["idle", "notices", 1, "letters"], true)).path).toBe("idle.notices[1].keyRow");
+  });
+});

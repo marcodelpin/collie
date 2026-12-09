@@ -3347,6 +3347,22 @@
   "frame": null
  },
  {
+  "fixture": "claude--v2340-heads-up-no-glyph--w234.txt",
+  "frame": {
+   "top": 64,
+   "prompt": 65,
+   "bottom": 66,
+   "label": null,
+   "text": "",
+   "placeholder": false,
+   "status": {
+    "first": 67,
+    "last": 70
+   },
+   "footer": null
+  }
+ },
+ {
   "fixture": "claude--wizard-multiselect-checked.txt",
   "frame": null
  },
