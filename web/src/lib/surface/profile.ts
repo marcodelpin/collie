@@ -153,6 +153,15 @@ export interface NoticeHead {
    * reader takes lettered keys under this head and no other, and digits under it no more. Optional.
    */
   readonly letters?: true;
+  /**
+   * A regular expression source for the one key row a head too plain to stand alone stands over
+   * (Claude Code 2.1.340's `Heads up` head with no glyph, a row any transcript could print), matched
+   * with its trailing spaces cut. Such a notice is read only where that row stands right over one blank row
+   * and the box's top edge, and only that row is left out of the cue reads: the head and its
+   * continuation rows keep every cue they raise (surface/notice.ts). Not with `body` or `letters`.
+   * Optional.
+   */
+  readonly keyRow?: string;
 }
 
 /** A named row under the box (`idle.volatile.below.footerRows`). */
@@ -1623,7 +1632,7 @@ function popupRows(value: JsonValue): PopupRows {
   if (rules.length === 0) fail(`${path}.rules`, "must name at least one rule");
   return { submitIgnores: true, maxRows, rules };
 }
-/** `idle.notices`: each an object whose head pattern compiles and cannot match a blank row, and whose `body` and `letters`, when named, are true. */
+/** `idle.notices`: each an object whose head pattern compiles and cannot match a blank row, whose `body` and `letters`, when named, are true, and whose `keyRow`, when named, compiles, cannot match a blank row and stands alone. */
 function parseNotices(value: JsonValue | undefined): NoticeHead[] {
   const path = "idle.notices";
   return list(value, path).map((item, i) => {
@@ -1633,6 +1642,12 @@ function parseNotices(value: JsonValue | undefined): NoticeHead[] {
     if (head.test("") || head.test(" ")) fail(`${at}.head`, "must not match a blank row");
     if (node.body !== undefined && node.body !== true) fail(`${at}.body`, "must be true when named");
     if (node.letters !== undefined && node.letters !== true) fail(`${at}.letters`, "must be true when named");
+    if (node.keyRow !== undefined) {
+      const keyRow = pattern(node.keyRow, `${at}.keyRow`);
+      if (keyRow.test("") || keyRow.test(" ")) fail(`${at}.keyRow`, "must not match a blank row");
+      if (node.body !== undefined || node.letters !== undefined) fail(`${at}.keyRow`, "must not stand beside body or letters");
+      return { head: head.source, keyRow: keyRow.source };
+    }
     if (node.body === true && node.letters === true) return { head: head.source, body: true, letters: true };
     if (node.body === true) return { head: head.source, body: true };
     if (node.letters === true) return { head: head.source, letters: true };

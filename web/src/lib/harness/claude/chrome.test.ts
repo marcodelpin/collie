@@ -1134,6 +1134,9 @@ describe("real corpus — pinned so any change to the walk shows up as a diff", 
     { fixture: "v2304-heads-up-dismissed-after-explain--w65", statusRows: 2, draft: null, stripped: 6 },
     { fixture: "v2304-heads-up-explained--w135", statusRows: 2, draft: null, stripped: 6 },
     { fixture: "v2304-heads-up-explained--w65", statusRows: 2, draft: null, stripped: 6 },
+    // The glyph-less Heads up of 2.1.340 (derived): an empty box over three statusline rows and the mode row,
+    // and the read's trailing empty row.
+    { fixture: "v2340-heads-up-no-glyph--w234", statusRows: 4, draft: null, stripped: 9 },
     // The fix rig's 120 x 36 Herdr pane (captured 2026-10-17): an empty box on a screen whose rows reach
     // the bottom, and the same pane with the list under the box, blank rows under the list.
     { fixture: "v2302-idle-full-screen--w120--h36", statusRows: 1, draft: null, stripped: 5 },

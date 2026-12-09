@@ -207,6 +207,8 @@ describe("parity with the old walk on the real corpus", () => {
     "claude--v2304-heads-up-dismissed-after-explain--w65.txt",
     "claude--v2304-heads-up-explained--w135.txt",
     "claude--v2304-heads-up-explained--w65.txt",
+    // The glyph-less Heads up of 2.1.340 (derived): the box stands under it.
+    "claude--v2340-heads-up-no-glyph--w234.txt",
     // The notice over the agents panel at 69 columns (derived from a bridge read): the box stands.
     "claude--v2302-notice-over-agents-panel--w69.txt",
     // The fix rig's Herdr pane, 120 x 36 (captured 2026-10-17): a screen whose rows reach the bottom

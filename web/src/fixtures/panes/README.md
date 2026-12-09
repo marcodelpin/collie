@@ -2852,6 +2852,14 @@ captured.
 | `claude--v2304-heads-up-explained--w135.txt` | After **Learn more**: the `✦ Heads up · ` head and one continuation row, a blank row, the explanation (a title row and `  - ` bullets, a wrapped bullet indented by four), a blank row, the key row `  1: Understood   2: Chat in main session   0: Dismiss`, a blank row, then the empty box |
 | `claude--v2304-heads-up-explained--w65.txt` | The same at 65 columns: the head and three continuation rows, a blank row, sixteen rows of explanation, a blank row and the key row. The box holds Claude Code's dim prompt suggestion |
 
+## Heads up without its glyph, 2.1.340, derived
+
+**Derived** from a plain-text `herdr pane read --source visible` of an idle Claude Code 2.1.340 pane on 2026-12-09, 234 columns, no SGR bytes. Every word of the transcript, of the notice's text after `Heads up` and its separator, and of the three statusline rows was replaced by a neutral word of the same length; every space, row and row width is kept. Claude Code's own rows are as captured: the turn-end lines, `Ran N shell commands`, the `[-]` row, the key row, the box and the mode row
+
+| Fixture | State / what's in it |
+|---|---|
+| `claude--v2340-heads-up-no-glyph--w234.txt` | The offer with **no** star glyph: the head row, `Heads up`, its separator and the text, indented by two spaces like its key row, the key row `  1: Learn more   2: Knew this already   0: Dismiss`, one blank row, then the empty box over three statusline rows and the mode row. Before the fix the key row read as a single-key prompt and every send was refused with `modal: "unreadable"`. Reads idle, `modal: "none"`, box empty, and lifts the notice card with keys 1, 2 and 0; only the key row is left out of the cue reads (ADR 0109, addendum 2026-12-09) |
+
 ## Cursor CLI input box (captured 2026-10-17, Cursor CLI 2026.10.14 and 2026.10.16, Herdr)
 
 Read through `GET /api/pane/:id` with `scripts/capture-fixture.sh` from a throwaway pane in

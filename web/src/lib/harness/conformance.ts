@@ -216,6 +216,11 @@ const LETTERED_HEADS = [...loadProfiles().values()].flatMap((profile) =>
   (profile.idle.notices ?? []).filter((notice) => notice.letters === true).map((notice) => new RegExp(notice.head, "u")),
 );
 
+/** The notice heads a profile gives a `keyRow`: a card lifted off one of them printed its keys on its last row alone. */
+const KEY_ROW_HEADS = [...loadProfiles().values()].flatMap((profile) =>
+  (profile.idle.notices ?? []).filter((notice) => notice.keyRow !== undefined).map((notice) => new RegExp(notice.head, "u")),
+);
+
 /** A keyed item as a row prints it: a letter or a digit after a space, the row's start or a separator glyph, then a colon or a parenthesis. */
 const PRINTED_KEY = /(?:^|[\s|│·•])([A-Za-z0-9])[:)]/gu;
 
@@ -223,9 +228,13 @@ const PRINTED_KEY = /(?:^|[\s|│·•])([A-Za-z0-9])[:)]/gu;
  * The keys a notice card's trailing key block printed, top row first: walking up from the card's last
  * row, each row while it holds a printed key. When every row under the head holds one, the head row's
  * keys printed after the card's title count too (an inline head, `✦ Dismissed.   1: …`).
+ *
+ * A card lifted off a head with a `keyRow` printed its keys on its last row alone, so its other rows
+ * are prose and a key-shaped word there (`See step 4:`, `C:`) is no key.
  */
-function printedNoticeKeys(rows: readonly string[], title: string): string[] {
+export function printedNoticeKeys(rows: readonly string[], title: string): string[] {
   const keyed = (text: string): string[] => [...text.matchAll(PRINTED_KEY)].map((m) => m[1]!);
+  if (KEY_ROW_HEADS.some((pattern) => pattern.test(rows[0]!.trimEnd()))) return keyed(rows.at(-1)!);
   const keys: string[][] = [];
   for (let row = rows.length - 1; row > 0; row--) {
     const found = keyed(rows[row]!);

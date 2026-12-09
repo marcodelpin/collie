@@ -322,7 +322,7 @@ import { inputFrameOf, surfaceOfScreen } from "../../web/src/lib/surface/fold.ts
 import { boxInk, findInputFrame, readIsUnstyled, rowText, spanInk, type Frame, type FrameRow } from "../../web/src/lib/surface/frame.ts";
 import { CODE_REJECTED_PLAIN, fieldShows, rejectionDetail, signInRejections } from "../../web/src/lib/surface/secret-field.ts";
 import { liftAsk, liftDialog, readerBlocks } from "../../web/src/lib/surface/lift.ts";
-import type { AboveNotice } from "../../web/src/lib/surface/notice.ts";
+import { noticeCueRows, type AboveNotice } from "../../web/src/lib/surface/notice.ts";
 import type { CommandListRows, FooterRow, OtherScreenRow, Profile, ProfileMatch, QueuedRow, SteerWitness } from "../../web/src/lib/surface/profile.ts";
 import {
   offersFor,
@@ -2395,7 +2395,11 @@ function menuBoxOf(snap: Snap, turnRows: readonly string[] = []): MenuBox | null
   if (frame === null || (surface.modal !== "none" && surface.modal !== "unknown")) return null;
   const skip = new Set<number>();
   for (let i = frame.interior.first; i <= frame.interior.last; i++) skip.add(i);
-  if (snap.notice !== null) for (let i = snap.notice.first; i <= snap.notice.end; i++) skip.add(i);
+  // A notice under a head with a `keyRow` leaves only its key row out, as the cue reads do (noticeCueRows).
+  if (snap.notice !== null) {
+    const span = noticeCueRows(snap.notice);
+    for (let i = span.first; i <= span.last; i++) skip.add(i);
+  }
   for (const hit of frame.volatile.named) skip.add(hit.row);
   if (surface.turn === "running") for (const i of turnStatusRows(snap.texts, frame, turnRows)) skip.add(i);
   return { top: frame.top, skip };

@@ -968,11 +968,13 @@ export function ghostSuggestion(frame: Frame | null, idle: IdleProfile): string 
 /**
  * The volatile band above a box whose top edge is `top`: up to `volatile.above.maxRows` rows, counted up
  * from the first row of a notice the profile names over the box (`idle.notices`) when one stands there,
- * so the notice's own rows never fill the band and a dialog drawn above it is still read.
+ * so the notice's own rows never fill the band and a dialog drawn above it is still read. A notice read
+ * under a head with a `keyRow` leaves only its key row out of the cue reads, so its head is read as any
+ * row is: the band counts up from the box, as it does with no notice.
  */
 function bandAbove(texts: readonly string[], top: number, idle: IdleProfile): { first: number; last: number } | null {
   const notice = readAboveNotice(texts, top, idle.notices ?? [], idle.noticeGaps ?? []);
-  const from = notice === null ? top : notice.first;
+  const from = notice === null || notice.keyRowOnly === true ? top : notice.first;
   const aboveRows = Math.min(idle.volatile.above.maxRows, from);
   return aboveRows > 0 ? { first: from - aboveRows, last: top - 1 } : null;
 }
