@@ -45,7 +45,7 @@ import { commandListNear, edgeRunListRow, openedByText, pointsAt, type CommandLi
 import { popupUnder, type PopupRead } from "./popup";
 import { promptDraft, rowText, type Frame, type FrameRow, type IdleProfile, type RowSpan } from "./frame";
 import { isSingleKeyRow } from "./key-row";
-import { readAboveNotice, type AboveNotice } from "./notice";
+import { noticeCueRows, readAboveNotice, type AboveNotice } from "./notice";
 import type { CommandListRows } from "./profile";
 import { shortHash } from "./surface";
 
@@ -575,10 +575,19 @@ function withoutOwnPrompt(rows: readonly FrameRow[], frame: Frame): readonly Fra
 /**
  * The notice the profile names over a found frame's top edge (`idle.notices`, {@link readAboveNotice}),
  * or null. Every cue read takes it ({@link readCues}) and leaves its rows out: the box keeps its keys.
+ *
+ * A notice read under a head with a `keyRow` leaves only its key row out, so every read still sees its
+ * head and continuation rows. Those rows must also not read as a dialog to the strictest reader, the
+ * no-frame cluster's (overlay shapes included, such as a title row that names only `Esc`): a strong
+ * cue there makes no notice, and the key row stays a single-key prompt. This only ever refuses more.
  */
 export function noticeOver(texts: readonly string[], frame: Frame | null, idle: IdleProfile | null): AboveNotice | null {
   if (frame === null || idle === null) return null;
-  return readAboveNotice(texts, frame.top, idle.notices ?? [], idle.noticeGaps ?? []);
+  const notice = readAboveNotice(texts, frame.top, idle.notices ?? [], idle.noticeGaps ?? []);
+  if (notice?.keyRowOnly !== true) return notice;
+  const own = Array.from({ length: notice.last - notice.first }, (_, i) => notice.first + i);
+  const found = cuesIn(texts, own, true);
+  return strengthOf(found.cues, found) === "strong" ? null : notice;
 }
 
 /**
@@ -751,11 +760,12 @@ function withoutPromptGlyph(rows: readonly FrameRow[], frame: Frame, idle: IdleP
  * The modal cues on a screen read. `frame` is the input frame the profile found, or null: a screen
  * with no profile, or one whose frame the profile did not find, gets the no-frame cluster. `notice` is
  * the notice over the box ({@link noticeOver}), indexed as `rows` are, or null when these rows hold
- * none: its rows down to the box (`first` to `end`, a gap row included) are read as blank, so its key
- * row is never a single-key prompt.
+ * none: its rows down to the box (`first` to `end`, a gap row included), or its key row alone under a
+ * head with a `keyRow` ({@link noticeCueRows}), are read as blank, so its key row is never a single-key
+ * prompt.
  */
 export function readCues(allRows: readonly FrameRow[], frame: Frame | null, notice: AboveNotice | null): CueRead {
-  const rows = withoutSpan(allRows, notice === null ? null : { first: notice.first, last: notice.end });
+  const rows = withoutSpan(allRows, notice === null ? null : noticeCueRows(notice));
   const texts = rows.map(rowText);
   const tail = tailCluster(texts);
   const hash = shortHash(tail.map((i) => texts[i]!.trimEnd()).join("\n"));

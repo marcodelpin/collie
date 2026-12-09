@@ -10,6 +10,7 @@ import {
   describeAdapterConformance,
   isValidHerdrKey,
   printedKeys,
+  printedNoticeKeys,
   unprintedKeys,
 } from "./conformance";
 import { adapterFor, registeredAgents } from "./registry";
@@ -495,6 +496,31 @@ describe("the unprinted key exceptions (ADR 0151 rule 3)", () => {
     expect([...f.harnesses].toSorted()).toEqual(declaring.toSorted());
     const keys = new Set(declaring.map((agent) => adapterFor(agent)!.cancelKey!));
     expect([...f.keys].toSorted()).toEqual([...keys].toSorted());
+  });
+});
+
+// The glyph-less Heads up of Claude Code 2.1.340 prints its keys on its key row alone, so a key-shaped
+// word in its tip (`See step 4:`, a title wrapped before `C: on this machine.`) is prose, not a key
+// (reviews r1 P3, r2 P3, r3 P3).
+describe("printedNoticeKeys (the keys a notice card's rows printed)", () => {
+  const keys = "  1: Learn more   2: Knew this already   0: Dismiss";
+
+  it("reads a glyph-less card's keys off its key row alone, whatever its head says", () => {
+    const title = "Heads up \u00b7 See step 4: the tip names a step";
+    expect(printedNoticeKeys([`  ${title}`, keys], title)).toEqual(["1", "2", "0"]);
+  });
+
+  it("reads a glyph-less card's keys off its key row alone, whatever its wrapped rows say", () => {
+    const title = "Heads up \u00b7 The tip wraps, and its last row says See step 4: the end";
+    expect(printedNoticeKeys(["  Heads up \u00b7 The tip wraps, and", "  its last row says See step 4: the end", keys], title)).toEqual(["1", "2", "0"]);
+    const drive = "Heads up \u00b7 A cleanup task deletes everything on drive C: on this machine.";
+    expect(printedNoticeKeys(["  Heads up \u00b7 A cleanup task deletes everything on drive", "  C: on this machine.", keys], drive)).toEqual(["1", "2", "0"]);
+  });
+
+  it("reads a starred head and an inline head as before", () => {
+    const title = "Heads up \u00b7 See step 4: the tip names a step";
+    expect(printedNoticeKeys([`\u2726 ${title}`, keys], title)).toEqual(["1", "2", "0"]);
+    expect(printedNoticeKeys(["\u2726 Dismissed.   1: That was helpful   2: Not relevant", "  0: Dismiss"], "Dismissed.")).toEqual(["1", "2", "0"]);
   });
 });
 

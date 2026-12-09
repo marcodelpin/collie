@@ -1470,6 +1470,11 @@
    "version": "2.1.336",
    "state": "dialog"
   },
+  "claude--v2340-heads-up-no-glyph--w234.txt": {
+   "harness": "claude",
+   "version": "2.1.340",
+   "state": "idle"
+  },
   "claude--v2302-preview-wrapped-rule--w141.txt": {
    "harness": "claude",
    "version": "2.1.302",

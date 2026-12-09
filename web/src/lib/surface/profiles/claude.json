@@ -111,6 +111,7 @@
     ],
     "notices": [
       { "head": "^✦ (?:Heads up|You should know) ·(?:\\s|$)", "body": true },
+      { "head": "^ {2}(?:Heads up|You should know) \u00b7(?:\\s|$)", "keyRow": "^ {2}1: Learn more {2,}2: Kn[eo]w this already {2,}0: Dismiss$" },
       { "head": "^[●⏺] How is Claude doing this session\\? \\(optional\\)$" },
       { "head": "^[●⏺] Can Anthropic look at your session transcript to help us improve Claude Code\\?$", "letters": true },
       { "head": "^✦ Dismissed\\.(?=\\s|$)" }

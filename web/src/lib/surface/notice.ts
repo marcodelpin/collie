@@ -19,6 +19,14 @@
 // `letters` head) and a label, a
 // head the profile does not name, returns null, and the modal cues then read the rows as they always do.
 //
+// A head the profile gives a `keyRow` (a head too plain to stand alone: a `Heads up` head drawn with no
+// glyph, indented by two spaces) is read only when no other head reads, and in one shape only: the
+// head, up to three continuation rows, then the one key row that pattern matches, standing right over
+// one blank row and the box's top edge. Such a notice is marked `keyRowOnly`: the cue reads leave out
+// its key row and nothing else ({@link noticeCueRows}), so a cue on its head, on a continuation row or
+// anywhere around it is read as it would be with no notice there (and cues.ts `noticeOver` reads no
+// notice at all where its head and continuation rows read as a dialog to the no-frame reader).
+//
 // Pure, and it names no harness (no-harness-names.test.ts): the head comes from the profile.
 
 import { isSingleKeyRow, keyRowItems } from "./key-row";
@@ -61,6 +69,16 @@ export interface AboveNotice {
   readonly keys: readonly NoticeKey[];
   /** The rows between the continuation rows and the key block under a `body` head, blank rows at both edges left out; null when there are none. */
   readonly body: { readonly first: number; readonly last: number } | null;
+  /** Read under a head the profile gives a `keyRow`: only the key row (`last`) is the notice's to the cue reads. */
+  readonly keyRowOnly?: true;
+}
+
+/**
+ * The rows of a notice every cue read leaves out: its key row alone for a notice read under a `keyRow`
+ * head, else the head down to the last row over the box (`first` to `end`, a gap row included).
+ */
+export function noticeCueRows(notice: AboveNotice): { readonly first: number; readonly last: number } {
+  return notice.keyRowOnly === true ? { first: notice.last, last: notice.last } : { first: notice.first, last: notice.end };
 }
 
 /** The rows between a head and its key block, read. */
@@ -71,6 +89,31 @@ interface Span {
 
 const compiled = new WeakMap<readonly NoticeHead[], readonly RegExp[]>();
 const compiledGaps = new WeakMap<readonly string[], readonly RegExp[]>();
+
+/** A head the profile gives a `keyRow`, compiled: the head row's pattern and its key row's. */
+interface KeyRowHead {
+  readonly head: RegExp;
+  readonly keyRow: RegExp;
+}
+
+/** A profile's notice heads split: the heads read in every shape, and the heads read over their key row only. */
+interface SplitHeads {
+  readonly heads: readonly NoticeHead[];
+  readonly keyRowHeads: readonly KeyRowHead[];
+}
+
+const split = new WeakMap<readonly NoticeHead[], SplitHeads>();
+
+function splitHeads(notices: readonly NoticeHead[]): SplitHeads {
+  const known = split.get(notices);
+  if (known !== undefined) return known;
+  const read: SplitHeads = {
+    heads: notices.filter((notice) => notice.keyRow === undefined),
+    keyRowHeads: notices.flatMap((notice) => (notice.keyRow === undefined ? [] : [{ head: new RegExp(notice.head, "u"), keyRow: new RegExp(notice.keyRow, "u") }])),
+  };
+  split.set(notices, read);
+  return read;
+}
 
 function headPatterns(notices: readonly NoticeHead[]): readonly RegExp[] {
   const known = compiled.get(notices);
@@ -222,9 +265,48 @@ function headedNotice(
 /**
  * The notice whose key block stands over the box's top edge `boxTop`, with only blank rows and rows a
  * pattern of `gaps` matches between, or null when the rows there are not exactly a notice the profile
- * names.
+ * names. The heads with a `keyRow` are read only when no other head reads ({@link keyRowNotice}).
  */
 export function readAboveNotice(texts: readonly string[], boxTop: number, notices: readonly NoticeHead[], gaps: readonly string[]): AboveNotice | null {
+  const { heads, keyRowHeads } = splitHeads(notices);
+  return headedAbove(texts, boxTop, heads, gaps) ?? keyRowNotice(texts, boxTop, keyRowHeads);
+}
+
+/**
+ * The notice under a head the profile gives a `keyRow`, in its one shape: from the top, the head, up to
+ * {@link MAX_CONTINUATION_ROWS} continuation rows, the one key row the head's `keyRow` matches, one blank
+ * row, then the box's top edge `boxTop`. The head is the topmost row of the run of continuation rows over
+ * the key row that the head pattern matches, so a title that wraps onto a row that begins like a head
+ * keeps its first row. A row of that run that reads as a key row ends it. Null for any other shape: a
+ * gap row, a second blank row, a wrapped key block, a key row with any other item.
+ */
+function keyRowNotice(texts: readonly string[], boxTop: number, heads: readonly KeyRowHead[]): AboveNotice | null {
+  const last = boxTop - 2;
+  if (heads.length === 0 || last < 1 || texts[boxTop - 1]!.trim().length > 0) return null;
+  const keyLine = texts[last]!.trimEnd();
+  const items = keyItems(keyLine, false);
+  const keys = items === null ? null : blockKeys([items], false);
+  if (keys === null) return null;
+  for (const { head, keyRow } of heads) {
+    if (!keyRow.test(keyLine)) continue;
+    let first = -1;
+    for (let row = last - 1; row >= 0 && last - row <= MAX_CONTINUATION_ROWS + 1; row--) {
+      const text = texts[row]!.trimEnd();
+      if (!CONTINUATION.test(text) || isSingleKeyRow(text)) break;
+      if (head.test(text)) first = row;
+    }
+    if (first < 0) continue;
+    const text = texts
+      .slice(first, last)
+      .map((row) => row.trim())
+      .join(" ");
+    return { first, last, end: boxTop - 1, text, keys, body: null, keyRowOnly: true };
+  }
+  return null;
+}
+
+/** {@link readAboveNotice} under the heads with no `keyRow`. */
+function headedAbove(texts: readonly string[], boxTop: number, notices: readonly NoticeHead[], gaps: readonly string[]): AboveNotice | null {
   if (notices.length === 0) return null;
   const last = lastRowOver(texts, boxTop, gaps);
   if (last < 1) return null;
