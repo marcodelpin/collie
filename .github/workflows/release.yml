@@ -18,6 +18,10 @@ name: Release
 on:
   push:
     tags: ["v*.*.*"]
+  # Fork-only (marcodelpin/collie): pushes do not start workflows on this fork, so a release is
+  # started by hand on the tag (`gh workflow run release.yml --ref vX.Y.Z-edge.N`), and github.ref_name
+  # is then the tag, as on a push.
+  workflow_dispatch:
 
 permissions:
   contents: write # create the release
@@ -69,7 +73,10 @@ jobs:
           while :; do
             # `event=push` only: CI runs the push event on main, and a pull_request run for the
             # same head sha tests a merge ref, so it does not prove main.
-            runs="$(gh api "repos/$REPO/actions/workflows/ci.yml/runs?head_sha=$SHA&event=push&per_page=20")"
+            # Fork-only (marcodelpin/collie): pushes start no workflow here, so CI is started by hand;
+            # a workflow_dispatch run on the commit is accepted beside a push run, never a PR run.
+            runs="$(gh api "repos/$REPO/actions/workflows/ci.yml/runs?head_sha=$SHA&per_page=50" \
+              | jq '{workflow_runs: [.workflow_runs[] | select(.event == "push" or .event == "workflow_dispatch")]}')"
             total="$(jq '.workflow_runs | length' <<<"$runs")"
             success="$(jq '[.workflow_runs[] | select(.conclusion == "success")] | length' <<<"$runs")"
             pending="$(jq '[.workflow_runs[] | select(.status == "queued" or .status == "in_progress" or .status == "pending" or .status == "waiting")] | length' <<<"$runs")"
