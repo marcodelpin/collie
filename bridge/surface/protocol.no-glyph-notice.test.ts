@@ -18,8 +18,14 @@ const SURVEY = "\u25cf How is Claude doing this session? (optional)";
 /** The probe path's version (provisional under the test range) and a verified one, the rig's default. */
 const VERSIONS = ["2.1.340", undefined] as const;
 
+/** The capture's rows and the index of its head row. */
+interface CaptureRows {
+  readonly rows: string[];
+  readonly head: number;
+}
+
 /** The capture's rows, its head row checked. */
-function captureRows(): { rows: string[]; head: number } {
+function captureRows(): CaptureRows {
   const rows = fixture(NO_GLYPH).split("\n");
   const head = rows.indexOf(HEAD);
   expect(head).toBeGreaterThan(0);
@@ -38,7 +44,9 @@ function replay(notice: readonly string[], first = false): string {
 async function expectClosed(screen: string, label: string): Promise<void> {
   for (const version of VERSIONS) {
     const at = `${label} ${version ?? "verified"}`;
-    const captured = rig({ pane: still(screen), ...(version === undefined ? {} : { version }) });
+    const options: NonNullable<Parameters<typeof rig>[0]> = { pane: still(screen) };
+    if (version !== undefined) options.version = version;
+    const captured = rig(options);
     const sent = await captured.send("hello");
     expect(sent.surface?.modal, at).toBe("unreadable");
     expect(sent.receipt?.outcome, at).toBe("refused");
