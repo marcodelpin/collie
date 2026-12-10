@@ -679,8 +679,12 @@ jobs:
             "${nv[@]}" "${previous[@]}" > "$notes"
           # The Windows block goes AFTER everything the script wrote, so the Linux and macOS part of
           # the page is byte for byte what it was. No link: the Windows docs page does not exist yet.
-          printf '\n' >> "$notes"
-          nix develop --command bun scripts/windows-asset.ts --notes "$WINDOWS_PRESENT" >> "$notes"
+          # Fork-only (marcodelpin/collie): the block names the upstream installer and guide, which
+          # install upstream's build, not this fork's, so a fork release page leaves it out.
+          if [ "$GITHUB_REPOSITORY" = "AltanS/collie" ]; then
+            printf '\n' >> "$notes"
+            nix develop --command bun scripts/windows-asset.ts --notes "$WINDOWS_PRESENT" >> "$notes"
+          fi
           echo "file=$notes" >> "$GITHUB_OUTPUT"
 
       - name: Create GitHub release
