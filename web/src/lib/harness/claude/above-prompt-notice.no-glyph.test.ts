@@ -60,7 +60,7 @@ interface Read {
 function readOf(screen: StyledLine[]): Read {
   const read = readScreen(screen, "claude", IDLE).surface.modal;
   // A lifted ask is no notice read either: name it, so it fails both expectations below.
-  const modal = typeof read === "string" ? read : "ask";
+  const modal = read === "none" || read === "unreadable" || read === "unknown" ? read : "ask";
   const cards = claudeBuildBlocks(screen).flatMap((b) => (b.kind === "menu" ? [b.menu] : []));
   return { modal, card: cards[0] ?? null, cardCount: cards.length };
 }
