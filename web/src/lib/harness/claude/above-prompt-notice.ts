@@ -23,6 +23,7 @@
 // either.
 
 import { lineText, type StyledLine } from "../../blocks";
+import { canonicalStyledLines, encodeStyledRegion } from "../../styled-region";
 import { noticeOver, readCuesFor } from "../../surface/cues";
 import { surfaceOfScreen } from "../../surface/fold";
 import { findInputFrame } from "../../surface/frame";
@@ -99,6 +100,9 @@ export function detectAbovePromptNotice(lines: StyledLine[]): AbovePromptNoticeR
       actions: notice.keys.map((key) => ({ label: key.label, keys: [key.key] })),
       nav: { upDown: false },
       signature: texts.slice(notice.first, frame.bottom + 1).join("\n"),
+      // The same rows' style, checked by the bridge at the tap: the box's faint suggestion and a typed
+      // draft of the same words differ only by style (codex collie-a99gc-r1, P1 :81).
+      styledSignature: encodeStyledRegion(canonicalStyledLines(lines.slice(notice.first, frame.bottom + 1))),
       liveBox,
     },
   };

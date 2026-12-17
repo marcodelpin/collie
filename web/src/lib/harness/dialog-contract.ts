@@ -233,6 +233,9 @@ export const DIALOG_CONTRACT: DialogContract = {
     identity: menusSameIdentity,
     signature: (m) => m.signature,
     region: (m) => m.signature,
+    // A notice card binds the region's style too (`styledSignature`): a faint suggestion in the box and a
+    // typed draft of the same words differ only there (codex collie-a99gc-r1). Other menus send none.
+    styled: (m) => m.styledSignature,
     // A menu over a live box (agy's subagent alert) ends above the box and the rows under it.
     tail: (m) => m.bindTail,
   },

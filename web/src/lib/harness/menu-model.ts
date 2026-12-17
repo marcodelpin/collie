@@ -89,6 +89,13 @@ export interface MenuModel {
    * no part of the call hides past the card's right edge. Absent: the rows pan sideways, as before.
    */
   wrapRows?: true;
+  /**
+   * The canonical styled lines of the region (`encodeStyledRegion`, ADR 0080 point 7), sent as
+   * `expected_styled` so the bridge's fresh read must match the region's style as well as its text. A
+   * notice card over a live box sets it: the box's faint suggestion and a typed draft of the same words
+   * differ only by style (codex collie-a99gc-r1). Absent: the text check alone, as before.
+   */
+  styledSignature?: string;
 }
 
 /** Whether two derivations are the SAME on-screen menu — the decisive check for a COMMITTING key.
@@ -100,7 +107,7 @@ export interface MenuModel {
 export function menusEqual(a: MenuModel, b: MenuModel): boolean {
   // A notice card over a box that now holds a draft (`liveBox.draft`): a digit would join the draft.
   if (a.liveBox?.draft === true || b.liveBox?.draft === true) return false;
-  return a.signature === b.signature && menusSameIdentity(a, b);
+  return a.signature === b.signature && a.styledSignature === b.styledSignature && menusSameIdentity(a, b);
 }
 
 /** Whether two derivations are the same menu SCREEN, ignoring which row is highlighted. The weaker
