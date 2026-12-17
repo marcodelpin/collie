@@ -71,6 +71,8 @@ describe("the notice card's key against the pane's folded Surface (codex collie-
   const PANE = "w1:p1";
   const PANES = join(import.meta.dir, "..", "web", "src", "fixtures", "panes");
   const OFFER = readFileSync(join(PANES, "claude--v2340-heads-up-no-glyph--w234.txt"), "utf8");
+  /** The follow-up whose head row holds its keys too: the card's region starts and ends its notice on one row. */
+  const ONE_ROW = readFileSync(join(PANES, "claude--v2304-heads-up-dismissed--w135.txt"), "utf8");
   const PERMISSION = readFileSync(join(PANES, "claude-lab--permission-bash--w82.txt"), "utf8");
 
   interface TapBody {
@@ -117,7 +119,7 @@ describe("the notice card's key against the pane's folded Surface (codex collie-
     return { keys: ["1"], expected_prompt: card.signature, expected_styled: card.styledSignature };
   };
 
-  for (const [name, raw] of [["the offer", OFFER], ["the Learn more view", CAPTURE]] as const) {
+  for (const [name, raw] of [["the offer", OFFER], ["the Learn more view", CAPTURE], ["a notice of one row", ONE_ROW]] as const) {
     test(`control: with no event, a tap on ${name} sends its key`, async () => {
       const r = await rig(raw);
       expect((await r.tap(cardTap(raw))).status).toBe(200);
