@@ -3363,6 +3363,22 @@
   }
  },
  {
+  "fixture": "claude--v2350-heads-up-no-glyph-update-toast--w234.txt",
+  "frame": {
+   "top": 65,
+   "prompt": 66,
+   "bottom": 67,
+   "label": "example",
+   "text": "an, example an paragraph the sample words",
+   "placeholder": true,
+   "status": {
+    "first": 68,
+    "last": 70
+   },
+   "footer": null
+  }
+ },
+ {
   "fixture": "claude--wizard-multiselect-checked.txt",
   "frame": null
  },

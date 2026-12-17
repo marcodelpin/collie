@@ -2876,6 +2876,14 @@ captured.
 |---|---|
 | `claude--v2340-heads-up-no-glyph--w234.txt` | The offer with **no** star glyph: the head row, `Heads up`, its separator and the text, indented by two spaces like its key row, the key row `  1: Learn more   2: Knew this already   0: Dismiss`, one blank row, then the empty box over three statusline rows and the mode row. Before the fix the key row read as a single-key prompt and every send was refused with `modal: "unreadable"`. Reads idle, `modal: "none"`, box empty, and lifts the notice card with keys 1, 2 and 0; only the key row is left out of the cue reads (ADR 0109, addendum 2026-12-09) |
 
+## Heads up without its glyph over the update toast, 2.1.350, derived
+
+**Derived** from an SGR read (`herdr pane read --source visible`, colours kept) of an idle Claude Code 2.1.350 pane on 2026-12-17, 234 columns, after Claude Code had updated itself. Every word outside the escape sequences, in the transcript, in the notice's text after `Heads up` and its separator, in the session name on the box's top edge, in the faint prompt suggestion and in the two statusline rows, was replaced by a neutral word of the same length; every space, glyph, colour, row and row width is kept. Claude Code's own rows are as captured: the turn-end line, the `[-]` row, the key row, the update toast, the box's edges and the mode row
+
+| Fixture | State / what's in it |
+|---|---|
+| `claude--v2350-heads-up-no-glyph-update-toast--w234.txt` | The offer with **no** star glyph, as in `claude--v2340-heads-up-no-glyph--w234.txt`, but the row between the key row and the box's top edge is not blank: it holds Claude Code's toast `✔ Update installed · /restart to apply`, right-aligned to end two columns short of the edge. The box holds only the faint prompt suggestion. Before the fix the notice went unread, the key row read as a single-key prompt and no card lifted. Reads idle, `modal: "none"`, box empty, and lifts the notice card with keys 1, 2 and 0; the key row and the toast row are left out of the cue reads (ADR 0109, addendum 2026-12-17) |
+
 ## Cursor CLI input box (captured 2026-10-17, Cursor CLI 2026.10.14 and 2026.10.16, Herdr)
 
 Read through `GET /api/pane/:id` with `scripts/capture-fixture.sh` from a throwaway pane in

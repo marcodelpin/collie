@@ -1475,6 +1475,11 @@
    "version": "2.1.340",
    "state": "idle"
   },
+  "claude--v2350-heads-up-no-glyph-update-toast--w234.txt": {
+   "harness": "claude",
+   "version": "2.1.350",
+   "state": "idle"
+  },
   "claude--v2302-preview-wrapped-rule--w141.txt": {
    "harness": "claude",
    "version": "2.1.302",
