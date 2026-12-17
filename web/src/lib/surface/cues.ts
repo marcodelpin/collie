@@ -579,7 +579,9 @@ function withoutOwnPrompt(rows: readonly FrameRow[], frame: Frame): readonly Fra
  * A notice read under a head with a `keyRow` leaves only its key row out, so every read still sees its
  * head and continuation rows. Those rows must also not read as a dialog to the strictest reader, the
  * no-frame cluster's (overlay shapes included, such as a title row that names only `Esc`): a strong
- * cue there makes no notice, and the key row stays a single-key prompt. This only ever refuses more.
+ * cue there makes no notice, and the key row stays a single-key prompt. The body rows of such a notice
+ * (its `bodyKeyRow` shape, up to seven rows of free text) are held stricter: any cue there, weak ones
+ * such as a lone `Esc to cancel` included, makes no notice. This only ever refuses more.
  */
 export function noticeOver(texts: readonly string[], frame: Frame | null, idle: IdleProfile | null): AboveNotice | null {
   if (frame === null || idle === null) return null;
@@ -587,7 +589,15 @@ export function noticeOver(texts: readonly string[], frame: Frame | null, idle: 
   if (notice?.keyRowOnly !== true) return notice;
   const own = Array.from({ length: notice.last - notice.first }, (_, i) => notice.first + i);
   const found = cuesIn(texts, own, true);
-  return strengthOf(found.cues, found) === "strong" ? null : notice;
+  if (strengthOf(found.cues, found) === "strong") return null;
+  if (notice.body === null) return notice;
+  const { first, last } = notice.body;
+  const body = cuesIn(
+    texts,
+    Array.from({ length: last - first + 1 }, (_, i) => first + i),
+    true,
+  );
+  return strengthOf(body.cues, body) === "none" ? notice : null;
 }
 
 /**

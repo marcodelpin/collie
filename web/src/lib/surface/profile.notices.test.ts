@@ -53,6 +53,7 @@ describe("the notice heads of a profile (idle.notices)", () => {
       {
         head: "^ {2}(?:Heads up|You should know) \u00b7(?:\\s|$)",
         keyRow: "^ {2}1: Learn more {2,}2: Kn[eo]w this already {2,}0: Dismiss$",
+        bodyKeyRow: "^ {2}1: Understood {2,}2: Chat in main session {2,}0: Dismiss$",
         gapToasts: ["^\u2714 Update installed \u00b7 "],
       },
       { head: "^[\u25cf\u23fa] How is Claude doing this session\\? \\(optional\\)$" },
