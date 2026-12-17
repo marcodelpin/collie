@@ -238,8 +238,9 @@ describe("MenuBlock over a notice above the box", () => {
     render(<MenuBlock menu={block.menu} lines={block.lines} onAction={onAction} />);
     await userEvent.click(screen.getByRole("button", { name: "Learn more" }));
     expect(onAction).toHaveBeenCalledWith({ keys: ["1"], nav: false });
-    await vi.waitFor(() => expect(sendKeys).toHaveBeenCalledWith("w1:p1", ["1"], undefined, block.menu.signature));
+    await vi.waitFor(() => expect(sendKeys).toHaveBeenCalledWith("w1:p1", ["1"], undefined, block.menu.signature, block.menu.styledSignature));
     expect(block.menu.signature).toContain("1: Learn more");
+    expect(block.menu.styledSignature).toBeTruthy();
   });
 
   // The card was drawn over an empty box, and a draft appeared before the tap (review F4): the fresh
@@ -324,8 +325,9 @@ describe("MenuBlock over a notice above the box", () => {
       render(<MenuBlock menu={block.menu} lines={block.lines} onAction={onAction} />);
       await userEvent.click(screen.getByRole("button", { name: "Understood" }));
       expect(onAction).toHaveBeenCalledWith({ keys: ["1"], nav: false });
-      await vi.waitFor(() => expect(sendKeys).toHaveBeenCalledWith("w1:p1", ["1"], undefined, block.menu.signature));
+      await vi.waitFor(() => expect(sendKeys).toHaveBeenCalledWith("w1:p1", ["1"], undefined, block.menu.signature, block.menu.styledSignature));
       expect(block.menu.signature).toContain("1: Understood");
+      expect(block.menu.styledSignature).toBeTruthy();
     });
   });
 });
