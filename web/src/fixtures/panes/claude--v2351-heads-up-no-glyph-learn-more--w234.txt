@@ -1,0 +1,71 @@
+     [0m[38;2;80;200;80m[48;2;2;40;0m  a +[0m[38;2;248;248;242m[48;2;2;40;0m  sentence: some-an-words:an:an.some                                                                                                                                                                                     [0m
+     [0m[38;2;80;200;80m[48;2;2;40;0m  a +[0m[38;2;248;248;242m[48;2;2;40;0m---                                                                                                                                                                                                                      [0m
+     [0m[38;2;80;200;80m[48;2;2;40;0m an +[0m[38;2;248;248;242m[48;2;2;40;0m                                                                                                                                                                                                                         [0m
+     [0m[38;2;80;200;80m[48;2;2;40;0m an +[0m[38;2;248;248;242m[48;2;2;40;0ma sample/words words sentence the example/words-sample some some `the example <some> example words` paragraph words                                                                                                      [0m
+     [0m[38;2;80;200;80m[48;2;2;40;0m an +[0m[38;2;248;248;242m[48;2;2;40;0m.the, some `words-words` the `some-the-some` paragraph an the some. the words sentence some-an-an (words the words):                                                                                                     [0m
+     [0m[38;2;80;200;80m[48;2;2;40;0m an +[0m[38;2;248;248;242m[48;2;2;40;0ma words-exam sentence example an the sentence a some sample the some the sample an the the some (words-exampl); an                                                                                                       [0m
+     [0m[38;2;80;200;80m[48;2;2;40;0m an +[0m[38;2;248;248;242m[48;2;2;40;0mexample an `example` words words sentence'a an-some example (words/the/some-some-an example), the/the example an the/the.                                                                                                [0m
+     [0m[38;2;80;200;80m[48;2;2;40;0m an +[0m[38;2;248;248;242m[48;2;2;40;0m                                                                                                                                                                                                                         [0m
+     [0m[38;2;80;200;80m[48;2;2;40;0m an +[0m[38;2;248;248;242m[48;2;2;40;0m**the:** the some-the some an the example sentence; a words-exampl an words-exam sentence words an words-examp.                                                                                                          [0m
+     [0m[38;2;80;200;80m[48;2;2;40;0m an +[0m[38;2;248;248;242m[48;2;2;40;0m**the an words:** example example+words, some the the words-exam, some sentence the words the the words-exampl (an                                                                                                       [0m
+     [0m[38;2;80;200;80m[48;2;2;40;0m an +[0m[38;2;248;248;242m[48;2;2;40;0mwords-exampl some: paragraph some some). example: [[sentence-sample-words-an-the-some-a-the-some-some]].                                                                                                                 [0m
+[0m[38;2;168;168;168m  ⎿  [0mexample [0m[1msentence/-the-sentence-an-an-some-an-some-paragraph-sample/sample/sample.an[0m [0m[38;2;78;186;101m+a[0m
+     [0m[2m the [0m - [[0m[38;2;230;219;116mexample an a words an the some words'a words-exam[0m](example-an-a-words-an-the-some-sample-words-exam.an) — sample example the, sample paragraph a
+     [0m[2m the [0m - [[0m[38;2;230;219;116man sentence example sample the example some[0m](an-sentence-example-sample-the-example-some.an) — some words sample an example; sample-sentence-words sample sample example
+     [0m[2m the [0m - [[0m[38;2;230;219;116mwords-sentence words the words-the-words some[0m](words-sentence-words-the-words-the-words-some.an) — the an the the some the; sentence _words-exam -> some-the an _some_words
+     [0m[38;2;80;200;80m[48;2;2;40;0m the +[0m[38;2;248;248;242m[48;2;2;40;0m- [[0m[38;2;230;219;116m[48;2;2;40;0ma sentence some some an example an example the words[0m[38;2;248;248;242m[48;2;2;40;0m](a-sentence-some-some-an-example-an-example-the-words.an) — words the some words sample; example words words an-some                                            [0m
+     
+[0m[38;2;255;255;255m● [0mparagraph (paragraph, paragraph, paragraph, paragraph). sample the some sample the the-some the .an, .an a an words a an .an. an the a/a the words example an words.
+
+  [0m[38;2;168;168;168mthe [0m[1m[38;2;168;168;168ma[0m[38;2;168;168;168m words example [0m
+     
+[0m[38;2;78;186;101m●[0m [0m[1mwords[0m(.the/sample-sentence/sample-the-some.an)
+[0m[38;2;168;168;168m  ⎿  [0mwords [0m[1man[0m words an [0m[1m.the/sample-sentence/sample-the-some.an[0m
+     [0m[2m  a [0mthe-some sample some, words paragraph..paragraph an sample-sample (words example; sample paragraph, some some):
+     [0m[2m  a [0m
+     [0m[2m  a [0ma. paragraph (the-words.an) words words words-an an-the-some (a sentence: words-example-samp sentence
+     [0m[2m  a    [0mwords_sentence; the/words words-exam sample words sentence sample; the-sentence some an the-example'a example).
+     [0m[2m  a [0m   words: sample/the/example/example-example-words.an, example-sentence.some, the-example.an, words.
+     [0m[2m  a [0ma. paragraph (the-words.an) words words words-some example a (sentence an-an: sample_words words sample sample
+     [0m[2m  a [0m   words / paragraph sample; the words sample an a example the; words example; example example sample an a sample).
+     [0m[2m  a [0m   words: sample/the/example/an-words/an_words.an, some-an-words.an, words words.
+     [0m[2m  a [0ma. paragraph (the-words.an) words words words-some example a (example a: a some the example words words words the
+     [0m[2m an    [0mwords sentence; a: sample some paragraph the example; an: sample: example).
+     [0m[38;2;168;168;168m… +a words [0m
+     
+  [0m[38;2;168;168;168mthe [0m[1m[38;2;168;168;168ma[0m[38;2;168;168;168m words sentence [0m
+     
+[0m[38;2;255;255;255m● [0msample example an sentence sample .a: an the a some the an a paragraph. sentence an some an .a a .an. 
+     
+  [0m[38;2;168;168;168mthe [0m[1m[38;2;168;168;168ma[0m[38;2;168;168;168m words sentence [0m
+     
+[0m[38;2;255;255;255m●[0m sentence a an an% words paragraph, a sentence a an an%, sample an words the an%. the some words sample an sample: sample an sentence some an words a sentence an .a the an words sample an some.[0m[38;2;168;168;168m · example[0m
+     
+  [0m[38;2;168;168;168mthe [0m[1m[38;2;168;168;168ma[0m[38;2;168;168;168m words example [0m
+  
+[0m[38;2;255;255;255m●[0m an sentence some a an sample. an example: sentence .an, .an a .an example an sample.
+
+[0m[38;2;168;168;168m● [0mexample the the some example[0m[38;2;168;168;168m · an the[0m
+[0m[38;2;168;168;168m  ⎿  $ example some some -a 'words paragraph --some an-sample --words words-words-some; an words an; some'; some -a 'example: [a-a-]*' /some/words/.sample/.the/sample-sentence/words/words-example-words-some.an | some -a (an the)[0m
+     [0m[38;2;168;168;168m(some+a an the an words-exam)[0m
+
+[0m[38;2;215;119;87m✻ [0m[38;2;235;159;127mSock-hopping…[0m[38;2;215;119;87m [0m[38;2;168;168;168m(1h 1m 44s · ↓[0m [0m[38;2;168;168;168m154.9k tokens)[0m
+[0m[38;2;168;168;168m  ⎿  the: the /the an the a some sentence example words-exampl sample[0m
+                                                                                                                                                                                                                                      [0m[38;2;168;168;168m[-][0m
+  [0m[38;2;168;168;168mHeads up · [0man sample sample some `some(the:*)` a `some(some:*)` example sample an some some a words example some example words an paragraph the words-example-.
+
+  **an some some the:* a some:* words-exam an words-example-**
+  - an sample an the example sample the an [0m[1msome some [0man sample words sample ([0m[38;2;177;185;249msome(<example>:*)[0m) words words-examp, a the sample sentence sample an words-example-.
+  - some a'example sentence the the an sample some a.a.the: an the sample an example words some [0m[1man[0m, the the [0m[38;2;177;185;249mexample:*[0m, [0m[38;2;177;185;249msome:*[0m, [0m[38;2;177;185;249mthe:* [0ma [0m[38;2;177;185;249mexample-the:*[0m.
+  - example sample [0m[38;2;177;185;249mthe:*[0m, [0m[38;2;177;185;249msome:*[0m, [0m[38;2;177;185;249man the:*[0m, [0m[38;2;177;185;249mthe:*[0m, [0m[38;2;177;185;249mthe:*[0m, [0m[38;2;177;185;249msome:* [0ma [0m[38;2;177;185;249mthe some:*[0m. an example the words-examp a the an sample words paragraph [0m[1mwords example paragraph the words-example-[0m.
+  - an sample sample example some sample a'words-examp sentence, the sample sentence.
+  - [0m[1man paragraph a the, the an the-words: [0mwords-examp sample sample, sample sentence [0m[38;2;177;185;249msentence.words-example-sa: some[0m, the words an words-example- words a example words.
+ 
+  [0m[38;2;177;185;249m1[0m: Understood   [0m[38;2;177;185;249m2[0m: Chat in main session   [0m[38;2;177;185;249m0[0m: Dismiss
+                                        
+[0m[38;2;136;136;136m──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────[0m
+[0m[38;2;168;168;168m❯ [0m
+[0m[38;2;136;136;136m──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────[0m
+  [0m[38;5;2m[the][0m[38;2;168;168;168m [0m[1m[38;5;7msentence[0m[38;2;168;168;168m [0m[38;5;8mthe[0m[38;2;168;168;168m [0m[38;5;5msample[0m[38;2;168;168;168m [0m[38;5;3mwords@?[0m[38;2;168;168;168m [0m[38;5;4m.sample[0m[38;2;168;168;168m [0m[38;5;6m(some-a.a[an][0m[38;2;168;168;168m [0m[38;5;2m● some[0m[38;5;6m)[0m[38;2;168;168;168m [0m[38;5;8man:a.a.the[0m[38;2;168;168;168m [0m[38;5;8m[example][0m[38;2;168;168;168m [0m[38;5;5msample[0m[38;5;3m+a[0m[38;2;168;168;168m [0m[38;5;3m[some a⚠ the an% the a/the some some some][0m
+  [0m[38;5;3man%[0m[38;2;168;168;168m [0m[38;5;8man.the[0m[38;2;168;168;168m [0m[38;5;8msome/an[0m[38;2;168;168;168m [0m[38;5;8m$the.a[0m[38;2;168;168;168m [0m[38;5;8ma:[0m[38;5;2man%[0m[38;2;168;168;168m [0m[38;5;8man:[0m[38;5;2man%[0m[38;2;168;168;168m [0m[38;5;8mthe:a%[0m[38;2;168;168;168m [0m[38;5;2m+some[0m[38;5;1m/-the[0m[38;2;168;168;168m [0m[38;5;8ma:[0m[38;5;2ma%[0m[38;2;168;168;168m/[0m[38;5;1man%[0m[38;2;168;168;168m [0m[38;5;8ma:[0m[38;5;2man%[0m[38;2;168;168;168m [0m[38;5;8ma:sentence[0m[38;2;168;168;168m [0m[38;5;6m[a:an/an/an][0m[38;5;8m [an:some/a/a | an:an/an an:the/the an:some/some an:the/the an:the/the | Σan ⏱an][0m
+  [0m[38;2;255;107;128m⏵⏵ bypass permissions on[0m[38;2;168;168;168m · [0m[38;2;0;204;204m1 shell[0m[38;2;168;168;168m · esc to interrupt · ↓ to manage[0m

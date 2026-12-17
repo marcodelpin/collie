@@ -2884,6 +2884,15 @@ captured.
 |---|---|
 | `claude--v2350-heads-up-no-glyph-update-toast--w234.txt` | The offer with **no** star glyph, as in `claude--v2340-heads-up-no-glyph--w234.txt`, but the row between the key row and the box's top edge is not blank: it holds Claude Code's toast `✔ Update installed · /restart to apply`, right-aligned to end two columns short of the edge. The box holds only the faint prompt suggestion. Before the fix the notice went unread, the key row read as a single-key prompt and no card lifted. Reads idle, `modal: "none"`, box empty, and lifts the notice card with keys 1, 2 and 0; the key row and the toast row are left out of the cue reads (ADR 0109, addendum 2026-12-17) |
 
+## Heads up without its glyph, its Learn more view, 2.1.350 and 2.1.351, derived
+
+**Derived** from two SGR reads (`herdr pane read --source visible`, colours kept) of Claude Code panes on 2026-12-17, 234 columns, each taken after `1` (Learn more) was pressed on the glyph-less Heads up notice. Every word outside the escape sequences, in the transcript, in the notice's text after `Heads up` and its separator, in its body rows, in the faint prompt suggestion and in the two statusline rows, was replaced by a neutral word of the same length; every space, glyph, colour, row and row width is kept. Claude Code's own rows are as captured: the turn-end line, the running spinner and its mode row, the key row, the update toast, the box's edges and the idle mode row
+
+| Fixture | State / what's in it |
+|---|---|
+| `claude--v2350-heads-up-no-glyph-learn-more-update-toast--w234.txt` | 2.1.350, idle. The Learn more view: the glyph-less head, a blank row, seven body rows (a quoted line, then bullet rows `  - ...`, one wrapped onto a row indented by four spaces), a blank row, the key row `  1: Understood   2: Chat in main session   0: Dismiss`, the update toast right-aligned on the gap row, then the box holding only the faint prompt suggestion. Before the fix no card lifted. Reads idle, `modal: "none"`, box empty, and lifts the notice card with keys 1, 2 and 0 (ADR 0109, addendum 2026-12-17 (b)) |
+| `claude--v2351-heads-up-no-glyph-learn-more--w234.txt` | 2.1.351, a turn running (the spinner over the notice, `esc to interrupt` on the mode row). The same view with six body rows and a blank gap row, the box empty. Before the fix no card lifted. Lifts the notice card with keys 1, 2 and 0 |
+
 ## Cursor CLI input box (captured 2026-10-17, Cursor CLI 2026.10.14 and 2026.10.16, Herdr)
 
 Read through `GET /api/pane/:id` with `scripts/capture-fixture.sh` from a throwaway pane in
