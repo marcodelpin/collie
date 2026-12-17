@@ -40,7 +40,7 @@
     - [0m[1mthe-words:[0m words an an-the-some a words an a some paragraph. sentence words: an sample words sample some sample the words; a'sample a a sample words-examp.
   - [0m[1msome an example:[0m sample [0m[38;2;177;185;249m/example[0m a sample an paragraph an the-the a the-words.
   
-  [0m[38;2;177;185;249man /the/sentence/an-an_sample/words/some && sample-an sentence@sentence.an --sample sentence-some-some-some-words-exampl[0m
+  [0m[38;2;177;185;249man /the/sentence/an-an_sample/words/some && sample-an sentence@sample.test --sample sentence-some-some-some-words-exampl[0m
     
   sample [0m[38;2;177;185;249m/some[0m the, some an sentence words a sample some a.a.the.
   
@@ -52,7 +52,7 @@
   
 [0m[38;2;255;255;255m●[0m an words a'sample the words-exampl words sample, the the sample sentence. an words the a sentence: an sentence a sample the sample, the an sample an words a a an some words-exam.
 
-  [0m[38;2;177;185;249man /the/sentence/an-an_sample/words/some && sample-an sentence@sentence.an --sample sentence-some-some-some-words-exampl[0m
+  [0m[38;2;177;185;249man /the/sentence/an-an_sample/words/some && sample-an sentence@sample.test --sample sentence-some-some-some-words-exampl[0m
 
   sample [0m[38;2;177;185;249m/some [0mthe: an sentence an sentence words a sample some a.a.the.
 
