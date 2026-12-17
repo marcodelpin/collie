@@ -26,6 +26,7 @@ Running a crew? Update the lead first; members follow on their own. Details:
 ### Fixed
 
 - **Sends go through again while Claude Code 2.1.340 shows a Heads up tip.** Claude Code sometimes shows a short tip above the input box, with buttons to learn more or dismiss it. Version 2.1.340 draws that tip without its star sign, so Collie did not recognise it, took its row of buttons for an open menu, and held every message from the phone behind the two-tap manual Send. Collie now recognises the tip without the star only by its exact row of buttons (Learn more, Knew this already, Dismiss) standing right over the input box, and sets aside that one row and nothing else, so a message goes on one tap and the phone shows the tip as a card with its buttons. Anything else on the screen that looks like a menu still holds messages back as before. Nothing to turn on.
+- **The Heads up tip shows as a card again after Claude Code updates itself.** Once Claude Code has installed an update, it prints "✔ Update installed · /restart to apply" at the right end of the row between the tip's buttons and the input box, where Collie expected an empty row. So Collie did not see the tip: the phone showed no card, and the row of buttons held messages back as before. Collie now accepts that one update note there, right-aligned as Claude Code draws it, and reads past it as an empty row. Any other text in that row still holds messages back. Nothing to turn on.
 
 ## [1.32.4] - 2026-12-14
 
