@@ -47,6 +47,17 @@ function cases(): Case[] {
   return out;
 }
 
+/** The key row of the notice the profile reads over the fixture's box, or null where it reads none. */
+function noticeKeyRowOf(c: Case): number | null {
+  const label = loadLabels().fixtures[c.name];
+  if (label === undefined) return null;
+  const rows = fixtureRows(c.name);
+  const idle = idleFor(label.harness);
+  const frame = idle === null ? null : findInputFrame(rows, idle);
+  if (idle === null || frame === null) return null;
+  return noticeOver(c.texts, frame, idle)?.last ?? null;
+}
+
 const ALL = cases();
 const DIALOGS = ALL.filter((c) => c.state === "dialog");
 const IDLES = ALL.filter((c) => c.state === "idle");
@@ -98,8 +109,19 @@ describe("the generic menu sign over the fixture corpus", () => {
     // With no box to set the person's text and the transcript apart, a list in the agent's answer, a
     // notice's digit row and a login screen's "Esc to cancel" read as a menu. That costs the person a
     // press on the key pad on a screen whose box the reader did not find, never a wrong key.
-    const hits = IDLES.filter((c) => menuSign(c.texts, null) !== null).length;
-    expect(hits / IDLES.length).toBeLessThanOrEqual(0.16);
+    // A notice's digit row is counted apart (collie-l55, 2026-12-17): where the profile reads a notice over
+    // the box, the sign landing on that notice's own key row is the documented cost above, and each new
+    // Heads up fixture adds one. Those hits must sit exactly on the key row; every other hit is held to the
+    // rate the rest of the corpus measured once the notice rows were set apart (30 of 253, 2026-12-17;
+    // the 12 notice rows then were three Heads up offers, five survey rows, a verbose notice and three
+    // glyph-less Heads up captures).
+    const hits = IDLES.flatMap((c) => {
+      const sign = menuSign(c.texts, null);
+      return sign === null ? [] : [{ c, sign }];
+    });
+    const onNoticeKeyRow = hits.filter(({ c, sign }) => noticeKeyRowOf(c) === sign.row);
+    const other = hits.length - onNoticeKeyRow.length;
+    expect(other / IDLES.length).toBeLessThanOrEqual(0.119);
   });
 });
 
