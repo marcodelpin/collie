@@ -46,7 +46,7 @@
 // Pure: no DOM, no Bun API, no harness name. One log and one context always give one Surface.
 
 import { signInShown } from "./secret-field";
-import { edgeListHolds, readCuesFor, runningSign, type CueRead } from "./cues";
+import { edgeListHolds, noticeOver, readCuesFor, runningSign, type CueRead } from "./cues";
 import { coveredFrame, dialogRowShown, findInputFrame, frameEdge, otherScreenUnder, overlayInRows, pastPrompt, rowText, type Frame, type FrameRow, type IdleProfile } from "./frame";
 import { LOST_STOP_READS, LOST_STOP_SPAN_MS, SETTLE_MS, type EdgeKind } from "./edges";
 import { isFree, type Ask, type Surface, type SurfaceComposer, type SurfaceModal, type SurfaceReason, type SurfaceTurn } from "./surface";
@@ -177,7 +177,9 @@ function stepScreen(state: FoldState, input: ScreenInput, context: FoldContext):
  * transcript at the top and blank rows down to the box, so the stopped row can stand twenty rows over
  * it (live rerun 2026-10-23, second pass: a fresh session, Escape on a running Bash call). A new turn
  * draws its prompt row and a running sign under that row, so the screen then reads running and the
- * row ends nothing.
+ * row ends nothing. A `keyRowOnly` notice stands inside the band and is no transcript: its rows are
+ * neither searched nor counted, so a tall one neither hides a stopped row nor lets the search reach an
+ * older one than the band's own rows over its head (codex collie-a99gc-r2, P2 frame.ts:986).
  */
 function stoppedOnScreen(input: ScreenInput, read: SurfaceRead, idle: IdleProfile | null): boolean {
   const signs = idle?.stoppedRows;
@@ -186,8 +188,10 @@ function stoppedOnScreen(input: ScreenInput, read: SurfaceRead, idle: IdleProfil
   if (signs === undefined || signs.length === 0 || rows === null || above === null) return false;
   if (read.surface.turn !== "idle" || read.surface.modal !== "none") return false;
   const patterns = signs.map((source) => new RegExp(source, "u"));
-  let left = above.last - above.first + 1;
-  for (let i = above.last; i >= 0 && left > 0; i--) {
+  const notice = noticeOver(rows.map(rowText), read.frame, idle);
+  const last = notice?.keyRowOnly === true ? notice.first - 1 : above.last;
+  let left = last - above.first + 1;
+  for (let i = last; i >= 0 && left > 0; i--) {
     const text = rowText(rows[i]!).trimEnd();
     if (text.length === 0) continue;
     if (patterns.some((pattern) => pattern.test(text))) return true;
