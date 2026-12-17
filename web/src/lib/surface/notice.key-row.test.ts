@@ -74,7 +74,9 @@ describe("the glyph-less Heads up head (a head with a keyRow)", () => {
     expect(noticeOf(screen(["  Heads up \u00b7 pick a fruit", "  1: Apples   2: Pears", ""]))).toBeNull();
     expect(noticeOf(screen([`  ${TIP}`, "  1: Learn more   2: Knew this already   3: More   0: Dismiss", ""]))).toBeNull();
     expect(noticeOf(screen([`  ${TIP}`, "  1: Learn more   2: Knew this already", "  0: Dismiss", ""]))).toBeNull();
-    expect(noticeOf(screen([`  ${TIP}`, "", "  An explanation", "", "  1: Understood   2: Chat in main session   0: Dismiss", ""]))).toBeNull();
+    // The offer's own key row after a body: only the Learn more view's key row stands there (bodyKeyRow,
+    // ADR 0109 addendum 2026-12-17, notice.learn-more.test.ts).
+    expect(noticeOf(screen([`  ${TIP}`, "", "  An explanation", "", KEYS, ""]))).toBeNull();
     expect(noticeOf(screen([`  ${TIP}`, "  1: Apples   2: Pears", KEYS, ""]))).toBeNull();
   });
 
