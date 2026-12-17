@@ -3260,7 +3260,7 @@ export function startServer(opts: {
       if (action === "keys" && req.method === "POST") {
         const unbound = await doorKeysUnbound(req, rt.engine, paneId);
         if (unbound !== null) return unbound;
-        return afterPaneInput(rt.engine, await keysPane(herdr, cfg, paneId, req, audit_, device, session, paneReadHint(rt.engine, paneId)));
+        return afterPaneInput(rt.engine, await keysPane(herdr, cfg, paneId, req, audit_, device, session, paneReadHint(rt.engine, paneId), rt.surface));
       }
       if (action === "upload" && req.method === "POST") return uploadPane(cfg, paneId, req, audit_, device, session);
       if (action === "close" && req.method === "POST") {
@@ -7639,6 +7639,7 @@ export async function keysPane(
   device: string | null,
   session: string,
   hint?: MuxReadHint,
+  surface?: Pick<SurfaceShadow, "noticeTapHeld">,
 ): Promise<Response> {
   let body: JsonValue;
   try {
@@ -7661,9 +7662,12 @@ export async function keysPane(
   const keys = Array.isArray(fields.keys) ? fields.keys.filter((k): k is string => typeof k === "string") : [];
   if (keys.length === 0) return text("no keys", 400);
   const ae = req.headers.get("accept-encoding");
-  const binding = expected.present
+  const bound = expected.present
     ? await checkPromptBinding(herdr, cfg, paneId, expected.value, styled.value, columns.value, tail.value, hint, expected.parts)
     : null;
+  // Asked after the binding's own read, so an event that came during that read counts too.
+  const held = expected.present && bound?.ok === true && surface?.noticeTapHeld(paneId, expected.value) === true;
+  const binding = held ? heldByDialog(expected.value) : bound;
   if (binding && !binding.ok) {
     audit.record({
       action: "keys",
@@ -7851,11 +7855,19 @@ type PromptBindingCheck =
         checked: true;
         passed: false;
         expected: string;
-        reason: Extract<PromptBindingVerdict, { ok: false }>["reason"] | "read_failed";
+        reason: Extract<PromptBindingVerdict, { ok: false }>["reason"] | "read_failed" | "dialog_open";
         columns?: ColumnRange;
         tailLines?: number;
       };
     };
+
+/**
+ * The refusal of a notice card's key while a dialog has the keys ({@link SurfaceShadow.noticeTapHeld}):
+ * the rows still match the card, and the pane's folded Surface says they are about to change.
+ */
+function heldByDialog(expected: string): Extract<PromptBindingCheck, { ok: false }> {
+  return { ok: false, ...apiError("prompt_changed"), status: 409, audit: { checked: true, passed: false, expected, reason: "dialog_open" } };
+}
 
 /**
  * The binding check's "the read didn't happen" answer, for both ways it can not happen — a refusal

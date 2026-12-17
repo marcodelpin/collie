@@ -25,7 +25,8 @@ import type { AgentView } from "../types.ts";
 import { readRows } from "../../web/src/lib/surface/split.ts";
 import { DEFAULT_EDGE_PROFILE, type EdgeKind } from "../../web/src/lib/surface/edges.ts";
 import { emptyFoldState, readFold, stepFold, type FoldContext, type FoldState, type SurfaceInput, type SurfaceRead } from "../../web/src/lib/surface/fold.ts";
-import { boxInk, ghostSuggestion, readIsUnstyled, rowText, wholeDraft, type IdleProfile } from "../../web/src/lib/surface/frame.ts";
+import { boxInk, findInputFrame, ghostSuggestion, readIsUnstyled, rowText, wholeDraft, type IdleProfile } from "../../web/src/lib/surface/frame.ts";
+import { noticeOver } from "../../web/src/lib/surface/cues.ts";
 import { legacyFree, liftAsk, liftDialog, readerBlocks } from "../../web/src/lib/surface/lift.ts";
 import { findProfile, loadProfiles, profileFor, type MentionProfile, type Profile } from "../../web/src/lib/surface/profile.ts";
 import { askOf, frameImageKey, isFree, modalWord, shortHash, type Ask, type Surface, type SurfaceTurn } from "../../web/src/lib/surface/surface.ts";
@@ -216,6 +217,22 @@ export class SurfaceShadow {
   /** The newest Surface of a pane, or undefined before its first read. */
   surfaceOf(paneId: string): Surface | undefined {
     return this.panes.get(paneId)?.read?.surface;
+  }
+
+  /**
+   * Whether a tap bound to `region` is a notice card's (ADR 0109) that this pane holds back: the region
+   * starts on a notice over an input box, and a dialog has the keys by the fold. A hook's dialog event
+   * can come before the pane repaints, so the rows still match the card and only the fold knows (codex
+   * collie-a99gc-r2, P1 above-prompt-notice.ts:49). It reads the fold's own blocks and the newest read's
+   * own modal, not {@link surfaceOf}: there a read that is only old says `unknown`, which is no dialog.
+   * Any other region, a dialog's own included, and a pane not read yet hold nothing back.
+   */
+  noticeTapHeld(paneId: string, region: string): boolean {
+    const state = this.panes.get(paneId);
+    if (state === undefined || state.idle === null) return false;
+    if (state.fold.dialog === null && state.fold.screenRead?.surface.modal === "none") return false;
+    const rows = readRows(region);
+    return noticeOver(rows.map(rowText), findInputFrame(rows, state.idle), state.idle)?.first === 0;
   }
 
   /** Whether the pane's newest read shows an ask (a card the phone can answer). The poll lifts such a
