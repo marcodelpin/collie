@@ -45,6 +45,7 @@ import { commandListNear, edgeRunListRow, openedByText, pointsAt, type CommandLi
 import { popupUnder, type PopupRead } from "./popup";
 import { promptDraft, rowText, type Frame, type FrameRow, type IdleProfile, type RowSpan } from "./frame";
 import { isSingleKeyRow } from "./key-row";
+import { menuSign } from "./menu-sign";
 import { noticeCueRows, readAboveNotice, type AboveNotice } from "./notice";
 import type { CommandListRows } from "./profile";
 import { shortHash } from "./surface";
@@ -233,10 +234,10 @@ function tailCluster(texts: readonly string[]): number[] {
 
 /** The nearest run of non-blank rows above a frame's top edge, inside the volatile band. A notice the
  *  profile names is blank by now ({@link readCues}), so the run is the one above it. */
-function aboveRun(texts: readonly string[], frame: Frame): number[] {
+function aboveRun(texts: readonly string[], frame: Frame, from = frame.top - 1): number[] {
   const band = frame.volatile.above;
   if (band === null) return [];
-  let i = frame.top - 1;
+  let i = from;
   while (i >= band.first && isBlank(texts[i]!)) i--;
   const rows: number[] = [];
   while (i >= band.first && !isBlank(texts[i]!)) rows.push(i--);
@@ -573,6 +574,27 @@ function withoutOwnPrompt(rows: readonly FrameRow[], frame: Frame): readonly Fra
 }
 
 /**
+ * Whether the rows a `keyRowOnly` notice reads as its own (`own`: the head, continuation and body rows)
+ * and its gap row read as nothing else to the reads the rest of the screen gets (codex collie-a99gc-r1):
+ * no row a prompt echo ({@link withoutPromptEchoes}) takes as the transcript's, no row of keyed items
+ * (a digit choice printed one per row, `1: Blue`), no menu sign on those rows read alone (a search
+ * field, a pointed or numbered list), and no cue at all on a toast in the gap row.
+ */
+function ownRowsPlain(texts: readonly string[], frame: Frame, idle: IdleProfile, notice: AboveNotice, own: readonly number[]): boolean {
+  const rows: FrameRow[] = texts.map((text) => ({ segments: [{ text }] }));
+  const echoed = withoutPromptEchoes(rows, frame, idle);
+  for (let i = notice.first; i <= notice.end; i++) if (echoed[i] !== rows[i] && !isBlank(texts[i]!)) return false;
+  if (own.some((i) => KEYED_ROW.test(texts[i]!.trim()))) return false;
+  const alone = texts.map((text, i) => (own.includes(i) ? text : ""));
+  if (menuSign(alone) !== null) return false;
+  if (notice.gapToast === true && cuesIn(texts, [notice.end], true).cues.length > 0) return false;
+  return true;
+}
+
+/** A row, trimmed, led by a keyed item: one digit or letter, a colon, then a label (`1: Blue`). */
+const KEYED_ROW = /^[A-Za-z0-9]:\s*\S/u;
+
+/**
  * The notice the profile names over a found frame's top edge (`idle.notices`, {@link readAboveNotice}),
  * or null. Every cue read takes it ({@link readCues}) and leaves its rows out: the box keeps its keys.
  *
@@ -590,6 +612,7 @@ export function noticeOver(texts: readonly string[], frame: Frame | null, idle: 
   const own = Array.from({ length: notice.last - notice.first }, (_, i) => notice.first + i);
   const found = cuesIn(texts, own, true);
   if (strengthOf(found.cues, found) === "strong") return null;
+  if (!ownRowsPlain(texts, frame, idle, notice, own)) return null;
   if (notice.body === null) return notice;
   const { first, last } = notice.body;
   const body = cuesIn(
@@ -793,8 +816,13 @@ export function readCues(allRows: readonly FrameRow[], frame: Frame | null, noti
   const over = cuesIn(texts, above);
   // A panel's dismiss hint, alone over the box: the panel holds the keys, whatever the box looks like.
   const panelFoot = above.length === 1 && PANEL_FOOT.test(unboxed(texts[above[0]!]!));
-  const overStrong = panelFoot || strengthOf(over.cues, over) === "strong";
-  const cues = overStrong ? [...under.cues, ...over.cues] : under.cues;
+  // A `keyRowOnly` notice keeps its head and continuation rows, so the nearest run over the box is its
+  // own: the run over its head is read too, as the starred notice's whole-span cut lets it be (codex
+  // collie-a99gc-r1, P1 frame.ts:982: a survey stacked over a tall glyph-less notice).
+  const beyond = notice?.keyRowOnly === true ? cuesIn(texts, aboveRun(texts, frame, notice.first - 1)) : null;
+  const beyondStrong = beyond !== null && strengthOf(beyond.cues, beyond) === "strong";
+  const overStrong = panelFoot || beyondStrong || strengthOf(over.cues, over) === "strong";
+  const cues = overStrong ? [...under.cues, ...over.cues, ...(beyondStrong ? beyond.cues : [])] : under.cues;
   const strength = overStrong ? "strong" : strengthOf(under.cues, under);
   return panelFoot ? { cluster, above, cues, strength, hash, panelFoot } : { cluster, above, cues, strength, hash };
 }
