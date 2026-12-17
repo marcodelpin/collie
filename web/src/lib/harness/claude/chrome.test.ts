@@ -1137,6 +1137,9 @@ describe("real corpus — pinned so any change to the walk shows up as a diff", 
     // The glyph-less Heads up of 2.1.340 (derived): an empty box over three statusline rows and the mode row,
     // and the read's trailing empty row.
     { fixture: "v2340-heads-up-no-glyph--w234", statusRows: 4, draft: null, stripped: 9 },
+    // The same head over 2.1.350's update toast (derived): the toast in the gap row, an empty box (its
+    // dim suggestion) over two statusline rows and the mode row.
+    { fixture: "v2350-heads-up-no-glyph-update-toast--w234", statusRows: 3, draft: null, stripped: 7 },
     // The fix rig's 120 x 36 Herdr pane (captured 2026-10-17): an empty box on a screen whose rows reach
     // the bottom, and the same pane with the list under the box, blank rows under the list.
     { fixture: "v2302-idle-full-screen--w120--h36", statusRows: 1, draft: null, stripped: 5 },
