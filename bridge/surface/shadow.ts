@@ -231,8 +231,9 @@ export class SurfaceShadow {
     const state = this.panes.get(paneId);
     if (state === undefined || state.idle === null) return false;
     if (state.fold.dialog === null && state.fold.screenRead?.surface.modal === "none") return false;
-    const rows = readRows(region);
-    return noticeOver(rows.map(rowText), findInputFrame(rows, state.idle), state.idle)?.first === 0;
+    // A blank row over the region: the readers ask for a row over the notice, as a screen has one.
+    const rows = readRows(`\n${region}`);
+    return noticeOver(rows.map(rowText), findInputFrame(rows, state.idle), state.idle)?.first === 1;
   }
 
   /** Whether the pane's newest read shows an ask (a card the phone can answer). The poll lifts such a
