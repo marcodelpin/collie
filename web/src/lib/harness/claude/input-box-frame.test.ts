@@ -211,6 +211,9 @@ describe("parity with the old walk on the real corpus", () => {
     "claude--v2340-heads-up-no-glyph--w234.txt",
     // The same head over 2.1.350's update toast (derived): the box stands under it.
     "claude--v2350-heads-up-no-glyph-update-toast--w234.txt",
+    // Its Learn more view (derived), at 2.1.350 over the toast and at 2.1.351 during a turn: the box stands.
+    "claude--v2350-heads-up-no-glyph-learn-more-update-toast--w234.txt",
+    "claude--v2351-heads-up-no-glyph-learn-more--w234.txt",
     // The notice over the agents panel at 69 columns (derived from a bridge read): the box stands.
     "claude--v2302-notice-over-agents-panel--w69.txt",
     // The fix rig's Herdr pane, 120 x 36 (captured 2026-10-17): a screen whose rows reach the bottom

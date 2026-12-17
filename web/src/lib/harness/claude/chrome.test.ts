@@ -1140,6 +1140,10 @@ describe("real corpus — pinned so any change to the walk shows up as a diff", 
     // The same head over 2.1.350's update toast (derived): the toast in the gap row, an empty box (its
     // dim suggestion) over two statusline rows and the mode row.
     { fixture: "v2350-heads-up-no-glyph-update-toast--w234", statusRows: 3, draft: null, stripped: 7 },
+    // Its Learn more view (derived), over the toast at 2.1.350 and over a blank row during a turn at 2.1.351:
+    // an empty box over two statusline rows and the mode row each.
+    { fixture: "v2350-heads-up-no-glyph-learn-more-update-toast--w234", statusRows: 3, draft: null, stripped: 7 },
+    { fixture: "v2351-heads-up-no-glyph-learn-more--w234", statusRows: 3, draft: null, stripped: 8 },
     // The fix rig's 120 x 36 Herdr pane (captured 2026-10-17): an empty box on a screen whose rows reach
     // the bottom, and the same pane with the list under the box, blank rows under the list.
     { fixture: "v2302-idle-full-screen--w120--h36", statusRows: 1, draft: null, stripped: 5 },
