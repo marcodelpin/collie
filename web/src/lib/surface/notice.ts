@@ -374,13 +374,15 @@ function keyRowNotice(texts: readonly string[], boxTop: number, heads: readonly 
     if (body === undefined) continue;
     // The row under the head's run: the key row, or the blank row over the body.
     const under = body === null ? last : body.first - 1;
+    // The whole run of rows over it, so a head-looking row past the cap ends the read rather than
+    // shifting the head down onto a later row of the same title (codex collie-a99gc-r1, P2).
     let first = -1;
-    for (let row = under - 1; row >= 0 && under - row <= MAX_CONTINUATION_ROWS + 1; row--) {
+    for (let row = under - 1; row >= 0; row--) {
       const text = texts[row]!.trimEnd();
       if (!CONTINUATION.test(text) || isSingleKeyRow(text)) break;
       if (head.test(text)) first = row;
     }
-    if (first < 0) continue;
+    if (first < 0 || under - first > MAX_CONTINUATION_ROWS + 1) continue;
     const text = texts
       .slice(first, under)
       .map((row) => row.trim())
