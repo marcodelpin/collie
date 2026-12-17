@@ -7,6 +7,7 @@ import { agentOf, fixtureRows, idleFor, loadLabels, readScreen } from "../../tes
 import { noticeOver } from "./cues";
 import { findInputFrame, rowText } from "./frame";
 import { ANCHOR_ROWS, menuSign, type MenuBox } from "./menu-sign";
+import { noticeCueRows } from "./notice";
 
 // M102 spec 12, decision 4: the generic menu sign, run over every dialog fixture and every idle fixture
 // of every harness. Two readings:
@@ -37,8 +38,13 @@ function cases(): Case[] {
     if (frame !== null && (modal === "none" || modal === "unknown")) {
       const skip = new Set<number>();
       for (let i = frame.interior.first; i <= frame.interior.last; i++) skip.add(i);
+      // The rows the bridge's menuBoxOf leaves out for a notice: noticeCueRows, the key row (and a gap
+      // toast) alone under a `keyRow` head, never the whole span (codex collie-a99gc-r1, P3).
       const notice = noticeOver(texts, frame, idle);
-      if (notice !== null) for (let i = notice.first; i <= notice.end; i++) skip.add(i);
+      if (notice !== null) {
+        const span = noticeCueRows(notice);
+        for (let i = span.first; i <= span.last; i++) skip.add(i);
+      }
       for (const hit of frame.volatile.named) skip.add(hit.row);
       box = { top: frame.top, skip };
     }
@@ -83,6 +89,26 @@ const IDLE_HITS = [
  */
 const DIALOG_MISSES: string[] = [];
 
+/**
+ * The idle fixtures whose profile-free sign lands exactly on the key row of the notice the profile reads
+ * over the box (collie-l55, 2026-12-17): three Heads up offers, five survey rows, a verbose notice and
+ * three glyph-less Heads up captures. Pinned by name, as IDLE_HITS is.
+ */
+const NOTICE_KEY_ROW_HITS = [
+  "claude--v2303-titled-edge-survey--w160.txt",
+  "claude--v2304-heads-up-dismissed--w135.txt",
+  "claude--v2304-heads-up-explained--w135.txt",
+  "claude--v2304-heads-up-explained--w65.txt",
+  "claude--v2306-transcript-survey--w153.txt",
+  "claude--v2317-survey-context-row--w160.txt",
+  "claude--v2317-survey-context-row-plain--w160.txt",
+  "claude--v2317-verbose-tokens-notice-idle--w154.txt",
+  "claude--v2340-heads-up-no-glyph--w234.txt",
+  "claude--v2350-heads-up-no-glyph-learn-more-update-toast--w234.txt",
+  "claude--v2350-heads-up-no-glyph-update-toast--w234.txt",
+  "claude-lab--survey-rating-above-box--w82.txt",
+];
+
 describe("the generic menu sign over the fixture corpus", () => {
   it("has both sets to read", () => {
     expect(DIALOGS.length).toBeGreaterThan(700);
@@ -112,16 +138,20 @@ describe("the generic menu sign over the fixture corpus", () => {
     // A notice's digit row is counted apart (collie-l55, 2026-12-17): where the profile reads a notice over
     // the box, the sign landing on that notice's own key row is the documented cost above, and each new
     // Heads up fixture adds one. Those hits must sit exactly on the key row; every other hit is held to the
-    // rate the rest of the corpus measured once the notice rows were set apart (30 of 253, 2026-12-17;
-    // the 12 notice rows then were three Heads up offers, five survey rows, a verbose notice and three
-    // glyph-less Heads up captures).
+    // rate the rest of the corpus measured once the notice rows were set apart.
+    // Codex collie-a99gc-r1 (P2, P3): the exempt hits are pinned by name (NOTICE_KEY_ROW_HITS), so a reader
+    // change that stops reading one of them as a notice fails here instead of shrinking a count, and the
+    // rate is taken over the idle fixtures that are not exempt, so new notice captures never dilute it.
+    // Measured 2026-12-17 on that denominator: 30 of 241 (0.1245); the bound 0.125 lets no 31st hit in.
     const hits = IDLES.flatMap((c) => {
       const sign = menuSign(c.texts, null);
       return sign === null ? [] : [{ c, sign }];
     });
-    const onNoticeKeyRow = hits.filter(({ c, sign }) => noticeKeyRowOf(c) === sign.row);
-    const other = hits.length - onNoticeKeyRow.length;
-    expect(other / IDLES.length).toBeLessThanOrEqual(0.119);
+    const onNoticeKeyRow = hits.filter(({ c, sign }) => noticeKeyRowOf(c) === sign.row).map(({ c }) => c.name);
+    expect(onNoticeKeyRow.toSorted()).toEqual(NOTICE_KEY_ROW_HITS.toSorted());
+    const rest = IDLES.filter((c) => !NOTICE_KEY_ROW_HITS.includes(c.name));
+    const other = hits.filter(({ c }) => !NOTICE_KEY_ROW_HITS.includes(c.name)).length;
+    expect(other / rest.length).toBeLessThanOrEqual(0.125);
   });
 });
 
