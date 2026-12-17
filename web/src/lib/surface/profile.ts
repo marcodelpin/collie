@@ -162,6 +162,16 @@ export interface NoticeHead {
    * Optional.
    */
   readonly keyRow?: string;
+  /**
+   * Regular expression sources for the toasts the harness may right-align on the one row between a
+   * `keyRow` head's key row and the box's top edge, where a blank row stands otherwise (Claude Code's
+   * `\u2714 Update installed \u00b7 /restart to apply` once it has updated itself), each matched on that row's
+   * text with its spaces cut at both ends. The row is read only where it ends two columns short of the
+   * box's top edge and is led by more than two spaces, and every cue read then reads it as blank. Any
+   * other row there is no notice (surface/notice.ts). Only beside `keyRow`; at least one; none may
+   * match a blank row. Optional.
+   */
+  readonly gapToasts?: readonly string[];
 }
 
 /** A named row under the box (`idle.volatile.below.footerRows`). */
@@ -1657,7 +1667,19 @@ function popupRows(value: JsonValue): PopupRows {
   if (rules.length === 0) fail(`${path}.rules`, "must name at least one rule");
   return { submitIgnores: true, maxRows, rules };
 }
-/** `idle.notices`: each an object whose head pattern compiles and cannot match a blank row, whose `body` and `letters`, when named, are true, and whose `keyRow`, when named, compiles, cannot match a blank row and stands alone. */
+/** `idle.notices[i].gapToasts`: at least one pattern, each compiling and none matching a blank row. */
+function parseGapToasts(value: JsonValue | undefined, path: string): string[] {
+  const items = list(value, path);
+  if (items.length === 0) fail(path, "must hold at least 1 entries");
+  return items.map((item, i) => {
+    const at = `${path}[${String(i)}]`;
+    const toast = pattern(item, at);
+    if (toast.test("") || toast.test(" ")) fail(at, "must not match a blank row");
+    return toast.source;
+  });
+}
+
+/** `idle.notices`: each an object whose head pattern compiles and cannot match a blank row, whose `body` and `letters`, when named, are true, whose `keyRow`, when named, compiles, cannot match a blank row and stands alone, and whose `gapToasts`, when named, stand beside a `keyRow`. */
 function parseNotices(value: JsonValue | undefined): NoticeHead[] {
   const path = "idle.notices";
   return list(value, path).map((item, i) => {
@@ -1667,11 +1689,13 @@ function parseNotices(value: JsonValue | undefined): NoticeHead[] {
     if (head.test("") || head.test(" ")) fail(`${at}.head`, "must not match a blank row");
     if (node.body !== undefined && node.body !== true) fail(`${at}.body`, "must be true when named");
     if (node.letters !== undefined && node.letters !== true) fail(`${at}.letters`, "must be true when named");
+    if (node.gapToasts !== undefined && node.keyRow === undefined) fail(`${at}.gapToasts`, "must stand beside keyRow");
     if (node.keyRow !== undefined) {
       const keyRow = pattern(node.keyRow, `${at}.keyRow`);
       if (keyRow.test("") || keyRow.test(" ")) fail(`${at}.keyRow`, "must not match a blank row");
       if (node.body !== undefined || node.letters !== undefined) fail(`${at}.keyRow`, "must not stand beside body or letters");
-      return { head: head.source, keyRow: keyRow.source };
+      if (node.gapToasts === undefined) return { head: head.source, keyRow: keyRow.source };
+      return { head: head.source, keyRow: keyRow.source, gapToasts: parseGapToasts(node.gapToasts, `${at}.gapToasts`) };
     }
     if (node.body === true && node.letters === true) return { head: head.source, body: true, letters: true };
     if (node.body === true) return { head: head.source, body: true };

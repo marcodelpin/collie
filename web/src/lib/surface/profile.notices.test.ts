@@ -50,7 +50,11 @@ describe("the notice heads of a profile (idle.notices)", () => {
     expect(failure(change(rawClaude(), ["idle", "notices", 0], "no object")).path).toBe("idle.notices[0]");
     expect(parseProfile(rawClaude()).idle.notices).toEqual([
       { head: "^\u2726 (?:Heads up|You should know) \u00b7(?:\\s|$)", body: true },
-      { head: "^ {2}(?:Heads up|You should know) \u00b7(?:\\s|$)", keyRow: "^ {2}1: Learn more {2,}2: Kn[eo]w this already {2,}0: Dismiss$" },
+      {
+        head: "^ {2}(?:Heads up|You should know) \u00b7(?:\\s|$)",
+        keyRow: "^ {2}1: Learn more {2,}2: Kn[eo]w this already {2,}0: Dismiss$",
+        gapToasts: ["^\u2714 Update installed \u00b7 "],
+      },
       { head: "^[\u25cf\u23fa] How is Claude doing this session\\? \\(optional\\)$" },
       { head: "^[\u25cf\u23fa] Can Anthropic look at your session transcript to help us improve Claude Code\\?$", letters: true },
       { head: "^\u2726 Dismissed\\.(?=\\s|$)" },
@@ -85,5 +89,16 @@ describe("the notice heads of a profile (idle.notices)", () => {
     }
     expect(failure(change(rawClaude(), ["idle", "notices", 1, "body"], true)).path).toBe("idle.notices[1].keyRow");
     expect(failure(change(rawClaude(), ["idle", "notices", 1, "letters"], true)).path).toBe("idle.notices[1].keyRow");
+  });
+
+  // ADR 0109, addendum 2026-12-17: the one right-aligned toast a `keyRow` head may stand over.
+  it("accepts `gapToasts` beside a `keyRow`: a list of patterns, each compiling and none matching a blank row", () => {
+    expect(parseProfile(rawClaude()).idle.notices?.[1]?.gapToasts).toEqual(["^\u2714 Update installed \u00b7 "]);
+    expect(parseProfile(change(rawClaude(), ["idle", "notices", 1, "gapToasts"], undefined)).idle.notices?.[1]?.gapToasts).toBeUndefined();
+    for (const bad of ["no list", [], ["[unclosed"], ["^\\s*$"], [""], [1], null]) {
+      expect(failure(change(rawClaude(), ["idle", "notices", 1, "gapToasts"], bad)).path.startsWith("idle.notices[1].gapToasts"), JSON.stringify(bad)).toBe(true);
+    }
+    expect(failure(change(rawClaude(), ["idle", "notices", 0, "gapToasts"], ["^x"])).path).toBe("idle.notices[0].gapToasts");
+    expect(failure(change(rawClaude(), ["idle", "notices", 2, "gapToasts"], ["^x"])).path).toBe("idle.notices[2].gapToasts");
   });
 });

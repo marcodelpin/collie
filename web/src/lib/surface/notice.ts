@@ -22,13 +22,16 @@
 // A head the profile gives a `keyRow` (a head too plain to stand alone: a `Heads up` head drawn with no
 // glyph, indented by two spaces) is read only when no other head reads, and in one shape only: the
 // head, up to three continuation rows, then the one key row that pattern matches, standing right over
-// one blank row and the box's top edge. Such a notice is marked `keyRowOnly`: the cue reads leave out
-// its key row and nothing else ({@link noticeCueRows}), so a cue on its head, on a continuation row or
-// anywhere around it is read as it would be with no notice there (and cues.ts `noticeOver` reads no
-// notice at all where its head and continuation rows read as a dialog to the no-frame reader).
+// one gap row and the box's top edge. The gap row is blank, or one toast the head names (`gapToasts`,
+// Claude Code's `\u2714 Update installed \u00b7 /restart to apply`) right-aligned to the box's edge. Such a notice
+// is marked `keyRowOnly`: the cue reads leave out its key row, and its toast row when it has one, and
+// nothing else ({@link noticeCueRows}), so a cue on its head, on a continuation row or anywhere around
+// it is read as it would be with no notice there (and cues.ts `noticeOver` reads no notice at all where
+// its head and continuation rows read as a dialog to the no-frame reader).
 //
 // Pure, and it names no harness (no-harness-names.test.ts): the head comes from the profile.
 
+import { displayWidth } from "../text-width";
 import { isSingleKeyRow, keyRowItems } from "./key-row";
 import type { NoticeHead } from "./profile";
 
@@ -48,6 +51,10 @@ const KEY_ITEM = /^(\d):\s*(\S(?:.*\S)?)$/u;
 const LETTER_KEY_ITEM = /^([A-Za-z]):\s*(\S(?:.*\S)?)$/u;
 /** A keyed item inside a label (`Learn more 2: Knew`): one letter or digit, then a colon or a parenthesis. */
 const KEYED_IN_LABEL = /(?:^|\s)[A-Za-z0-9][:)]\s*\S/u;
+/** The fewest spaces leading a toast on a `keyRow` head's gap row: more than the two every notice row is indented by. */
+const TOAST_MIN_LEAD = 3;
+/** The columns between a right-aligned toast's end and the end of the box's top edge, as Claude Code draws it (measured at 153, 160 and 234 columns). */
+const TOAST_RIGHT_MARGIN = 2;
 
 /** One key the notice printed, as printed. */
 export interface NoticeKey {
@@ -71,14 +78,24 @@ export interface AboveNotice {
   readonly body: { readonly first: number; readonly last: number } | null;
   /** Read under a head the profile gives a `keyRow`: only the key row (`last`) is the notice's to the cue reads. */
   readonly keyRowOnly?: true;
+  /** Read under a `keyRow` head over one of its `gapToasts` (row `end`) instead of a blank row: that row is the notice's to the cue reads too. */
+  readonly gapToast?: true;
+}
+
+/** The rows of a notice every cue read leaves out, `first` to `last` inclusive. */
+export interface NoticeCueRows {
+  readonly first: number;
+  readonly last: number;
 }
 
 /**
  * The rows of a notice every cue read leaves out: its key row alone for a notice read under a `keyRow`
- * head, else the head down to the last row over the box (`first` to `end`, a gap row included).
+ * head, with the toast row under it when one stands there ({@link AboveNotice.gapToast}), else the head
+ * down to the last row over the box (`first` to `end`, a gap row included).
  */
-export function noticeCueRows(notice: AboveNotice): { readonly first: number; readonly last: number } {
-  return notice.keyRowOnly === true ? { first: notice.last, last: notice.last } : { first: notice.first, last: notice.end };
+export function noticeCueRows(notice: AboveNotice): NoticeCueRows {
+  if (notice.keyRowOnly !== true) return { first: notice.first, last: notice.end };
+  return { first: notice.last, last: notice.gapToast === true ? notice.end : notice.last };
 }
 
 /** The rows between a head and its key block, read. */
@@ -90,10 +107,11 @@ interface Span {
 const compiled = new WeakMap<readonly NoticeHead[], readonly RegExp[]>();
 const compiledGaps = new WeakMap<readonly string[], readonly RegExp[]>();
 
-/** A head the profile gives a `keyRow`, compiled: the head row's pattern and its key row's. */
+/** A head the profile gives a `keyRow`, compiled: the head row's pattern, its key row's, and the toasts it may stand over. */
 interface KeyRowHead {
   readonly head: RegExp;
   readonly keyRow: RegExp;
+  readonly gapToasts: readonly RegExp[];
 }
 
 /** A profile's notice heads split: the heads read in every shape, and the heads read over their key row only. */
@@ -109,7 +127,11 @@ function splitHeads(notices: readonly NoticeHead[]): SplitHeads {
   if (known !== undefined) return known;
   const read: SplitHeads = {
     heads: notices.filter((notice) => notice.keyRow === undefined),
-    keyRowHeads: notices.flatMap((notice) => (notice.keyRow === undefined ? [] : [{ head: new RegExp(notice.head, "u"), keyRow: new RegExp(notice.keyRow, "u") }])),
+    keyRowHeads: notices.flatMap((notice) =>
+      notice.keyRow === undefined
+        ? []
+        : [{ head: new RegExp(notice.head, "u"), keyRow: new RegExp(notice.keyRow, "u"), gapToasts: (notice.gapToasts ?? []).map((toast) => new RegExp(toast, "u")) }],
+    ),
   };
   split.set(notices, read);
   return read;
@@ -273,22 +295,41 @@ export function readAboveNotice(texts: readonly string[], boxTop: number, notice
 }
 
 /**
+ * Whether `row`, the one row between a `keyRow` head's key row and the box's top edge `edge`, is one of
+ * the head's `toasts`, right-aligned as the harness draws it: led by at least {@link TOAST_MIN_LEAD}
+ * spaces, ending {@link TOAST_RIGHT_MARGIN} columns short of the edge's end, its text matching a toast.
+ */
+function isGapToast(row: string, edge: string, toasts: readonly RegExp[]): boolean {
+  if (toasts.length === 0) return false;
+  const text = row.trimEnd();
+  const lead = /^ */u.exec(text)![0].length;
+  if (lead < TOAST_MIN_LEAD || displayWidth(edge.trimEnd()) - displayWidth(text) !== TOAST_RIGHT_MARGIN) return false;
+  const toast = text.slice(lead);
+  return toasts.some((pattern) => pattern.test(toast));
+}
+
+/**
  * The notice under a head the profile gives a `keyRow`, in its one shape: from the top, the head, up to
- * {@link MAX_CONTINUATION_ROWS} continuation rows, the one key row the head's `keyRow` matches, one blank
- * row, then the box's top edge `boxTop`. The head is the topmost row of the run of continuation rows over
- * the key row that the head pattern matches, so a title that wraps onto a row that begins like a head
- * keeps its first row. A row of that run that reads as a key row ends it. Null for any other shape: a
- * gap row, a second blank row, a wrapped key block, a key row with any other item.
+ * {@link MAX_CONTINUATION_ROWS} continuation rows, the one key row the head's `keyRow` matches, one gap
+ * row, then the box's top edge `boxTop`. The gap row is blank, or one of the head's `gapToasts`
+ * right-aligned to the edge ({@link isGapToast}), and then the notice is marked `gapToast`. The head is
+ * the topmost row of the run of continuation rows over the key row that the head pattern matches, so a
+ * title that wraps onto a row that begins like a head keeps its first row. A row of that run that reads
+ * as a key row ends it. Null for any other shape: any other gap row, a second gap row, a wrapped key
+ * block, a key row with any other item.
  */
 function keyRowNotice(texts: readonly string[], boxTop: number, heads: readonly KeyRowHead[]): AboveNotice | null {
   const last = boxTop - 2;
-  if (heads.length === 0 || last < 1 || texts[boxTop - 1]!.trim().length > 0) return null;
+  if (heads.length === 0 || last < 1) return null;
+  const gap = texts[boxTop - 1]!;
+  const blank = gap.trim().length === 0;
   const keyLine = texts[last]!.trimEnd();
   const items = keyItems(keyLine, false);
   const keys = items === null ? null : blockKeys([items], false);
   if (keys === null) return null;
-  for (const { head, keyRow } of heads) {
+  for (const { head, keyRow, gapToasts } of heads) {
     if (!keyRow.test(keyLine)) continue;
+    if (!blank && !isGapToast(gap, texts[boxTop]!, gapToasts)) continue;
     let first = -1;
     for (let row = last - 1; row >= 0 && last - row <= MAX_CONTINUATION_ROWS + 1; row--) {
       const text = texts[row]!.trimEnd();
@@ -300,7 +341,8 @@ function keyRowNotice(texts: readonly string[], boxTop: number, heads: readonly 
       .slice(first, last)
       .map((row) => row.trim())
       .join(" ");
-    return { first, last, end: boxTop - 1, text, keys, body: null, keyRowOnly: true };
+    const notice: AboveNotice = { first, last, end: boxTop - 1, text, keys, body: null, keyRowOnly: true };
+    return blank ? notice : { ...notice, gapToast: true };
   }
   return null;
 }
