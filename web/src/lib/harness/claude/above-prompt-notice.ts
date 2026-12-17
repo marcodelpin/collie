@@ -27,6 +27,7 @@ import { canonicalStyledLines, encodeStyledRegion } from "../../styled-region";
 import { noticeOver, readCuesFor } from "../../surface/cues";
 import { surfaceOfScreen } from "../../surface/fold";
 import { findInputFrame } from "../../surface/frame";
+import type { AboveNotice } from "../../surface/notice";
 import type { MenuModel } from "../menu-model";
 import { extractInputDraft, inputBoxTail } from "./chrome";
 import { CLAUDE_IDLE } from "./markers";
@@ -54,6 +55,25 @@ function readableDraft(lines: StyledLine[]): boolean | null {
   return extractInputDraft(lines) === null ? null : true;
 }
 
+/** A row led by one printed key, a colon and a label: one choice of a menu that prints one per row. */
+const CHOICE_ROW = /^\s*(?<key>[A-Za-z0-9]):\s*\S/u;
+
+/**
+ * Whether the nearest run of rows over the notice prints one of the notice's own keys as a choice on a
+ * row of its own: Claude Code's `next:` suggestions (`1: Add a CSV test file`, `0: dismiss`, 2.1.317)
+ * take the same digits in the same box, so the card's key could answer that menu. No card then, under
+ * any head (codex collie-a99gc-r2, P1 cues.ts:822).
+ */
+function sharesKeysAbove(texts: readonly string[], notice: AboveNotice): boolean {
+  let row = notice.first - 1;
+  while (row >= 0 && texts[row]!.trim().length === 0) row--;
+  for (; row >= 0 && texts[row]!.trim().length > 0; row--) {
+    const key = CHOICE_ROW.exec(texts[row]!)?.groups?.key;
+    if (key !== undefined && notice.keys.some((own) => own.key === key)) return true;
+  }
+  return false;
+}
+
 /** A notice found above the box: its rows, `startLine` to `endLine` inclusive, and its card. */
 export interface AbovePromptNoticeRegion {
   startLine: number;
@@ -76,7 +96,7 @@ export function detectAbovePromptNotice(lines: StyledLine[]): AbovePromptNoticeR
   const texts = lines.map(lineText);
   // Read as every cue read and the bridge read it: a glyph-less head whose own rows read as a dialog is no notice.
   const notice = noticeOver(texts, frame, CLAUDE_IDLE);
-  if (notice === null) return null;
+  if (notice === null || sharesKeysAbove(texts, notice)) return null;
   // A dialog stacked over the notice holds the keys (the bridge reads the screen `unreadable`): no card.
   if (readCuesFor(lines, frame, CLAUDE_IDLE).strength === "strong") return null;
   // The card stands only where the whole Surface read says the box has the keys: no modal of any kind
