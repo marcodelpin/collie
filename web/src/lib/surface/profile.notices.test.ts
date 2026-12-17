@@ -54,7 +54,7 @@ describe("the notice heads of a profile (idle.notices)", () => {
         head: "^ {2}(?:Heads up|You should know) \u00b7(?:\\s|$)",
         keyRow: "^ {2}1: Learn more {2,}2: Kn[eo]w this already {2,}0: Dismiss$",
         bodyKeyRow: "^ {2}1: Understood {2,}2: Chat in main session {2,}0: Dismiss$",
-        gapToasts: ["^\u2714 Update installed \u00b7 "],
+        gapToasts: ["^\u2714 Update installed \u00b7 (?:Restart to (?:update|apply)|\\/restart to apply)$"],
       },
       { head: "^[\u25cf\u23fa] How is Claude doing this session\\? \\(optional\\)$" },
       { head: "^[\u25cf\u23fa] Can Anthropic look at your session transcript to help us improve Claude Code\\?$", letters: true },
@@ -94,7 +94,8 @@ describe("the notice heads of a profile (idle.notices)", () => {
 
   // ADR 0109, addendum 2026-12-17: the one right-aligned toast a `keyRow` head may stand over.
   it("accepts `gapToasts` beside a `keyRow`: a list of patterns, each compiling and none matching a blank row", () => {
-    expect(parseProfile(rawClaude()).idle.notices?.[1]?.gapToasts).toEqual(["^\u2714 Update installed \u00b7 "]);
+    // The whole toast in its three printed wordings, never a prefix (codex collie-a99gc-r1, claude.json:114).
+    expect(parseProfile(rawClaude()).idle.notices?.[1]?.gapToasts).toEqual(["^\u2714 Update installed \u00b7 (?:Restart to (?:update|apply)|\\/restart to apply)$"]);
     expect(parseProfile(change(rawClaude(), ["idle", "notices", 1, "gapToasts"], undefined)).idle.notices?.[1]?.gapToasts).toBeUndefined();
     for (const bad of ["no list", [], ["[unclosed"], ["^\\s*$"], [""], [1], null]) {
       expect(failure(change(rawClaude(), ["idle", "notices", 1, "gapToasts"], bad)).path.startsWith("idle.notices[1].gapToasts"), JSON.stringify(bad)).toBe(true);
