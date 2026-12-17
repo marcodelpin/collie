@@ -24,6 +24,7 @@
 
 import { lineText, type StyledLine } from "../../blocks";
 import { noticeOver, readCuesFor } from "../../surface/cues";
+import { surfaceOfScreen } from "../../surface/fold";
 import { findInputFrame } from "../../surface/frame";
 import type { MenuModel } from "../menu-model";
 import { extractInputDraft, inputBoxTail } from "./chrome";
@@ -36,6 +37,21 @@ import { CLAUDE_IDLE } from "./markers";
  * would only ever be refused, so it does not lift.
  */
 const BRIDGE_TAIL_ROWS = 6;
+
+/**
+ * Whether the box under a notice holds a draft, read from the screen: false for an empty box, true for a
+ * whole draft in view, null when the screen does not say. Null when the Surface read of the screen is not
+ * `modal: "none"`, when the box is scrolled past text it does not show, and when an interior reads as the
+ * placeholder by its text alone (no placeholder style or colour): a typed draft can say the same words.
+ */
+function readableDraft(lines: StyledLine[]): boolean | null {
+  const { surface, frame } = surfaceOfScreen({ seq: 0, source: "screen", at: 0, revision: 0, rows: lines, ask: null }, CLAUDE_IDLE);
+  if (surface.modal !== "none" || frame === null || frame.scrolled === true) return null;
+  if (frame.placeholder && !frame.anchorsHit.some((hit) => hit === "placeholder-sgr" || hit === "placeholder-fg")) return null;
+  if (surface.composer === "empty") return false;
+  if (surface.composer !== "draft") return null;
+  return extractInputDraft(lines) === null ? null : true;
+}
 
 /** A notice found above the box: its rows, `startLine` to `endLine` inclusive, and its card. */
 export interface AbovePromptNoticeRegion {
@@ -62,12 +78,16 @@ export function detectAbovePromptNotice(lines: StyledLine[]): AbovePromptNoticeR
   if (notice === null) return null;
   // A dialog stacked over the notice holds the keys (the bridge reads the screen `unreadable`): no card.
   if (readCuesFor(lines, frame, CLAUDE_IDLE).strength === "strong") return null;
+  // The card stands only where the whole Surface read says the box has the keys: no modal of any kind
+  // (another screen's box, a covered frame, a weak cue all read otherwise), and a box whose contents are
+  // read, not guessed. Codex review collie-a99gc-r1.
+  const draft = readableDraft(lines);
+  if (draft === null) return null;
   // The footer run the profile names (Claude Code's agents panel) is not counted, from its first named
   // row down, as the bridge cuts it. A generic footer, any short run after a blank row, is counted.
   const underEnd = frame.volatile.named[0]?.row ?? texts.length;
   const rowsUnder = texts.slice(frame.bottom + 1, underEnd).filter((text) => text.trim().length > 0).length;
   if (rowsUnder >= BRIDGE_TAIL_ROWS) return null;
-  const draft = extractInputDraft(lines) !== null;
   // The body's rows, counted from the head row the card's lines start on; left out when there is none.
   const liveBox: NonNullable<MenuModel["liveBox"]> =
     notice.body === null ? { draft } : { draft, body: { start: notice.body.first - notice.first, end: notice.body.last - notice.first } };
