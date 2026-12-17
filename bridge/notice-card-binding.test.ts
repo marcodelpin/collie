@@ -17,7 +17,16 @@ const FIXTURE = join(import.meta.dir, "..", "web", "src", "fixtures", "panes", "
 /** CODEX_R1_STARRED=1: the head drawn with its star (the upstream path), to run this on upstream v1.32.4. */
 const STARRED = process.env.CODEX_R1_STARRED === "1";
 const CAPTURE = readFileSync(FIXTURE, "utf8");
-const RAW = STARRED ? CAPTURE.replace(/^ {2}(\u001b\[[0-9;]*m)*(?=\u001b\[[0-9;]*mHeads up \u00b7 )/mu, "\u2726 ") : CAPTURE;
+const RAW = STARRED ? starred(CAPTURE) : CAPTURE;
+
+/** The capture with its head row's two leading spaces drawn as the star and one space, as the starred head reads. */
+function starred(raw: string): string {
+  const rows = raw.split("\n");
+  const head = rows.findIndex((row) => row.startsWith("  ") && row.includes("Heads up \u00b7 "));
+  expect(head).toBeGreaterThan(0);
+  rows[head] = `\u2726 ${rows[head]!.slice(2)}`;
+  return rows.join("\n");
+}
 const FAINT = "\u001b[2m";
 
 /** The card the phone lifts off `raw`. */

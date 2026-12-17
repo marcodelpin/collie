@@ -46,8 +46,10 @@ interface Read {
 }
 
 function readOf(screen: StyledLine[]): Read {
+  const modal = readScreen(screen, "claude", IDLE).surface.modal;
   return {
-    modal: readScreen(screen, "claude", IDLE).surface.modal,
+    // A lifted ask is no notice read either: name it, so it fails `not.toBe("none")` as any other read does.
+    modal: modal === "none" || modal === "unreadable" || modal === "unknown" ? modal : "ask",
     cards: claudeBuildBlocks(screen).filter((b) => b.kind === "menu").length,
   };
 }
