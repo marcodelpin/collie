@@ -129,8 +129,13 @@ function StatusLine() {
   return <div data-testid="status">{status?.text ?? ""}</div>;
 }
 
+/** Puts another screen under the mounted card, as the next poll of the mirror does. */
+interface Redraw {
+  to: (text: string) => void;
+}
+
 function mount(world: World) {
-  const redraw: { to: (text: string) => void } = { to: () => {} };
+  const redraw: Redraw = { to: () => {} };
   const answers: Posted[] = [];
   const prepares: Posted[] = [];
   const keys: string[][] = [];
