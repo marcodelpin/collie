@@ -24,7 +24,9 @@
 
 import type { StyledLine } from "../../blocks";
 import type { AnswerFieldPointer } from "../prompt-model";
+import { askTabsIdentity, parseAskTabs } from "./ask-tabs";
 import {
+  ASK_TABS_HEADER,
   askHeaderAbove,
   classifyFooter,
   selectFooterStart,
@@ -84,6 +86,9 @@ const READY_PROMPT = /^ready to submit your answers\?/i;
 // toggles its row whatever the pointer (measured on 2.1.339), so the choreography stays `digit`. Both
 // footer phrases are ordinary words, so this form is claimed only with its header, its checkbox rows
 // and its Submit row all in place.
+//
+// A pick-many question of a form with SEVERAL questions (2.1.353, claude--v2-1-353-ask-several-many-*.txt) is
+// the same screen under a row of tabs (ask-tabs.ts), with `Next` as its advance row.
 const ASK_FORM_FOOTER = /\b(?:space to toggle|enter to confirm)\b/i;
 
 // ---------------------------------------------------------------------------------------------
@@ -134,10 +139,13 @@ function findCheckboxStepper(
   return null;
 }
 
-/** askHeaderAbove in findCheckboxStepper's shape: a standalone question, so no steps. */
-function askFormAnchor(texts: string[], firstOpt: number): { index: number; steps: WizardStepChip[] | null } | null {
+/** askHeaderAbove in findCheckboxStepper's shape: a standalone question has no steps, a tabbed one has its tabs. */
+function askFormAnchor(lines: StyledLine[], texts: string[], firstOpt: number): { index: number; steps: WizardStepChip[] | null } | null {
   const index = askHeaderAbove(texts, firstOpt, REVIEW_SCAN_WINDOW);
-  return index < 0 ? null : { index, steps: null };
+  if (index >= 0) return { index, steps: null };
+  const tabsAt = askHeaderAbove(texts, firstOpt, REVIEW_SCAN_WINDOW, ASK_TABS_HEADER);
+  const tabs = tabsAt < 0 ? null : parseAskTabs(lines[tabsAt]!);
+  return tabs === null || tabs.submitCurrent ? null : { index: tabsAt, steps: tabs.chips };
 }
 
 /** Scan upward from `start` down to `floor` for the single-question stepper, stopping at a horizontal
@@ -347,9 +355,9 @@ function detectCheckboxPhase(
   if (!advanceMatch) return null;
   const advanceLabel = advanceMatch[1]!;
 
-  // The anchor above the question: the stepper, or the ask form's `Ask · <header>` row (no steps).
+  // The anchor above the question: the stepper, or the ask form's header row (no steps) or tabs.
   const stepper = askForm
-    ? askFormAnchor(texts, firstOpt)
+    ? askFormAnchor(lines, texts, firstOpt)
     : findCheckboxStepper(lines, texts, firstOpt - 1, firstOpt - REVIEW_SCAN_WINDOW);
   if (!stepper) return null;
   const stepperIdx = stepper.index;
@@ -407,6 +415,14 @@ function detectCheckboxPhase(
   }
   if (options.length === 0) return null;
 
+  // The tab row says in words that a box is ticked and in colour alone which tab is current, so the signature
+  // takes it from what it was read as. Every other row is taken as it stands.
+  const lastRow = menu[menu.length - 1]!.index;
+  const signature =
+    askForm && stepper.steps !== null
+      ? `${askTabsIdentity(stepper.steps)}\n${coreSignature(texts, stepperIdx + 1, lastRow, fieldLines)}`
+      : coreSignature(texts, stepperIdx, lastRow, fieldLines);
+
   const model: Extract<MultiSelectModel, { phase: "checkbox" }> = {
     phase: "checkbox",
     question,
@@ -422,8 +438,8 @@ function detectCheckboxPhase(
     // free-text/Submit/chat rows, absent on the checkbox rows). Since the Submit macro walks the
     // pointer down the dialog, a footer-inclusive signature would mutate mid-macro and read as
     // drift, aborting the submit. The footer is chrome anyway — classifyFooter gates detection.
-    signature: coreSignature(texts, stepperIdx, menu[menu.length - 1]!.index, fieldLines),
-    regionSignature: texts.slice(stepperIdx, menu[menu.length - 1]!.index + 1).join("\n"),
+    signature,
+    regionSignature: texts.slice(stepperIdx, lastRow + 1).join("\n"),
   };
   if (field !== null) model.field = field;
   return { model, startLine: stepperIdx };

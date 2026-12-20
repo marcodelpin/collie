@@ -7,6 +7,7 @@ import { splitLines, type Block, type StyledLine } from "../../blocks";
 import { buildBlocks } from "../index";
 import { liftDialog } from "../../surface/lift";
 import { stripSgr } from "../../surface/plain";
+import { SeveralPane } from "../../../test/ask-several-pane";
 
 // One AskUserQuestion call with SEVERAL questions on Claude Code 2.1.353. The header is a row of tabs,
 // `Ask  Color   Size   Day   Submit`, with a check after each answered one. A digit on a pick-one question
@@ -87,5 +88,112 @@ describe("a form with several questions that no reader knows", () => {
     const text = raw("many-open").replace("Next", "Carry on");
     expect(text).toContain("Carry on");
     expect(kindsOf(text)).toEqual(["unread-dialog"]);
+  });
+});
+
+/** The one card on a screen, without its rows. */
+const cardOf = (text: string): Block => blocksOf(text).find((b) => b.kind !== "raw")!;
+const wizardOf = (text: string) => {
+  const card = cardOf(text);
+  if (card.kind !== "wizard") throw new Error(`not a wizard: ${card.kind}`);
+  return card.wizard;
+};
+const multiOf = (text: string) => {
+  const card = cardOf(text);
+  if (card.kind !== "multi-select" || card.multi.phase !== "checkbox") throw new Error(`not a pick-many question: ${card.kind}`);
+  return card.multi;
+};
+/** The tabs in short: `>` the current one, `+` an answered one. */
+const tabsOf = (steps: readonly { label: string; current: boolean; answered: boolean }[] | null) =>
+  steps?.map((s) => `${s.current ? ">" : ""}${s.label}${s.answered ? "+" : ""}`);
+
+describe("the cards of a form with several questions", () => {
+  it("a pick-one question: its tabs, its words, and one digit for each option", () => {
+    const first = wizardOf(raw("first"));
+    expect(tabsOf(first.steps)).toEqual([">Color", "Size", "Day"]);
+    expect(first).toMatchObject({
+      phase: "question",
+      question: "Which color?",
+      options: [
+        { label: "Red", description: "Red", keys: ["1"], chosen: false, escape: false },
+        { label: "Green", description: "Green", keys: ["2"], chosen: false, escape: false },
+      ],
+    });
+    expect(tabsOf(wizardOf(raw("last")).steps)).toEqual(["Color+", "Size+", ">Day"]);
+    expect(tabsOf(wizardOf(raw("third-of-three")).steps)).toEqual(["Color+", "Day+", ">City"]);
+  });
+
+  it("a pick-many question: its boxes, Next, and where the pointer is", () => {
+    const open = multiOf(raw("many-open"));
+    expect(open).toMatchObject({ question: "Which sizes?", advanceLabel: "Next", pointer: "option", escape: null, toggle: "digit" });
+    expect(open.options.map((o) => [o.n, o.label, o.checked])).toEqual([[1, "Small", false], [2, "Large", false]]);
+    expect(tabsOf(open.steps)).toEqual(["Color+", ">Size", "Day"]);
+    const ticked = multiOf(raw("many-ticked"));
+    expect(ticked.options.map((o) => o.checked)).toEqual([true, false]);
+    expect(tabsOf(ticked.steps)).toEqual(["Color+", ">Size+", "Day"]);
+    expect(multiOf(raw("many-on-field"))).toMatchObject({ pointer: "field", field: { n: 3, focused: true, text: "" } });
+    expect(multiOf(raw("many-on-next"))).toMatchObject({ pointer: "advance", field: { focused: false, pointer: "below" } });
+    // The check the tab gains with a tick is the macro's own doing, so the dialog stays the same one.
+    expect(ticked.signature).toBe(open.signature);
+  });
+
+  it("the review: every answer, and its two buttons take their digits", () => {
+    const review = wizardOf(raw("review"));
+    expect(review).toMatchObject({
+      phase: "review",
+      incomplete: false,
+      answers: [{ question: "Color", answer: "Red" }, { question: "Size", answer: "Small" }, { question: "Day", answer: "Friday" }],
+    });
+    expect(tabsOf(review.steps)).toEqual(["Color+", "Size+", "Day+"]);
+    expect(review.phase === "review" && (review.submitKeys ?? review.cancelKeys)).toBeUndefined();
+  });
+
+  it("a read with no styling has the same cards, with no current tab", () => {
+    for (const state of ["first", "last", "third-of-three", "review"] as const) {
+      const [styled, plain] = [wizardOf(raw(state)), wizardOf(stripSgr(raw(state)))];
+      expect(plain.phase).toBe(styled.phase);
+      expect(plain.signature).toBe(styled.signature);
+      expect(plain.steps.some((s) => s.current)).toBe(false);
+    }
+    for (const state of ["many-open", "many-ticked", "many-on-field", "many-on-next"] as const) {
+      expect(multiOf(stripSgr(raw(state))).options).toEqual(multiOf(raw(state)).options);
+    }
+  });
+
+  it("a question with no answer yet makes the review incomplete", () => {
+    const text = raw("review").replace("Size \u2714", "Size").replace(/(Size: {3}\S*)Small/, "$1");
+    expect(stripSgr(text)).toMatch(/Size:\s*\n/);
+    expect(wizardOf(text)).toMatchObject({ phase: "review", incomplete: true, answers: [{ question: "Color" }, { question: "Day" }] });
+  });
+
+  it("an answer that wraps is read whole, and a review that hides an answer is not shown", () => {
+    const wrapped = raw("review").replace(/(Size:[^\n]*)Small/, "$1Small, Large, and the ones\n          between them");
+    expect(wizardOf(wrapped)).toMatchObject({ answers: [{}, { answer: "Small, Large, and the ones between them" }, {}] });
+    const hidden = raw("review").replace(/\n[^\n]*Size: [^\n]*/, "");
+    expect(stripSgr(hidden)).not.toContain("Size:");
+    expect(kindsOf(hidden)).toEqual(["unread-dialog"]);
+  });
+
+  it("the current tab is told by its column: two questions may share a header", () => {
+    const twin = raw("last").replace("Color \u2714", "Day \u2714");
+    expect(tabsOf(wizardOf(twin).steps)).toEqual(["Day+", "Size+", ">Day"]);
+  });
+
+  it("the same words under another tab make another ask", () => {
+    const pane = new SeveralPane([
+      { header: "Rename", question: "Go ahead?", options: ["Yes", "No"] },
+      { header: "Delete", question: "Go ahead?", options: ["Yes", "No"] },
+    ]);
+    const first = liftDialog(blocksOf(pane.draw()))!;
+    pane.tab = 1;
+    const second = liftDialog(blocksOf(pane.draw()))!;
+    expect(second.region).toBe(first.region);
+    expect(second.hash).not.toBe(first.hash);
+  });
+
+  it("two tabs marked at once is a screen nobody knows: no step is guessed", () => {
+    const text = raw("first").replace(" Size ", "\u001b[7m Size \u001b[0m");
+    expect(blocksOf(text).some((b) => b.kind === "wizard")).toBe(false);
+    for (const keys of blocksOf(text).flatMap(keyLists)) expect(keys).toHaveLength(1);
   });
 });
