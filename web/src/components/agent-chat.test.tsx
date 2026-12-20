@@ -54,7 +54,7 @@ import { __resetOperatorCommands } from "@/lib/operator-config";
 import { paneMirrorOverride, setPaneMirrorOverride } from "@/lib/mirror-invert";
 import { submitPromptOption } from "@/lib/prompt-action";
 import { submitWizardKeys } from "@/lib/wizard-action";
-import { fixtureAgents, fixtureLaunchedTab, fixtureLaunchersWithAgents, fixtureShellPanes, fixtureTabs, fixtureTranscriptWithImage, paneTextWithDraft, recordedSends, sendAnswer, sendHandler } from "@/test/handlers";
+import { fixtureAgents, fixtureLaunchedTab, fixtureLaunchersWithAgents, fixtureShellPanes, fixtureTabs, fixtureTranscriptWithImage, paneShows, paneTextWithDraft, recordedSends, sendAnswer, sendHandler } from "@/test/handlers";
 import type { StartLaunchBody } from "@/lib/api";
 import type { Ask, Surface } from "@/lib/surface/surface";
 import { parseAnsi } from "@/lib/ansi";
@@ -962,6 +962,8 @@ describe("AgentChat: a dialog tap answers the pane's ask", () => {
   beforeEach(() => {
     mockSubmit.mockReset();
     mockSubmit.mockResolvedValue({ status: "sent" });
+    // The pane still shows the card's dialog: the fresh read before an Answer finds it (collie-tq9).
+    server.use(paneShows(MENU_TEXT));
     render(<AskStatusLine />);
   });
 
@@ -1308,6 +1310,7 @@ describe("AgentChat — mirror tap must not pop the keyboard on option taps", ()
         return HttpResponse.json({ receipt: { outcome: "sent", keys: ["1"] } });
       }),
     );
+    server.use(paneShows(MENU_TEXT));
     renderChat({ text: MENU_TEXT, agent: MENU_AGENT });
     const box = screen.getByPlaceholderText(/type a reply/i);
     const yes = await screen.findByRole("button", { name: "Yes" });

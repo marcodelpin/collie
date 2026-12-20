@@ -388,6 +388,25 @@ function tickSteadySignature(signature: string): string {
 }
 
 /**
+ * A key for the dialog a card answers: its family, its question, what every button says (label and
+ * description), and the rows the commit comparison reads ({@link sameDialogRows}): the dialog's own
+ * rows where the grammar found its edge and a subject under it, else the region and the lookback rows
+ * with their running rows held still. Two derivations the entry guard calls another dialog have
+ * another key, so a card that keys its option buttons by it never ends a press begun on one dialog on
+ * the next one's button (collie-tq9). The pointer is in those rows: a press across a pointer redraw
+ * fires nothing, and the next tap answers. A ticking row the comparison holds still keeps the key.
+ */
+export function promptDialogKey(m: PromptModel): string {
+  const rows = m.bindRegion !== undefined ? [m.askRegion ?? null] : [steadyRows(m.askRegion), steadyRows(m.signature)];
+  return JSON.stringify([m.family, m.question, m.options.map((o) => [o.label, o.description ?? null]), rows]);
+}
+
+/** An optional run of rows with its running rows held still; absent and `null` (no edge) read as `null`. */
+function steadyRows(rows: string | null | undefined): string | null {
+  return rows === null || rows === undefined ? null : tickSteadySignature(rows);
+}
+
+/**
  * "Same dialog" only — the weaker comparison for the keystrokes whose OWN effect is the change. The
  * feedback flow's digit focuses the input and its typing fills it, so `focused`, `text`, and the
  * pointer- and text-dependent `signature` all move by design; `coreSignature` is what stays put.
