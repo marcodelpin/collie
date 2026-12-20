@@ -4582,3 +4582,21 @@ was changed: no user, host or path name is on either screen.
 |---|---|
 | `claude--v2-1-339-select-one--w120.txt` | Herdr: the ask form as it opens, `❯` on `1. Apple`, each option with a description equal to its label, `Enter to select` footer |
 | `claude--v2-1-339-core-select-one--w200.txt` | herdr-core: the same question on the core's 200-column screen, plain text, the prompt on one row |
+
+## The pick-one ask form with the pointer on its free-text row (constructed 2026-12-20, Claude Code 2.1.35x, 120 columns)
+
+With `❯` on the last row of a pick-one question (`5. Type something else`) Claude Code 2.1.35x changes
+the footer to `↑/↓ to navigate · enter to submit · ctrl+g to edit in Vim · esc to cancel`. The grammar
+knew the family by `enter to select` only, so the question card became a generic menu: Submit, Edit in
+Vim, Cancel. These four files are CONSTRUCTED, not captured: the pointer-field one has the rows, the `│`
+rail, the colours and the footer of a real screen of that state (read 2026-12-20, private, not kept
+here) with every word invented. The other three are the same screen in states nobody has captured on
+2.1.35x: their footer, and how typed text is painted, follow the 2.1.339 and 2.1.299 captures. Replace
+them with captures when a rig reaches those states.
+
+| Fixture | State / what's in it |
+|---|---|
+| `claude--v2-1-35x-select-one-open--w120.txt` | `❯` on `1. Staging`, four options with descriptions, `5. Type something else`, `enter to select` footer |
+| `claude--v2-1-35x-select-one-pointer-field--w120.txt` | `❯` on the empty free-text row, `enter to submit · ctrl+g to edit in Vim` footer |
+| `claude--v2-1-35x-select-one-field-typed--w120.txt` | The same with text typed into the row |
+| `claude--v2-1-35x-select-one-field-typed-off-row--w120.txt` | The typed text kept on row 5, `❯` on `4. Neither for now`, `enter to select` footer |
