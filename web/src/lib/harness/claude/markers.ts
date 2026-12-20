@@ -7,7 +7,7 @@
 import { hasQuestionMark, isBlank, lineText } from "../../blocks";
 import { CLAUDE_RULE_GLYPH_CLASS } from "../../rule-glyphs";
 import { displayWidth } from "../../text-width";
-import { readKeyHintFooter } from "../menu-hints";
+import { MAX_FOOTER_ROWS, readKeyHintFooter } from "../menu-hints";
 import type { PromptFamily } from "../prompt-model";
 import { frameAt, frameEdge, plainRows, type IdleProfile } from "../../surface/frame";
 import { requireProfile } from "../../surface/profile";
@@ -250,6 +250,26 @@ export function isMultiStepHeader(text: string): boolean {
 // plain read keeps the words only. Tested on the trimmed row.
 export const ASK_FORM_HEADER = /^Ask · \S/;
 
+/**
+ * The ask form's header row (ASK_FORM_HEADER) above `row`: the first non-blank row under the nearest rule, which
+ * must sit within `window` rows. Its line index, or -1. Shared by the pick-one and the pick-many reader.
+ */
+export function askHeaderAbove(texts: string[], row: number, window: number): number {
+  let rule = -1;
+  for (let i = row - 1; i >= 0 && i >= row - window; i--) {
+    if (isRuleRow(texts, i)) {
+      rule = i;
+      break;
+    }
+  }
+  if (rule < 0) return -1;
+  for (let i = rule + 1; i < row; i++) {
+    if (isBlank(texts[i]!)) continue;
+    return ASK_FORM_HEADER.test(texts[i]!.trim()) ? i : -1;
+  }
+  return -1;
+}
+
 // The dialog families are part of the NEUTRAL prompt-select contract (harness/prompt-model.ts) —
 // each family pins a keystroke recipe the renderer and the guard rely on. Re-exported here because
 // `classifyFooter`, the Claude-specific act of reading a footer, is what produces one.
@@ -438,6 +458,36 @@ export function wrappedSelectFooter(texts: string[]): { startLine: number; lastR
   return { startLine: footer.startLine, lastRow: texts[footer.endLine]! };
 }
 
+// THE ASK FORM WITH THE POINTER ON ITS FREE-TEXT ROW (Claude Code 2.1.35x). While the pointer stands on the last
+// row of a pick-one question (`5. Type something else`), the footer says `enter to submit`, then `ctrl+g to
+// edit in Vim`, in place of `enter to select`. Those are ordinary words, so the family is claimed from the
+// dialog too (ADR 0053): the LAST numbered row above the footer carries the pointer and no checkbox, and
+// the dialog opens with the ask form's header.
+const ASK_FIELD_FOOTER = /\benter to submit\b/i;
+const NUMBERED_ROW = /^\s*(\u276f\s*)?[1-9]\.\s+(\S.*)$/u;
+/** The rows an answer may wrap onto under its row (prompt-select.ts MAX_ANSWER_WRAP), and the gap below it. */
+const ASK_FIELD_ROWS = 24 + 3;
+/** The options with their descriptions, then the question, up to the dialog's rule. */
+const ASK_FORM_ROWS = 96;
+
+/** The footer of a pick-one ask form whose free-text row has the pointer, as the rows it fills, or null. */
+function askFieldFooter(texts: string[]): { startLine: number; lastRow: string } | null {
+  // Cheap first: this runs for every candidate row of every screen.
+  let end = texts.length - 1;
+  while (end >= 0 && isBlank(texts[end]!)) end--;
+  if (!texts.slice(Math.max(0, end - MAX_FOOTER_ROWS + 1), end + 1).some((t) => /\bsubmit\b/i.test(t))) return null;
+  const footer = readKeyHintFooter(texts);
+  if (footer === null || !ASK_FIELD_FOOTER.test(footer.text)) return null;
+  for (let i = footer.startLine - 1; i >= 0 && i >= footer.startLine - ASK_FIELD_ROWS; i--) {
+    const row = NUMBERED_ROW.exec(texts[i]!);
+    if (row === null) continue;
+    if (row[1] === undefined || /^\[.\]/u.test(row[2]!)) return null;
+    if (askHeaderAbove(texts, i, ASK_FORM_ROWS) < 0) return null;
+    return { startLine: footer.startLine, lastRow: texts[footer.endLine]! };
+  }
+  return null;
+}
+
 /**
  * The row a `select` footer starts on when its last non-blank row is `fi`: `fi` itself for a footer
  * on one row, the first row of the group for a wrapped one. The grammars measure the option rows
@@ -447,7 +497,7 @@ export function wrappedSelectFooter(texts: string[]): { startLine: number; lastR
  */
 export function selectFooterStart(texts: string[], fi: number): number {
   if (/\benter to select\b/i.test(texts[fi]!)) return fi;
-  return wrappedSelectFooter(texts)?.startLine ?? fi;
+  return (wrappedSelectFooter(texts) ?? askFieldFooter(texts))?.startLine ?? fi;
 }
 
 /**
@@ -457,6 +507,8 @@ export function selectFooterStart(texts: string[], fi: number): number {
  * user-configured statusline), and the confirm phrase pins the keystroke recipe:
  *
  *   - "Enter to select …"  → select     (AskUserQuestion: the digit THEN Enter)
+ *   - "enter to submit" -> select, but only when `askFieldFooter` finds the pick-one ask form with the
+ *     pointer on its free-text row
  *   - "… Tab to amend …"   → permission (edit/bash "Do you want to proceed?": the digit alone)
  *   - a bare "Esc to cancel" → permission, but only when `namesPermissionDialog` finds the dialog's
  *     own question and Yes/No rows (the hint bar a permission dialog shows off its Yes/No rows)
@@ -484,6 +536,7 @@ export function classifyFooter(text: string, texts: string[]): PromptFamily | nu
   // columns: `Enter to select · ↑/↓ to navigate · Esc` over `to cancel`). The caller hands over the
   // LAST row, which then names nothing on its own.
   if (wrappedSelectFooter(texts)?.lastRow === text) return "select";
+  if (askFieldFooter(texts)?.lastRow === text) return "select";
   if (/\benter to confirm\b/.test(t)) {
     return namesTrustDialog(texts) ? "trust" : null;
   }

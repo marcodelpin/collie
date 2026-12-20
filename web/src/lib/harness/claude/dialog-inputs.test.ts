@@ -112,6 +112,7 @@ describe("AskUserQuestion's 'Type something.' row is found by position, typed or
       text: "my own answer second line of my answer",
       purpose: "answer",
       pointer: "on",
+      lines: 2,
     });
     expect(model.options.map((o) => o.label)).toEqual(["Apple", "Banana", "Orange", "Chat about this"]);
   });

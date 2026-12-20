@@ -208,7 +208,7 @@ export async function readDialog<K extends DialogKind>(
  * hands back the accepted model, so a caller binds its next write to the read that proved the state.
  */
 export async function pollDialog<K extends DialogKind>(
-  target: DialogTarget<K> & { sleep?: Sleep },
+  target: DialogTarget<K> & { sleep?: Sleep; attempts?: number },
   accept: (m: DialogModels[K]) => boolean,
 ): Promise<PollOutcome<DialogModels[K]>> {
   return pollUntil(

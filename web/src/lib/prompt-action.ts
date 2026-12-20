@@ -24,7 +24,7 @@
 // THROUGH THE PANE'S ADAPTER compared against what the user tapped (no revision check). The mid-flight polls re-derive the same way, against `promptsSameIdentity` — the feedback
 // flow moves the pointer and fills the input by design, so `promptsEqual` would reject its own work.
 
-import { FEEDBACK_MAX_LENGTH, fillAnswerField, type FieldAccess } from "./answer-field";
+import { FEEDBACK_MAX_LENGTH, fillAnswerField, leaveAnswerField, sendBoundTo, type FieldAccess } from "./answer-field";
 import { sendReply } from "./api";
 import { describeApiError, describeThrownError } from "./api-error-message";
 import { type PromptModel, type PromptOption } from "./blocks";
@@ -82,9 +82,10 @@ function target(args: GuardArgs): DialogTarget<"prompt-select"> & { sleep?: Slee
  * Run the race guard and, if it passes, send `option.keys`. Pure of any UI — the caller maps the
  * result to a status message and a revalidation.
  *
- * Refuses outright while the dialog's own input row has FOCUS: the terminal then swallows every digit
- * as a character, so the keystroke would silently type into someone's half-written sentence instead
- * of answering (issue #95).
+ * Never sends the option's digit while the dialog's own input row has FOCUS: the terminal then swallows
+ * every digit as a character, so the keystroke would silently type into someone's half-written sentence
+ * instead of answering (issue #95). On an AskUserQuestion's answer row the pointer is moved off the row
+ * first and read back ({@link pickOffField}); on every other input row the tap is refused outright.
  *
  * This is NOT a duplicate of the renderer's lock, and not belt-and-braces — it is the only thing at
  * the write layer that refuses the STATE. The race guard below verifies SAMENESS: a model captured
@@ -94,7 +95,8 @@ function target(args: GuardArgs): DialogTarget<"prompt-select"> & { sleep?: Slee
 export async function submitPromptOption(
   args: GuardArgs & { option: PromptOption },
 ): Promise<PromptActionResult> {
-  if (args.prompt.feedback?.focused) return { status: "changed" };
+  const row = args.prompt.feedback;
+  if (row?.focused) return row.purpose === "answer" ? pickOffField(args, row.lines ?? 1) : { status: "changed" };
   const { option } = args;
   const plan = splitWalk(option.keys);
   if (plan === null) return sendGuardedKeys(target(args), option.keys);
@@ -106,6 +108,19 @@ export async function submitPromptOption(
     return sendGuardedKeys(target(args), keys);
   }
   return walkVerifyCommit(args, option, plan);
+}
+
+/**
+ * Pick an option of an AskUserQuestion whose text field has the pointer: `Up` off the field, a read that
+ * shows it left, then the option's own keys bound to THAT read, so a pointer that went back makes the
+ * bridge refuse the digit. What the field holds stays in it.
+ */
+async function pickOffField(args: GuardArgs & { option: PromptOption }, lines: number): Promise<PromptActionResult> {
+  const index = rowIndexOf(args.prompt, args.option);
+  if (index < 0) return { status: "changed", why: "entry" };
+  const left = await leaveAnswerField(target(args), answerFieldAccess(args.prompt), lines);
+  if (!left.ok) return left.result;
+  return withWhy(await sendBoundTo(target(args), left.proof.options[index]!.keys, left.proof), "bridge");
 }
 
 /** The tapped option's index in the model the user tapped: by identity, else by label and plan. */

@@ -23,11 +23,11 @@ const OPTIONS = ["Staging", "Production", "Both, one after the other", "Neither 
 const TYPED = "On staging, but only after the disk is cleaned";
 const SUBMIT_FOOTER = "\u2191/\u2193 to navigate \u00b7 enter to submit \u00b7 ctrl+g to edit in Vim \u00b7 esc to cancel";
 
-/** The block kinds that own the screen, text aside. */
+/** The kinds of the typed blocks. */
 const kindsOf = (text: string): string[] =>
   readerBlocks(linesOf(text), "claude")
     .map((b) => b.kind)
-    .filter((k) => k !== "text" && k !== "raw");
+    .filter((k) => k !== "raw");
 
 describe("a pick-one ask form with the pointer on its free-text row (Claude Code 2.1.35x)", () => {
   it.each([
@@ -74,12 +74,20 @@ describe("a pick-one ask form with the pointer on its free-text row (Claude Code
     }
   });
 
+  it("a last row that is `Chat about this` is never taken for the field", () => {
+    const text = raw("field-typed-off-row").replace(TYPED, `${TYPED}\n    6. Chat about this`);
+    const m = detect(text)!;
+    expect(m.feedback).toBeUndefined();
+    expect(m.options.at(-1)!.label).toBe("Chat about this");
+  });
+
   it("a footer a narrow pane wrapped is the same footer", () => {
     const wrapped = raw("pointer-field").replace("ctrl+g to edit in Vim \u00b7 esc to cancel", "ctrl+g to edit in Vim\n  \u00b7 esc to cancel");
     const broken = raw("pointer-field").replace("in Vim \u00b7 esc to cancel", "in Vim \u00b7\n  esc to cancel");
-    expect(detect(broken)?.options.map((o) => o.label)).toEqual(OPTIONS);
-    // Not a shape the key-hint reader takes as one footer, so no claim either.
-    expect(detect(wrapped)).toBeNull();
+    for (const text of [wrapped, broken]) {
+      expect(detect(text)?.options.map((o) => o.label)).toEqual(OPTIONS);
+      expect(promptsSameIdentity(detect(text)!, detect(raw("open"))!)).toBe(true);
+    }
   });
 });
 

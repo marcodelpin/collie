@@ -124,7 +124,7 @@ export function namesAMenuKey(text: string): boolean {
 // 2.1.278 runs the `/effort` footer onto three rows at 40 columns and two at 60. A bound rather than
 // "keep going while it parses", because every extra row is one more chance for a body row to read
 // like a hint.
-const MAX_FOOTER_ROWS = 3;
+export const MAX_FOOTER_ROWS = 3;
 
 // The SHAPE of one hint segment, looser than `HINT` above on purpose: it accepts "<key> for
 // <phrase>" as well as "<key> to <verb>", because a screen that writes "s for this session only"

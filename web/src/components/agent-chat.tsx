@@ -1821,10 +1821,11 @@ export function AgentChat({
         return false;
       }
       // An option on a pane whose Surface carries an ask is one Answer to it (M56 spec 08). A focused
-      // feedback field keeps the guarded path, which refuses it. So does a card the ask does not
+      // feedback field keeps the guarded path, which moves the pointer off an answer field and refuses
+      // any other; a hook-held ask takes no key, so it stays here. So does a card the ask does not
       // name (another kind, or another label at that row): the guarded path re-reads the screen and
       // binds the keys to the card's own region, so a disagreement never locks the dialog.
-      if (action.kind === "option" && asksAnswered && paneAsk !== null && prompt.feedback?.focused !== true) {
+      if (action.kind === "option" && asksAnswered && paneAsk !== null && (prompt.feedback?.focused !== true || paneAsk.channel === "hook")) {
         // A hook ask the hold did not take from this screen is answered from the hold card only.
         if (!screenCardMayAnswer(paneAsk, agent?.hold)) {
           setStatus(t("chat.hold.cardMismatch"), "warn");

@@ -255,7 +255,7 @@ describe("detectPromptSelect — the plan-approval feedback row is an INPUT, in 
         "you ask me, honestly the best of all the animals";
       // The capture's own last display line, so the expected sentence is the one on screen.
       expect(fixtureText(name)).toContain("you ask me, honestly the best of all the animals");
-      expect(field(name)).toEqual({ key: "3", focused: true, text, purpose: "answer", pointer: "on" });
+      expect(field(name)).toEqual({ key: "3", focused: true, text, purpose: "answer", pointer: "on", lines: 2 });
     });
 
     it("a value wrapped onto three display lines is rejoined exactly", () => {
@@ -268,6 +268,7 @@ describe("detectPromptSelect — the plan-approval feedback row is an INPUT, in 
         text: [twenty, twenty, twenty].join(" "),
         purpose: "answer",
         pointer: "on",
+        lines: 3,
       });
     });
 
@@ -309,6 +310,7 @@ describe("detectPromptSelect — the plan-approval feedback row is an INPUT, in 
         text,
         purpose: "answer",
         pointer: "on",
+        lines: rows.length,
       });
     });
 

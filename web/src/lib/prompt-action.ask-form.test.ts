@@ -25,6 +25,8 @@ class AskPane {
   /** Runs after each key, for a person at the desk. */
   desk: (key: string) => void = () => {};
   deaf = false;
+  /** Reads that show no pointer at all: a redraw caught half way. */
+  blankReads = 0;
   question = "Where should the job run first?";
 
   text(): string {
@@ -75,14 +77,18 @@ const base = { paneId: "w1:p1", requestedLines: 600, detectedRevision: 5, agent:
 
 beforeEach(() => {
   pane = new AskPane();
-  vi.mocked(fetchPane).mockReset().mockImplementation(async () => ({ paneId: "w1:p1", text: pane.text(), truncated: false, revision: 5 }));
+  vi.mocked(fetchPane).mockReset().mockImplementation(async () => {
+    const blank = pane.blankReads > 0;
+    if (blank) pane.blankReads--;
+    return { paneId: "w1:p1", text: blank ? pane.text().replace("\u276f", " ") : pane.text(), truncated: false, revision: 5 };
+  });
   vi.mocked(sendReply).mockReset().mockImplementation(async (_pane, text) => {
     if (pane.pointer === FIELD) pane.rows = [text];
     return { ok: true };
   });
   // The bridge writes only where the bound region is still on the screen.
   vi.mocked(sendKeys).mockReset().mockImplementation(async (_pane, keys, _scope, region) => {
-    if (typeof region !== "string" || !pane.text().includes(region)) return { ok: false, code: "prompt_changed", error: "changed" };
+    if (region === undefined || ![region].flat().every((part) => pane.text().includes(part))) return { ok: false, code: "prompt_changed", error: "changed" };
     for (const key of keys) pane.press(key);
     return { ok: true };
   });
@@ -121,6 +127,15 @@ describe("picking an option while the pointer is on the free-text row", () => {
     const prompt = model();
     expect((await submitPromptOption({ ...base, prompt, option: prompt.options[1]! })).status).toBe("changed");
     expect(pane.keys).toEqual(["Up"]);
+  });
+
+  it("a read that shows no pointer anywhere proves nothing: it reads again before the digit", async () => {
+    pane.desk = (key) => {
+      if (key === "Up") pane.blankReads = 1;
+    };
+    const prompt = model();
+    expect(await submitPromptOption({ ...base, prompt, option: prompt.options[1]! })).toEqual({ status: "sent" });
+    expect(pane.keys).toEqual(["Up", "2", "Enter"]);
   });
 
   it("the desk types while the pointer leaves: no digit goes out", async () => {

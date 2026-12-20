@@ -95,7 +95,8 @@ export type AnswerFieldPointer = "above" | "on" | "below" | "none";
  * variables change what every OTHER row's digit does, and the phone has to see that:
  *
  *   - `focused` — while `❯` sits on the row the field owns the keyboard, and the dialog routes every
- *     digit into it AS TEXT instead of answering. No button on this dialog can fire.
+ *     digit into it AS TEXT instead of answering. No button on this dialog can fire from there; on an
+ *     `answer` row the pointer is moved off the row first (lib/prompt-action.ts).
  *   - `text` — what the box holds. Empty (the row shows its placeholder) is the only state Collie
  *     will type into on a `plan-change` row: re-entering a non-empty field puts the caret at
  *     position 0, so our text would be PREPENDED to a sentence someone else is mid-way through writing.
@@ -117,6 +118,9 @@ export interface PromptFeedback {
   /** Set on `answer` rows only: where the pointer stands, which the walk onto a filled field reads.
    *  Not part of the dialog's identity (`identityDiff`): the walk moves it on purpose. */
   pointer?: AnswerFieldPointer;
+  /** Set on an `answer` row whose text wrapped: how many screen rows it fills. `Up` from inside it crosses
+   *  them one at a time before the pointer leaves the row. */
+  lines?: number;
 }
 
 /** A recognised single-choice dialog: the question, its selectable options, and the family. */
