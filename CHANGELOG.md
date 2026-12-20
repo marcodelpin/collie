@@ -23,13 +23,12 @@ Running a crew? Update the lead first; members follow on their own. Details:
 
 ## [Unreleased]
 
+## [1.32.6] - 2026-12-20
+
 ### Fixed
 
-- **A Claude Code question keeps its card while its free-text row is selected.** When the pointer in the terminal stood on the last row of a question, "Type something else", the phone showed a menu with Submit, Edit in Vim and Cancel: the choices were gone and there was no place to write an answer. The card now stays, and you can write and send your own answer from it.
-- **You can pick a choice while the terminal is on the free-text row.** The choices on the card used to be locked there, because a number pressed on that row is typed as text. Collie now moves off the row first, checks that it left, and only then picks your choice. Words already typed on the row stay there, and they no longer show up as one more choice.
-- **Your own words on a question's free-text row can say anything.** An answer that began like a numbered choice, a ticked box or one of Claude Code's own phrases could hide the card or turn into a choice. The card now tells the row by its place on the screen. A question written without a question mark gets its card too.
-- **Collie stops when the free-text row is not what it expected.** Picking a choice or replacing the text takes several steps in the terminal. Collie now goes on only when the screen shows that the row was really left, that the question is still the same one, and that nobody typed new words into the row in the meantime.
-- **A tap on a question never approves a waiting permission.** When a permission request took the place of the question on your phone, a tap on an answer with the same name could approve it. Collie now checks that the question is still on the screen first. A permission request that is already over no longer blocks your answer to a question either.
+- **You can write your own answer to a Claude Code question again.** With the pointer on the last line of a question, Type something else, Claude Code 2.1.35x prints other key hints, and Collie then took the question for a small menu with Submit, Edit in Vim and Cancel: the choices were gone and there was nowhere to write. The question now stays on its card. Tap Type your own answer to write and send yours, or tap a choice; Collie moves the pointer off the text line first, so the number is never typed into it. If the line already holds text, the card shows it and you can change it. Some screens still fall back to the old menu, for example choices that start with `[A]`, or a pane about 20 columns wide. Nothing to turn on. ([73cdc20](https://github.com/marcodelpin/collie/commit/73cdc20), [b265655](https://github.com/marcodelpin/collie/commit/b265655), [731de46](https://github.com/marcodelpin/collie/commit/731de46), [c01a2f6](https://github.com/marcodelpin/collie/commit/c01a2f6))
+- **A tap on an old question no longer answers a permission that a hook holds.** If the pane had moved on from the question on your phone to a permission request that a Claude Code hook holds, a tap on a choice with the same number and words could answer that request. Collie now reads the screen again first and sends nothing when the question is gone. Read a permission before you tap Yes on it: an old permission card can still answer the next one. Nothing to turn on. ([6ba309f](https://github.com/marcodelpin/collie/commit/6ba309f))
 
 ## [1.32.5] - 2026-12-17
 
