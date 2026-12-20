@@ -7700,6 +7700,26 @@
    "version": "2.1.339",
    "state": "dialog"
   },
+  "claude--v2-1-35x-select-one-open--w120.txt": {
+   "harness": "claude",
+   "version": "2.1.35x",
+   "state": "dialog"
+  },
+  "claude--v2-1-35x-select-one-pointer-field--w120.txt": {
+   "harness": "claude",
+   "version": "2.1.35x",
+   "state": "dialog"
+  },
+  "claude--v2-1-35x-select-one-field-typed--w120.txt": {
+   "harness": "claude",
+   "version": "2.1.35x",
+   "state": "dialog"
+  },
+  "claude--v2-1-35x-select-one-field-typed-off-row--w120.txt": {
+   "harness": "claude",
+   "version": "2.1.35x",
+   "state": "dialog"
+  },
   "claude--v2-1-339-core-select-one--w200.txt": {
    "harness": "claude",
    "version": "2.1.339",

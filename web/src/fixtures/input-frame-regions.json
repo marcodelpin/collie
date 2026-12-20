@@ -1145,6 +1145,22 @@
   "frame": null
  },
  {
+  "fixture": "claude--v2-1-35x-select-one-field-typed--w120.txt",
+  "frame": null
+ },
+ {
+  "fixture": "claude--v2-1-35x-select-one-field-typed-off-row--w120.txt",
+  "frame": null
+ },
+ {
+  "fixture": "claude--v2-1-35x-select-one-open--w120.txt",
+  "frame": null
+ },
+ {
+  "fixture": "claude--v2-1-35x-select-one-pointer-field--w120.txt",
+  "frame": null
+ },
+ {
   "fixture": "claude--v21314-core-ask--w120.txt",
   "frame": null
  },

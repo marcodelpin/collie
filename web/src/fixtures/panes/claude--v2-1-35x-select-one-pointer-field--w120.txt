@@ -1,0 +1,26 @@
+
+[0m[38;2;168;168;168m✻ Baked for 12s · done 9:14 AM[0m
+
+[0m[38;2;255;255;255m● [0mThe build is ready. One question before I schedule the job.
+ 
+  [0m[38;2;168;168;168mRan [0m[1m[38;2;168;168;168m1[0m[38;2;168;168;168m shell command[0m
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  [0m[1mAsk[0m[38;2;168;168;168m · [0mTarget
+
+  [0m[2m│[0m [nightly-job] The new build is installed on both hosts and reports go to ops@sample.test.
+  [0m[2m│[0m
+  [0m[2m│[0m Where should the nightly job run first?
+  [0m[2m│[0m
+  [0m[2m│[0m My own doubt: the staging disk is nearly full, so the first run may be slow.
+    [0m[38;2;168;168;168m1. [0mStaging
+       [0m[38;2;168;168;168mSame data as last week. The job runs at night and nobody is logged in.[0m
+    [0m[38;2;168;168;168m2. [0mProduction
+       [0m[38;2;168;168;168mLive data. The job would compete with the morning reports.[0m
+    [0m[38;2;168;168;168m3. [0mBoth, one after the other
+       [0m[38;2;168;168;168mStaging first, then production when the first run is clean.[0m
+    [0m[38;2;168;168;168m4. [0mNeither for now
+       [0m[38;2;168;168;168mThe job stays off and I write down what is missing.[0m
+  [0m[38;2;177;185;249m❯[0m [0m[38;2;168;168;168m5. [0m[2mType something else[0m
+
+  [0m[38;2;168;168;168m↑/↓ to navigate · enter to submit · ctrl+g to edit in Vim · esc to cancel[0m
