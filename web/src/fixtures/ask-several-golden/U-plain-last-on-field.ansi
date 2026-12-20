@@ -1,0 +1,17 @@
+ ▐▛███▛█   Claude Code v2.1.353
+
+❯ ask
+
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  Ask  Color ✔   Size ✔   Day   Submit
+
+  Which day?
+    1. Monday
+       Monday
+    2. Friday
+       Friday
+  ❯ 3. Type something else
+
+  ↑/↓ to navigate · enter to submit · ctrl+g to edit in Vim · esc to cancel
+

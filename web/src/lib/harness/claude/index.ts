@@ -27,7 +27,6 @@ import { detectFirstRunThemeRegion } from "./first-run-theme";
 import { detectFirstRunContinueRegion } from "./first-run-continue";
 import { detectSignInCard } from "../sign-in-card";
 import { CLAUDE_IDLE } from "./markers";
-import { severalQuestionsRegion } from "./ask-tabs";
 import { dialogRowShown } from "../../surface/frame";
 import {
   stripChrome,
@@ -344,7 +343,6 @@ export const claudeAdapter: HarnessAdapter = {
   // under a starting or exiting Claude shows none of these.
   // The first-run theme step names no key at all; its own words, named in the profile
   // (`idle.dialogRows`), say a dialog holds the keys, so the composer never types into it.
-  unreadDialogRegion: severalQuestionsRegion,
   modalOnScreen: (lines) => tailNamesAKey(lines) || dialogRowShown(lines, CLAUDE_IDLE),
   dialogDetectors: CLAUDE_DIALOG_DETECTORS,
   // Long sends never appear in the box as themselves — Claude collapses them into `[Pasted text #N

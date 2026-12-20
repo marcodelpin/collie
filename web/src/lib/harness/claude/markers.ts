@@ -270,24 +270,8 @@ export function hasSeveralQuestions(texts: string[], last: number, fi: number): 
 }
 
 /**
- * The tab row of a form with several questions above `row`, past any rule inside the question: the nearest row
- * within `window` that reads as one (ASK_TABS_HEADER) and has a rule as the nearest non-blank row above it. Its
- * line index, or -1.
- */
-export function askTabsRowAbove(texts: readonly string[], row: number, window: number): number {
-  for (let i = row - 1; i >= 0 && i >= row - window; i--) {
-    if (!ASK_TABS_HEADER.test(texts[i]!.trim())) continue;
-    let above = i - 1;
-    while (above >= 0 && isBlank(texts[above]!)) above--;
-    if (above >= 0 && isRuleRow(texts, above)) return i;
-  }
-  return -1;
-}
-
-/**
- * The ask form's header row (ASK_FORM_HEADER, or the `header` asked for) above `row`: the first non-blank row under
- * the nearest rule, which must sit within `window` rows. Its line index, or -1. Shared by the pick-one and the
- * pick-many reader.
+ * The ask form's header row (ASK_FORM_HEADER) above `row`: the first non-blank row under the nearest rule, which
+ * must sit within `window` rows. Its line index, or -1. Shared by the pick-one and the pick-many reader.
  */
 export function askHeaderAbove(texts: string[], row: number, window: number, header: RegExp = ASK_FORM_HEADER): number {
   let rule = -1;
@@ -513,6 +497,15 @@ const ASK_FIELD_ROWS = 24 + 3;
 /** The options with their descriptions, then the question, up to the dialog's rule, and the field's own rows. */
 export const ASK_FORM_ROWS = 96 + ASK_FIELD_ROWS;
 
+/**
+ * Whether `text` is a numbered row at the column an ask form's option numbers stand at under its header row
+ * `header`. A typed answer's own numbered lines stand deeper: they are text.
+ */
+export function atAskOptionColumn(texts: string[], header: number, text: string): boolean {
+  const m = ASK_ROW.exec(text);
+  return m !== null && m[1]!.length === texts[header]!.search(/\S/) + ASK_NUMBER_INDENT;
+}
+
 export interface AskFormRow {
   index: number;
   n: number;
@@ -526,22 +519,6 @@ export interface AskFormRow {
  * under the NEAREST rule, so a newer panel's top border is never crossed into an old question. With `head` as
  * ASK_TABS_HEADER it reads one tab of a form with several questions, which has the same layout.
  */
-/**
- * The column an ask form's option numbers stand at, under its header row (ASK_FORM_HEADER or the tab row) above
- * `end`, or -1 when no such header is there. A typed answer's own numbered lines stand deeper: they are text.
- */
-export function askOptionColumn(texts: string[], end: number): number {
-  let header = askHeaderAbove(texts, end, ASK_FORM_ROWS);
-  if (header < 0) header = askHeaderAbove(texts, end, ASK_FORM_ROWS, ASK_TABS_HEADER);
-  return header < 0 ? -1 : texts[header]!.search(/\S/) + ASK_NUMBER_INDENT;
-}
-
-/** The column of a numbered row's number, as askFormAbove measures it (the pointer counted in), or -1. */
-export function askRowColumn(text: string): number {
-  const m = ASK_ROW.exec(text);
-  return m === null ? -1 : m[1]!.length;
-}
-
 export function askFormAbove(texts: string[], end: number, head: RegExp = ASK_FORM_HEADER): { header: number; rows: AskFormRow[] } | null {
   const header = askHeaderAbove(texts, end, ASK_FORM_ROWS, head);
   if (header < 0) return null;
@@ -574,8 +551,7 @@ const ASK_OVERFLOW_ROW = overflowRow === undefined ? null : new RegExp(overflowR
 const ASK_FIELD_FOOTER = /\benter to submit\b/i;
 const CHECKBOX_ROW = /^\[.\]/u;
 
-/** The footer of a pick-one ask form whose free-text row has the pointer, as the rows it fills, or null. One question
- *  among several (ASK_TABS_HEADER) has the same row and the same footer. */
+/** The footer of a pick-one ask form whose free-text row has the pointer, as the rows it fills, or null. */
 function askFieldFooter(texts: string[]): { startLine: number; lastRow: string } | null {
   // Cheap first: this runs for every candidate row of every screen.
   let end = texts.length - 1;
@@ -583,7 +559,7 @@ function askFieldFooter(texts: string[]): { startLine: number; lastRow: string }
   if (!texts.slice(Math.max(0, end - MAX_FOOTER_ROWS + 1), end + 1).some((t) => /\bsubmit\b/i.test(t))) return null;
   const footer = readKeyHintFooter(texts);
   if (footer === null || !ASK_FIELD_FOOTER.test(footer.text)) return null;
-  const form = askFormAbove(texts, footer.startLine) ?? askFormAbove(texts, footer.startLine, ASK_TABS_HEADER);
+  const form = askFormAbove(texts, footer.startLine);
   if (form === null || form.rows.length < 2) return null;
   const field = form.rows.at(-1)!;
   const choices = form.rows.slice(0, -1);

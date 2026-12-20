@@ -7,7 +7,7 @@
 
 import { lineText, type Block, type StyledLine } from "../blocks";
 import { adapterFor, hasBlockGrammar } from "./registry";
-import { unreadDialogSignature, type DetectorVerdict, type UnreadDialogModel } from "./unread-dialog-model";
+import { unreadDialogSignature, type DetectorVerdict } from "./unread-dialog-model";
 import type { DialogDetector, HarnessAdapter } from "./types";
 import {
   decorateMuseDisplay,
@@ -126,9 +126,7 @@ export function withUnreadDialog(
     }
     if (!modal) return blocks;
   }
-  const cancel: UnreadDialogModel = { key, agent: adapter.agent, signature: unreadDialogSignature(texts) };
-  const bound = unreadRegionOf(adapter, texts);
-  if (bound !== undefined) cancel.bindRegion = bound;
+  const cancel = { key, agent: adapter.agent, signature: unreadDialogSignature(texts) };
   return [
     {
       kind: "unread-dialog",
@@ -143,15 +141,6 @@ export function withUnreadDialog(
       lines: blocks.flatMap((b) => b.lines),
     },
   ];
-}
-
-/** The adapter's own rows for the unread dialog (HarnessAdapter.unreadDialogRegion), or undefined; a throw is none. */
-function unreadRegionOf(adapter: HarnessAdapter, texts: string[]): string | undefined {
-  try {
-    return adapter.unreadDialogRegion?.(texts);
-  } catch {
-    return undefined;
-  }
 }
 
 /** The longest thrown message a verdict keeps. A report has a length budget, and the start says enough. */

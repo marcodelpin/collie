@@ -1662,8 +1662,8 @@
   },
   {
     "fixture": "claude--v2-1-353-ask-several-first--w120.txt",
-    "detector": "wizard",
-    "region": "  Ask  Color   Size   Day   Submit\n\n  Which color?\n  ❯ 1. Red\n       Red\n    2. Green\n       Green\n    3. Type something else\n\n  ↑/↓ to navigate · ←/→ to switch · enter to select · esc to cancel"
+    "detector": "prompt-select",
+    "region": "❯ Call the AskUserQuestion tool once now (the tool, not text) with THREE questions in the same call: 1) Which color? \n  header Color, options Red, Green. 2) Which sizes? header Size, multiSelect true, options Small, Large. 3) Which day? \n  header Day, options Monday, Friday.\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────\n  Ask  Color   Size   Day   Submit\n\n  Which color?\n  ❯ 1. Red\n       Red\n    2. Green\n       Green\n    3. Type something else\n\n  ↑/↓ to navigate · ←/→ to switch · enter to select · esc to cancel"
   },
   {
     "fixture": "claude--v2-1-353-ask-several-last--w120.txt",

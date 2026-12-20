@@ -159,6 +159,13 @@ export type MultiSelectModel =
        * none, and both comparators compare the model exactly as they would without this member.
        */
       field?: MultiSelectAnswerField;
+      /**
+       * Every write of the advance walk binds to the read it was aimed on (`regionSignature` of that read), not
+       * to the read the tap was made on: the next question can stand there by the time a key arrives, and an
+       * Enter would answer it. Set by a harness whose form goes on to its next question that way (Claude's form
+       * with several questions, collie-4as). Absent: the walk binds its first write. Compared by no comparator.
+       */
+      bindEachWrite?: true;
       signature: string;
       /**
        * Literal contiguous text over the same span as `signature`. Two constraints pick that span,

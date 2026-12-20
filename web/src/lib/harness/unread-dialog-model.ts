@@ -47,12 +47,6 @@ export interface UnreadDialogModel {
    * when the adapter declares none. Not part of the identity: the comparators below ignore it.
    */
   verdicts?: readonly DetectorVerdict[];
-  /**
-   * The dialog's own rows, when the adapter can tell them (HarnessAdapter.unreadDialogRegion): what the bridge
-   * must find before the key goes. Not part of the identity. Its presence also sends the card's Enter cap the
-   * bound way, as the menu the card stands in for bound its own Enter (collie-4as).
-   */
-  bindRegion?: string;
 }
 
 /** The signature of a screen's non-blank tail — the last {@link SIGNATURE_TAIL_LINES} rows that

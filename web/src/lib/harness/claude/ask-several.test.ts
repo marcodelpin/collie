@@ -39,29 +39,13 @@ describe("a form with several questions: no tap reaches a question the card did 
     }
   });
 
-  it("the first question keeps its card, and each option is its digit alone; a plain read has none (collie-4as)", () => {
+  it("the first question keeps its card, and each option is its digit alone; a plain read gets no new card (collie-4as)", () => {
     expect(blocksOf(raw("first")).flatMap(keyLists)).toEqual([["1"], ["2"]]);
-    expect(blocksOf(stripSgr(raw("first"))).flatMap(keyLists)).toEqual([]);
+    expect(kindsOf(stripSgr(raw("first")))).not.toContain("wizard");
   });
 
   it("the first question binds a tap to its own rows", () => {
     expect(liftDialog(blocksOf(raw("first")))?.region).toContain("Which color?");
-  });
-
-  it("a first question whose tab row was cut binds a tap to its own rows and to the tab row", () => {
-    const text = raw("first").replace(/ {3}Day .*/, " \u2026");
-    expect(stripSgr(text)).toContain("Ask  Color   Size \u2026");
-    expect(kindsOf(text)).toEqual(["prompt-select"]);
-    expect(liftDialog(blocksOf(text))?.region).toContain("Which color?");
-    const card = blocksOf(text).find((b) => b.kind === "prompt-select");
-    if (card?.kind !== "prompt-select") throw new Error("no pick-one card");
-    expect(card.prompt.bindRegion).toMatch(/^ {2}Ask {2}Color {3}Size \u2026\n[\s\S]*Which color\?/);
-    expect(card.prompt.askRegion).toContain("current tab: Color");
-  });
-
-  it("the same, read without colours: no card, since the current tab is unknown", () => {
-    const text = stripSgr(raw("first")).replace(/ {3}Day .*/, " \u2026");
-    expect(kindsOf(text)).not.toContain("prompt-select");
   });
 
   it("the same question alone in its call still takes the digit and Enter", () => {
@@ -79,37 +63,6 @@ describe("a form with several questions: no tap reaches a question the card did 
       if (block.kind === "wizard") expect(block.wizard.phase).toBe("review");
       for (const keys of keyLists(block)) expect(keys).toHaveLength(1);
     }
-  });
-
-  it("the review under a tab row that was cut: no card offers Submit or Cancel", () => {
-    const text = stripSgr(raw("review")).replace(/ {2}Ask {2}Color .*/, "  Ask  Color   Size \u2026").replace(/Friday(?=\s*\n\s*\n)/, "Why not Friday?");
-    // No Submit at all: the questions still open are read off the whole tab row (collie-4as).
-    expect(blocksOf(text).filter((b) => b.kind === "prompt-select")).toEqual([]);
-  });
-
-  it.each(STATES)("%s: never a menu, whose Cancel ends every question and whose Enter answers one", (state) => {
-    for (const text of [raw(state), stripSgr(raw(state))]) expect(kindsOf(text)).not.toContain("menu");
-  });
-
-  it("a header cut or wrapped by a narrow pane is still several questions", () => {
-    const tabs = /  Ask {2}Color .*Submit/;
-    for (const header of ["  Ask  Color   Size \u2026", "  Ask  Color   Size\n  Day   Submit", "  Ask  Color  Size  Day  Submit"]) {
-      const text = stripSgr(raw("first")).replace(tabs, header);
-      expect(text).toContain(header);
-      for (const keys of blocksOf(text).flatMap(keyLists)) expect(keys).toHaveLength(1);
-      const many = stripSgr(raw("many-open")).replace(tabs, header);
-      expect(many).toContain(header);
-      expect(kindsOf(many)).not.toContain("menu");
-    }
-  });
-});
-
-describe("a form with several questions that no reader knows", () => {
-  it("keeps a way out: the unread-dialog card, never a card with Cancel alone", () => {
-    // A pick-many question whose advance row says something else: no reader takes it.
-    const text = raw("many-open").replace("Next", "Carry on");
-    expect(text).toContain("Carry on");
-    expect(kindsOf(text)).toEqual(["unread-dialog"]);
   });
 });
 
@@ -170,11 +123,8 @@ describe("the cards of a form with several questions", () => {
     expect(review.phase === "review" && (review.submitKeys ?? review.cancelKeys)).toBeUndefined();
   });
 
-  it("a read with no styling keeps the review's card and offers none for a question (collie-4as)", () => {
-    const plain = wizardOf(stripSgr(raw("review")));
-    expect(plain.phase).toBe("review");
-    expect(plain.signature).toBe(wizardOf(raw("review")).signature);
-    for (const state of ["first", "last", "third-of-three", "many-open", "many-ticked", "many-on-field", "many-on-next"] as const) {
+  it("a read with no styling offers none of the new cards, the review's included (collie-4as)", () => {
+    for (const state of STATES) {
       expect(kindsOf(stripSgr(raw(state)))).not.toContain("wizard");
       expect(kindsOf(stripSgr(raw(state)))).not.toContain("multi-select");
     }

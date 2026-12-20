@@ -54,8 +54,10 @@ The same dialog with a row of tabs in place of the stepper (`claude--v2-1-353-as
 - `Left` and `Right` switch tabs, off the text row.
 - The `Submit` tab lists `<label>:  <answer>` and has `1. Submit answers` and `2. Cancel`. Unlike the older review it
   has the footer of a question (`enter to select`), so the two rows tell it apart.
-- A tab row that a narrow pane cut or wrapped is not read as steps. It still means several questions: the pick-one
-  card stays, with the digit alone, and any other screen gets the unread-dialog card (ADR 0053).
+- The cards of this form are claimed only on a screen read with certainty (`claimAskTabs` in ask-tabs.ts): the tab
+  row whole with `Submit` last, exactly one tab in reverse video, the dialog's rule directly above it, the footer on
+  one row, and one pointer. Every other screen, a plain read and a tab row that a narrow pane cut included, gets the
+  card it got before these readers (4f3ad8860), as `ask-several-golden.test.ts` pins it.
 
 - The text row is the last row of a pick-one question and the last box of a pick-many one, whatever it says. The
   pointer on it changes the footer (`enter to submit` or `enter to confirm`, then `ctrl+g to edit in Vim`). On these
@@ -63,7 +65,7 @@ The same dialog with a row of tabs in place of the stepper (`claude--v2-1-353-as
   measured here. A tap on an option or an arrow while the pointer is on it goes `Up` first (`submitWizardKeys`).
 
 Not captured: how the review shows a question with no answer, a typed or wrapped text on a tabbed form, and a
-footer that a narrow pane wrapped under a pick-many question (it gets the unread-dialog card).
+footer that a narrow pane wrapped under a pick-many question (read as before these readers).
 
 ## Navigation model (all verified live)
 
