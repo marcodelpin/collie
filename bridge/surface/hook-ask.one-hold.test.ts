@@ -435,6 +435,22 @@ describe("S2: the ask and the hold note of one snapshot name the same request", 
     expect(ask.id).not.toBe(writeAsk.id);
   });
 
+  test("a Write just answered, no dialog on the screen, a subagent's request waits inside the sent window: the Surface carries the request that waits", async () => {
+    const r = rig(WRITE);
+    const write = r.open({ tool: "Write", input: writeInput(WRITE_BODY), cwd: CWD });
+    const writeAsk = r.poll()!;
+    r.pane.beforeRead = (pane) => {
+      if (write.replies.length > 0) pane.screen = decided("Write(docs/lab-notes.md)");
+    };
+    expect((await r.answer(writeAsk, "1")).receipt).toMatchObject({ outcome: "sent", decision: "allow" });
+    r.pane.beforeRead = null;
+    r.open(subTouch("agent-1", "sub-one.txt"));
+    const ask = r.poll()!;
+    expect(ask.id).not.toBe(writeAsk.id);
+    expect(ask.id).toBe(r.held("agent-1").ask!.id);
+    expect(snapshot(r, ask)).toMatchObject({ askId: ask.id, state: "held", input: `touch ${CWD}/sub-one.txt` });
+  });
+
   test("the sent window still shields the closing dialog of the hold just answered", () => {
     const r = rig(WRITE);
     r.open({ tool: "Write", input: writeInput(WRITE_BODY), cwd: CWD });
@@ -444,6 +460,109 @@ describe("S2: the ask and the hold note of one snapshot name the same request", 
     expect(r.holds.decide(held, "allow")).toBe(true);
     // The dialog is still on the screen for a moment: it is never a keys ask.
     expect(r.poll()?.id).toBe(writeAsk.id);
+  });
+});
+
+describe("S3: every two-hold case of the codex verdict (collie-dbb-r1)", () => {
+  const editOf = (oldString: string, newString: string): string =>
+    shownInput({ file_path: `${CWD}/docs/notes.txt`, old_string: oldString, new_string: newString }, HOLD.inputShown, HOLD.inputDetails.Edit);
+
+  /** Both waiting before the first read: keys only, and each hold card answers its own request. */
+  async function bothWaiting(screen: string, a: Partial<HoldRequest>, b: Partial<HoldRequest>): Promise<void> {
+    const r = rig(screen);
+    const first = r.open({ ...sub("agent-1"), ...a });
+    const second = r.open({ ...sub("agent-2"), ...b });
+    expectKeysOnly(r);
+    expect((await r.card("agent-2")).receipt).toMatchObject({ outcome: "sent", decision: "allow" });
+    expect(second.replies).toEqual(["allow"]);
+    expect(first.replies).toEqual([]);
+    expect(r.pane.keysSeen).toEqual([]);
+  }
+
+  /** One adopted first, then the other waits: the adoption ends and the old id decides nothing. */
+  async function adoptedFirst(screen: string, a: Partial<HoldRequest>, b: Partial<HoldRequest>, next: string = screen): Promise<void> {
+    const r = rig(screen);
+    const first = r.open({ ...sub("agent-1"), ...a });
+    const adopted = r.poll()!;
+    expect(adopted.channel).toBe("hook");
+    const second = r.open({ ...sub("agent-2"), ...b });
+    r.pane.screen = next;
+    expect((await r.answer(adopted, "1")).receipt?.outcome).toBe("refused");
+    expectKeysOnly(r);
+    expect(first.replies).toEqual([]);
+    expect(second.replies).toEqual([]);
+    expect(r.pane.keysSeen).toEqual([]);
+  }
+
+  test("P1 hold.ts:298: a shorter Write and a longer Write with a frame character, both waiting", async () => {
+    await bothWaiting(WRITE_SUB, { tool: "Write", input: writeInput("heading\n") }, { tool: "Write", input: writeInput("heading\nleft \u2502 right\n") });
+  });
+
+  test("P1 hold.ts:337: a deleted line is no proof: todo to draft adopted, then draft to final waits", async () => {
+    await adoptedFirst(EDIT_SUB, { tool: "Edit", input: editOf("todo", "draft") }, { tool: "Edit", input: editOf("draft", "final") });
+  });
+
+  test("P1 hold.ts:338: a short replacement after a long prefix, alpha and alphabeta, both waiting", async () => {
+    await bothWaiting(EDIT_SUB, { tool: "Edit", input: editOf("old", "alpha") }, { tool: "Edit", input: editOf("old", "alphabeta") });
+  });
+
+  test('P1 ask.ts:326: `touch "a b.txt"` adopted, then `touch "ab.txt"` waits and shows', async () => {
+    await adoptedFirst(subBash('touch "a b.txt"'), { input: 'touch "a b.txt"' }, { input: 'touch "ab.txt"' }, subBash('touch "ab.txt"'));
+  });
+
+  test("P1 ask.ts:326: `echo one` adopted, then a two-line `echo one` / `echo two` waits", async () => {
+    await adoptedFirst(subBash("echo one"), { input: "echo one" }, { input: "echo one\necho two" });
+  });
+
+  test("P1 hold.ts:317: an Edit that replaces every TODO adopted, then one that replaces a single TODO waits", async () => {
+    await adoptedFirst(EDIT_SUB, { tool: "Edit", input: editInput("DONE", true) }, { tool: "Edit", input: editInput("DONE") });
+  });
+
+  test("P1 ask.ts:660: sub-one and sub-two both waiting, the screen shows sub-two: the screen card is a keys ask bound to sub-two's rows", async () => {
+    const r = rig(SUB_TWO);
+    const one = r.open(subTouch("agent-1", "sub-one.txt"));
+    const two = r.open(subTouch("agent-2", "sub-two.txt"));
+    const keys = expectKeysOnly(r);
+    // The screen moved back to sub-one before the tap: the keys ask's rows are not on the screen, nothing is sent.
+    r.pane.screen = SUB_ONE;
+    expect((await r.answer(keys, "1")).receipt?.outcome).toBe("refused");
+    expect(r.pane.keysSeen).toEqual([]);
+    expect(one.replies).toEqual([]);
+    expect(two.replies).toEqual([]);
+  });
+
+  test("P2 hold.ts:312: a Write with a `[content: example]` line adopted, then a Write of another body waits", async () => {
+    await adoptedFirst(WRITE_SUB, { tool: "Write", input: writeInput(WRITE_BODY) }, { tool: "Write", input: writeInput("first\n[content: example]\nred\n") });
+  });
+
+  test("P2 hold.ts:526: a hold card that answered leaves no keys ask live for its dialog", async () => {
+    const r = rig(SUB_TWO);
+    const one = r.open(subTouch("agent-1", "sub-one.txt"));
+    const two = r.open(subTouch("agent-2", "sub-two.txt"));
+    const keys = expectKeysOnly(r);
+    expect((await r.card("agent-2")).receipt).toMatchObject({ outcome: "sent", decision: "allow" });
+    expect(two.replies).toEqual(["allow"]);
+    // The screen still shows sub-two's dialog for a moment: the keys card drawn for it is refused.
+    expect((await r.answer(keys, "1")).receipt?.outcome).toBe("refused");
+    expect(r.pane.keysSeen).toEqual([]);
+    expect(one.replies).toEqual([]);
+  });
+
+  test("P2 ask.ts:660: an adopted Write whose preview folds stays live and answerable", async () => {
+    const r = rig(WRITE);
+    const conn = r.open({ tool: "Write", input: writeInput(WRITE_BODY), cwd: CWD });
+    const ask = r.poll()!;
+    expect(ask.channel).toBe("hook");
+    r.pane.screen = WRITE.split("\n")
+      .filter((row) => !/^\s+[345] /u.test(row))
+      .join("\n");
+    expect(r.poll()?.id).toBe(ask.id);
+    expect(r.poll()?.id).toBe(ask.id);
+    r.pane.beforeRead = (pane) => {
+      if (conn.replies.length > 0) pane.screen = decided("Write(docs/lab-notes.md)");
+    };
+    expect((await r.answer(ask, "1")).receipt).toMatchObject({ outcome: "sent", decision: "allow" });
+    expect(conn.replies).toEqual(["allow"]);
   });
 });
 

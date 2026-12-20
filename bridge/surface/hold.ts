@@ -432,6 +432,9 @@ export class HoldBook {
     held.sentAt = this.now();
     held.decision = decision;
     held.cancelLimit();
+    // A hold that did not own the dialog was answered from its hold card. The keys ask on the pane may
+    // be its dialog's: it is voided, so the two cards never both answer one request.
+    if (held.dialog === null) this.voidKeysAsk(held.paneId);
     held.note = this.noteOf(held, "sent");
     this.line(held, `sent decision=${decision}`);
     return true;
