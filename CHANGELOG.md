@@ -33,6 +33,7 @@ Running a crew? Update the lead first; members follow on their own. Details:
 - **You can pick a choice while the terminal is on the free-text row.** The choices on the card used to be locked there, because a number pressed on that row is typed as text. Collie now moves off the row first, checks that it left, and only then picks your choice. Words already typed on the row stay there, and they no longer show up as one more choice.
 - **Your own words on a question's free-text row can say anything.** An answer that began like a numbered choice, a ticked box or one of Claude Code's own phrases could hide the card or turn into a choice. The card now tells the row by its place on the screen. A question written without a question mark gets its card too.
 - **Collie stops when the free-text row is not what it expected.** Picking a choice or replacing the text takes several steps in the terminal. Collie now goes on only when the screen shows that the row was really left, that the question is still the same one, and that nobody typed new words into the row in the meantime.
+- **A tap on a question never approves a waiting permission.** When a permission request took the place of the question on your phone, a tap on an answer with the same name could approve it. Collie now checks that the question is still on the screen first. A permission request that is already over no longer blocks your answer to a question either.
 
 ## [1.33.1] - 2026-12-17
 
