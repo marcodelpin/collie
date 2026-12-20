@@ -256,16 +256,8 @@ const NEUTRAL = new Set([
   "claude--v2-1-336-at-ends-on-form-spaced-space--w120.txt",
   "claude--v2-1-336-at-start--w120.txt",
   "claude--v2-1-336-at-start-space--w120.txt",
-  // A form with several questions on Claude Code 2.1.353. No reader takes these screens yet, so the
-  // unread-dialog card stands in (ask-several.test.ts).
-  "claude--v2-1-353-ask-several-many-open--w120.txt",
-  "claude--v2-1-353-ask-several-many-ticked--w120.txt",
-  "claude--v2-1-353-ask-several-many-on-field--w120.txt",
-  "claude--v2-1-353-ask-several-many-on-next--w120.txt",
-  "claude--v2-1-353-ask-several-last--w120.txt",
+  // The last question of such a form with the pointer on its text row: the unread-dialog card stands in.
   "claude--v2-1-353-ask-several-last-on-field--w120.txt",
-  "claude--v2-1-353-ask-several-review--w120.txt",
-  "claude--v2-1-353-ask-several-third-of-three--w120.txt",
 ]);
 
 const allClaudeFixtures = readdirSync(PANES_DIR)
@@ -299,12 +291,19 @@ const FIRST_RUN_THEME_ENTER =
 // key is printed when it goes out; the leg reads each screen alone. Not one of a to h.
 const ASK_FORM_ENTER =
   "the 2.1.339 ask form's footer names Enter only with the pointer on the field or Submit, and the Submit walk's Enter goes out only there (harness/claude/multi-select.ts); not one of a to h";
+// The tabbed form of Claude Code 2.1.353 does the same on a pick-many question: the walk to Next sends its
+// Enter only when a fresh read shows the pointer on Next, where the footer prints `enter to confirm`
+// (claude--v2-1-353-ask-several-many-on-next--w120.txt). Not one of a to h.
+const ASK_SEVERAL_ENTER =
+  "the 2.1.353 tabbed form's footer names Enter only with the pointer on the field or Next, and the walk's Enter goes out only there (harness/claude/multi-select.ts); not one of a to h";
 const UNPRINTED_KEY_FINDINGS = {
   "claude--v2325-first-run-theme--w40.txt": FIRST_RUN_THEME_ENTER,
   "claude--v2325-first-run-theme--w61.txt": FIRST_RUN_THEME_ENTER,
   "claude--v2325-first-run-theme-moved--w61.txt": FIRST_RUN_THEME_ENTER,
   "claude--v2-1-339-select-multi-open--w120.txt": ASK_FORM_ENTER,
   "claude--v2-1-339-select-multi-toggled--w120.txt": ASK_FORM_ENTER,
+  "claude--v2-1-353-ask-several-many-open--w120.txt": ASK_SEVERAL_ENTER,
+  "claude--v2-1-353-ask-several-many-ticked--w120.txt": ASK_SEVERAL_ENTER,
 } satisfies Readonly<Record<string, string>>;
 
 describeAdapterConformance(claudeAdapter, {
