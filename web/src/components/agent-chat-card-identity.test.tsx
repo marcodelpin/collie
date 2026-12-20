@@ -45,6 +45,10 @@ const PERM_B = PERM_A.replaceAll("fixture-fifo", "sample-pipe");
 /** Two questions whose first two rows read `Yes` and `No`, as a permission's do: another question each. */
 const QUESTION_A = screenOf("claude--v2-1-353-select-one-open--w120").replace("1. Red", "1. Yes").replace("2. Green", "2. No");
 const QUESTION_B = QUESTION_A.replaceAll("Which color?", "Which shade?");
+/** Permission A with the pointer moved from `1. Yes` to `3. No` at the desk: the same dialog, redrawn. */
+const PERM_A_MOVED = PERM_A.replace(" \u276f 1. Yes", "   1. Yes").replace("   3. No", " \u276f 3. No");
+/** Permission A with another command in its subject only: every row from the question down reads the same. */
+const PERM_A_OTHER_SUBJECT = PERM_A.replace("   mkfifo fixture-fifo", "   mkfifo sample-pipe");
 /** A permission whose command carries a value the lead masks: the member's raw screen and the lead's mirror. */
 const PERM_RAW = PERM_A.replaceAll("mkfifo fixture-fifo", "PGPASSWORD=exampleA psql -h db.sample.test");
 const PERM_MASKED = PERM_A.replaceAll("mkfifo fixture-fifo", "PGPASSWORD=******** psql -h db.sample.test");
@@ -212,6 +216,23 @@ describe("AgentChat: an old card never answers the dialog that took its place (c
       await answeredOnce(sent, ask.id, ask.hash);
     });
 
+    it("an old permission, the same rows from the question down under another command now: the tap posts nothing", async () => {
+      expect(PERM_A_OTHER_SUBJECT).not.toBe(PERM_A);
+      const sent = mount({ card: PERM_A, live: PERM_A_OTHER_SUBJECT, ask: askFor(PERM_A_OTHER_SUBJECT, "ask-0a0a0a0a0a0a0a") });
+      await tapYes(PERM_YES);
+      await says(t("chat.status.menuChanged"));
+      expect(sent.answers).toEqual([]);
+      expect(sent.keys).toEqual([]);
+    });
+
+    it("a live permission whose pointer moved at the desk since the card was drawn still answers Yes with one tap", async () => {
+      expect(PERM_A_MOVED).not.toBe(PERM_A);
+      const ask = askFor(PERM_A_MOVED, "ask-0b0b0b0b0b0b0b");
+      const sent = mount({ card: PERM_A, live: PERM_A_MOVED, ask });
+      await tapYes(PERM_YES);
+      await answeredOnce(sent, ask.id, ask.hash);
+    });
+
     it("a live permission under a lead-masked mirror answers under the member's ask, whose hash is of the raw screen", async () => {
       const ask = askFor(PERM_RAW, "ask-0d0d0d0d0d0d0d");
       expect(ask.hash).not.toBe(askFor(PERM_MASKED, "ask-x").hash);
@@ -249,6 +270,13 @@ describe("AgentChat: an old card never answers the dialog that took its place (c
       await says(t("chat.status.menuChanged"));
       expect(sent.answers).toEqual([]);
       expect(sent.keys).toEqual([]);
+    });
+
+    it("a live permission the hold adopted, its pointer moved at the desk, answers the hook with one tap", async () => {
+      const hold = holdNote("mkfifo fixture-fifo");
+      const sent = mount({ card: PERM_A, live: PERM_A_MOVED, ask: holdAskOfNote(hold), hold });
+      await tapYes(PERM_YES);
+      await answeredOnce(sent, HOLD_ID, hold.hash);
     });
 
     it.each([
