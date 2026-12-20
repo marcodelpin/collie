@@ -49,8 +49,10 @@ beforeEach(() => {
   // SAFETY: a test double: the action reads only the fields given here, never the rest of the response type.
   vi.mocked(fetchPane).mockReset().mockImplementation(async () => ({ paneId: "w1:p1", text: pane.text(), revision: 5 }) as never);
   vi.mocked(sendKeys).mockReset().mockImplementation(async (_id, keys, _scope, expected) => {
-    // SAFETY: a test double: the action reads only the fields given here, never the rest of the response type.
-    if (expected !== undefined && ![expected].flat().every((part) => pane.shows(part))) return { ok: false, code: "prompt_changed" } as never;
+    if (expected !== undefined && ![expected].flat().every((part) => pane.shows(part))) {
+      // SAFETY: a test double: the action reads only the fields given here, never the rest of the response type.
+      return { ok: false, code: "prompt_changed" } as never;
+    }
     for (const key of keys) pane.press(key);
     // SAFETY: a test double: the action reads only the fields given here, never the rest of the response type.
     return { ok: true } as never;
