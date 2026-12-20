@@ -101,6 +101,12 @@ export interface HarnessAdapter {
    */
   cancelKey?: string;
   /**
+   * The rows of the unread dialog the bridge must find in its fresh read before `cancelKey` (or a bound Enter)
+   * goes, when this harness can tell them: the dialog's own rows, joined as they stand on the screen. Absent, the
+   * key binds to the screen's last non-blank row. OPTIONAL; a throw counts as absent.
+   */
+  unreadDialogRegion?: (texts: string[]) => string | undefined;
+  /**
    * Positive evidence that one of THIS harness's modals is on screen, asked by the unread-dialog pass
    * before it offers `cancelKey` (.adr/0053, addendum 2026-09-26). `composerReady` answering `false`
    * says only that no input box is there, and that is also true of a plain shell: herdr reports the

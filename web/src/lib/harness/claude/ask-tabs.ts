@@ -10,7 +10,7 @@
 
 import type { StyledLine } from "../../blocks";
 import type { WizardStepChip } from "../wizard-model";
-import { ASK_TABS_HEADER, lineText } from "./markers";
+import { ASK_FORM_ROWS, ASK_TABS_HEADER, askTabsRowAbove, hasSeveralQuestions, isBlank, isRuleRow, lineText } from "./markers";
 
 const ASK_WORD = /^\s*Ask {2}/;
 /** The space between two labels. Two spaces are a label's own, so a header that holds them stays one label. */
@@ -51,6 +51,33 @@ export function parseAskTabs(line: StyledLine): AskTabs | null {
   // One tab is current at most. Anything else is a theme we do not know, and the step would be a guess.
   if (chips.filter((chip) => chip.current).length + Number(submitCurrent) > 1) return null;
   return { chips, submitCurrent };
+}
+
+/** Whether the read says which tab is current. A plain read marks none, and then two tabs that ask the same words
+ *  with the same options cannot be told apart: no card may be offered for one of them. */
+export function knowsCurrentTab(tabs: AskTabs): boolean {
+  return tabs.submitCurrent || tabs.chips.some((chip) => chip.current);
+}
+
+/** The rows a footer of a form with several questions may wrap onto. */
+const FOOTER_ROWS = 3;
+
+/**
+ * The rows the unread-dialog card binds its keys to on a form with several questions that no reader took: from the
+ * tab row, or else from the nearest rule, down to the last row. At least what the menu it stands in for bound, so
+ * an Escape or an Enter armed on one question never reaches another one. Undefined on any other screen.
+ */
+export function severalQuestionsRegion(texts: string[]): string | undefined {
+  let fi = texts.length - 1;
+  while (fi >= 0 && isBlank(texts[fi]!)) fi--;
+  if (fi < 0) return undefined;
+  const tabs = askTabsRowAbove(texts, fi, ASK_FORM_ROWS);
+  if (tabs >= 0) return texts.slice(tabs, fi + 1).join("\n");
+  if (!hasSeveralQuestions(texts, Math.max(0, fi - FOOTER_ROWS), fi)) return undefined;
+  for (let i = fi - 1; i >= 0 && i >= fi - ASK_FORM_ROWS; i--) {
+    if (isRuleRow(texts, i)) return texts.slice(i + 1, fi + 1).join("\n");
+  }
+  return undefined;
 }
 
 /** The columns painted with a background, which is how the parser hands on reverse video. */

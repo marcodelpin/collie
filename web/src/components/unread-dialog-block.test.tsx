@@ -516,6 +516,21 @@ describe("unread card: your Keys pad (M102 spec 03)", () => {
     expect(onPadKeys).toHaveBeenLastCalledWith(["Down"]);
   });
 
+  it("unread card: on a dialog whose rows the adapter told, the Enter cap goes the guarded way, bound like the declared key (collie-4as)", async () => {
+    let board = DEFAULT_BOARD;
+    for (let cell = 0; cell < board.cells.length; cell++) board = setCell(board, cell, null);
+    setKeyBoard(board);
+    const block = cardBlock();
+    const onAction = vi.fn();
+    const { onPadKeys } = mount({ cancel: { ...block.cancel, bindRegion: "Which sizes?" }, onAction });
+    const user = userEvent.setup();
+    await user.click(caps().find((b) => b.getAttribute("aria-label") === "Enter")!);
+    await pastTheDwell();
+    await user.click(screen.getByRole("button", { name: /^Tap again to send / }));
+    expect(onAction).toHaveBeenCalledExactlyOnceWith("Enter");
+    expect(onPadKeys).not.toHaveBeenCalled();
+  });
+
   it("unread card: Send past this screen opens the composer's one send; the declared key keeps its second tap", async () => {
     const { onTypeAnyway } = mount();
     await userEvent.setup().click(screen.getByRole("button", { name: "Send anyway" }));

@@ -302,7 +302,9 @@ describe("a stale box above a live dialog is never the composer", () => {
 
   it.each(DIALOGS)("%s with an echoed box triple above it", (name) => {
     const original = load(name);
-    const kinds = claudeBuildBlocks(original).map((b) => b.kind);
+    // The rows below are taken as text, so the same screen read as text is what they must still read as: a form
+    // with several questions says its current tab by colour alone and has no card on such a read (collie-4as).
+    const kinds = claudeBuildBlocks(fromTexts(textRows(original))).map((b) => b.kind);
     const lines = fromTexts(["● earlier turn", ...box("please run the migration"), "", ...textRows(original)]);
     expect(hasInputBox(lines)).toBe(false);
     expect(extractInputDraft(lines)).toBeNull();

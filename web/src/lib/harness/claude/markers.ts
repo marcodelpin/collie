@@ -270,6 +270,21 @@ export function hasSeveralQuestions(texts: string[], last: number, fi: number): 
 }
 
 /**
+ * The tab row of a form with several questions above `row`, past any rule inside the question: the nearest row
+ * within `window` that reads as one (ASK_TABS_HEADER) and has a rule as the nearest non-blank row above it. Its
+ * line index, or -1.
+ */
+export function askTabsRowAbove(texts: readonly string[], row: number, window: number): number {
+  for (let i = row - 1; i >= 0 && i >= row - window; i--) {
+    if (!ASK_TABS_HEADER.test(texts[i]!.trim())) continue;
+    let above = i - 1;
+    while (above >= 0 && isBlank(texts[above]!)) above--;
+    if (above >= 0 && isRuleRow(texts, above)) return i;
+  }
+  return -1;
+}
+
+/**
  * The ask form's header row (ASK_FORM_HEADER, or the `header` asked for) above `row`: the first non-blank row under
  * the nearest rule, which must sit within `window` rows. Its line index, or -1. Shared by the pick-one and the
  * pick-many reader.
