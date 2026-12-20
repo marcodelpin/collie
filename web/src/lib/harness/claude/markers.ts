@@ -500,8 +500,19 @@ export function askFormAbove(texts: string[], end: number): { header: number; ro
     if (m === null || m[1]!.length !== column) continue;
     rows.push({ index: i, n: Number(m[2]), label: (m[3] ?? "").trim(), pointed: m[1]!.includes("\u276f") });
   }
-  return { header, rows: trailingMenuRows(rows) };
+  const menu = trailingMenuRows(rows);
+  // Under the last row only its own wrapped text may stand: deeper than the number column, and never a
+  // dialog's overflow notice. Any other row is a newer panel or another dialog, and the form is not read.
+  for (let i = (menu.at(-1)?.index ?? end) + 1; i < end; i++) {
+    const row = texts[i]!;
+    if (!isBlank(row) && (row.search(/\S/) <= column || ASK_OVERFLOW_ROW?.test(row.trim()) === true)) return null;
+  }
+  return { header, rows: menu };
 }
+
+const overflowRow = requireProfile("claude").ask?.overflowRow;
+/** The row a dialog draws for options that do not fit (`ask.overflowRow`, profiles/claude.json). */
+const ASK_OVERFLOW_ROW = overflowRow === undefined ? null : new RegExp(overflowRow, "u");
 
 // THE ASK FORM WITH THE POINTER ON ITS FREE-TEXT ROW (Claude Code 2.1.35x). While the pointer stands on the last
 // row of a pick-one question (`5. Type something else`), the footer says `enter to submit`, then `ctrl+g to
@@ -528,6 +539,8 @@ function askFieldFooter(texts: string[]): { startLine: number; lastRow: string }
   if (choices.every((row) => CHECKBOX_ROW.test(row.label))) return null;
   // No question above the options: the prompt reader would have nothing to ask, so the menu keeps the screen.
   if (texts.slice(form.header + 1, form.rows[0]!.index).every((t) => questionRowText(t) === "")) return null;
+  // A question row shaped like a wizard's steps would hand this screen to the wizard reader: the menu keeps it.
+  if (texts.slice(form.header + 1, form.rows[0]!.index).some(isMultiStepHeader)) return null;
   const column = texts[form.header]!.search(/\S/) + ASK_NUMBER_INDENT;
   for (let i = field.index + 1; i < footer.startLine; i++) {
     if (!isBlank(texts[i]!) && texts[i]!.search(/\S/) <= column) return null;
