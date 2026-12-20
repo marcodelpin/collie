@@ -762,6 +762,26 @@ describe("a hold owns only the dialog it adopted", () => {
     expect(conn.replies).toEqual([]);
   });
 
+  test("the note names the adopted dialog by its hash as last read, the link a screen card must show (collie-tq9)", () => {
+    const hashOf = (text: string): string | undefined => liftDialog(readerBlocks(splitLines(parseAnsi(text)), "claude"))?.hash;
+    // Plain rows, so the pointer can move to another row: the same dialog, another hash.
+    const shown = BASH.replace(/\x1b\[[0-9;]*m/g, "");
+    const moved = shown.replace("\u276f 1. Yes", "  1. Yes").replace("  3. No", "\u276f 3. No");
+    expect(moved).not.toBe(shown);
+    const r = rig(IDLE);
+    r.open();
+    r.poll();
+    expect(r.holds.note(PANE)?.adopted).toBe(false);
+    expect(r.holds.note(PANE)?.dialogHash).toBeUndefined();
+    r.pane.screen = shown;
+    r.poll();
+    expect(r.holds.note(PANE)).toMatchObject({ adopted: true, dialogHash: hashOf(shown) });
+    r.pane.screen = moved;
+    r.poll();
+    expect(hashOf(moved)).not.toBe(hashOf(shown));
+    expect(r.holds.note(PANE)).toMatchObject({ adopted: true, dialogHash: hashOf(moved) });
+  });
+
   test("a foreground subagent's dialog is adopted: a No on the screen card denies through the hook", async () => {
     const r = rig(SUB_DIALOG);
     const { conn } = r.open({ agent: "agent-3", agentType: "general-purpose", input: SUB_COMMAND });

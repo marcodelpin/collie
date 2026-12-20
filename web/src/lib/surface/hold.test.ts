@@ -228,10 +228,28 @@ describe("the hold card and the screen card", () => {
   });
   it("a screen card never answers a hook ask its hold did not adopt", () => {
     const hook = holdAskOfNote(note);
-    expect(screenCardMayAnswer(hook, note)).toBe(false);
-    expect(screenCardMayAnswer(hook, undefined)).toBe(false);
-    expect(screenCardMayAnswer(hook, { ...note, adopted: true })).toBe(true);
-    expect(screenCardMayAnswer(hook, { ...note, adopted: true, askId: "ask-2" })).toBe(false);
-    expect(screenCardMayAnswer({ ...hook, channel: "keys" }, note)).toBe(true);
+    const adopted = { ...note, adopted: true, dialogHash: "d1" };
+    expect(screenCardMayAnswer(hook, note, "d1")).toBe(false);
+    expect(screenCardMayAnswer(hook, undefined, "d1")).toBe(false);
+    expect(screenCardMayAnswer(hook, adopted, "d1")).toBe(true);
+    expect(screenCardMayAnswer(hook, { ...adopted, askId: "ask-2" }, "d1")).toBe(false);
+    expect(screenCardMayAnswer({ ...hook, channel: "keys" }, note, null)).toBe(true);
+  });
+  it("a screen card answers an adopted hold only when it shows the dialog the hold adopted (collie-tq9)", () => {
+    const hook = holdAskOfNote(note);
+    const adopted = { ...note, adopted: true, dialogHash: "d1" };
+    // An old card: another dialog's hash, with the same `1. Yes` row.
+    expect(screenCardMayAnswer(hook, adopted, "d0")).toBe(false);
+    // A card whose dialog did not lift names no dialog.
+    expect(screenCardMayAnswer(hook, adopted, null)).toBe(false);
+    // A note with no dialog hash (an older bridge) links no screen card to the held call.
+    expect(screenCardMayAnswer(hook, { ...note, adopted: true }, "d1")).toBe(false);
+    expect(screenCardMayAnswer(hook, { ...adopted, state: "sent" }, "d1")).toBe(false);
+  });
+  it("the note's dialog hash is read from the wire when present, and absent stays absent", () => {
+    expect(readHoldNote({ ...note, adopted: true, dialogHash: "d1" })?.dialogHash).toBe("d1");
+    const bare = readHoldNote({ ...note });
+    expect(bare).not.toBeNull();
+    expect(bare !== null && "dialogHash" in bare).toBe(false);
   });
 });

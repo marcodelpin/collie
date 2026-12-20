@@ -5,9 +5,12 @@ import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { createMemoryRouter, RouterProvider } from "react-router";
 
+import { parseAnsi } from "@/lib/ansi";
+import { splitLines } from "@/lib/blocks";
 import { t } from "@/lib/i18n";
 import { useStatus } from "@/lib/status";
 import { holdAskOfNote, holdHash, type HoldNote } from "@/lib/surface/hold";
+import { liftDialog, readerBlocks } from "@/lib/surface/lift";
 import { stripSgr } from "@/lib/surface/plain";
 import type { AgentView } from "@/lib/types";
 import { server } from "@/test/setup";
@@ -38,6 +41,9 @@ const ON_OPTION = question("open");
 const OFF_FIELD = ON_FIELD.replace("\u276f 5.", "  5.").replace("  4. Yellow", "\u276f 4. Yellow").replace("enter to submit \u00b7 ctrl+g to edit in Vim", "enter to select");
 const PERMISSION = screenOf("claude--v2291-permission-bash-subagent");
 
+/** The hash of the permission dialog an adopting hold names on its note (collie-tq9). */
+const PERMISSION_HASH = liftDialog(readerBlocks(splitLines(parseAnsi(PERMISSION)), "claude"))!.hash;
+
 const noteOf = (adopted: boolean): HoldNote => ({
   askId: "ask-0f0f0f0f0f0f0f",
   state: "held",
@@ -47,6 +53,7 @@ const noteOf = (adopted: boolean): HoldNote => ({
   options: ["Yes", "No"],
   hash: holdHash("Bash", "git status", ["Yes", "No"]),
   adopted,
+  ...(adopted ? { dialogHash: PERMISSION_HASH } : {}),
   since: 1,
 });
 

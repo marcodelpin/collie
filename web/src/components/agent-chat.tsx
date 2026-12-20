@@ -1829,8 +1829,10 @@ export function AgentChat({
       // settles it on the dialog the card shows: still on the screen, its keys go; another one, nothing goes.
       const otherDialogHeld = paneAsk?.channel === "hook" && prompt.family === "select";
       if (action.kind === "option" && asksAnswered && paneAsk !== null && prompt.feedback?.focused !== true && !otherDialogHeld) {
-        // A hook ask the hold did not take from this screen is answered from the hold card only.
-        if (!screenCardMayAnswer(paneAsk, agent?.hold)) {
+        // A hook ask the hold did not take from this screen is answered from the hold card only. So is one whose
+        // adopted dialog is not the dialog this card shows (collie-tq9): the hook ask's hash covers the tool and
+        // the input, not the rows, so the link is the hash of the adopted dialog the hold note carries.
+        if (!screenCardMayAnswer(paneAsk, agent?.hold, cardHashOf(blocks, prompt))) {
           setStatus(t("chat.hold.cardMismatch"), "warn");
           revalidator.revalidate();
           return false;
@@ -2099,7 +2101,7 @@ export function AgentChat({
       // arrow only moves the highlight, which the next commit's hash check covers: it keeps its route.
       // A card the ask does not name keeps the guarded route, as for a prompt card above.
       if (!action.nav && asksAnswered && paneAsk !== null) {
-        if (!screenCardMayAnswer(paneAsk, agent?.hold)) {
+        if (!screenCardMayAnswer(paneAsk, agent?.hold, cardHashOf(blocks, menu))) {
           setStatus(t("chat.hold.cardMismatch"), "warn");
           revalidator.revalidate();
           return;

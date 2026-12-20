@@ -121,6 +121,12 @@ export interface Held {
   decisions: (HoldDecision | null)[];
   /** The screen dialog the ask took its labels from, or null (no dialog: a subagent's request). */
   dialog: LiftedDialog | null;
+  /**
+   * The hash of that dialog as the last read showed it (the pointer may have moved since the hold
+   * adopted it), or null. The note carries it, so a screen card answers the hold only when it shows
+   * this very dialog (collie-tq9).
+   */
+  shownHash: string | null;
   missing: number;
   state: HeldState;
   outcome: HoldOutcome | null;
@@ -232,6 +238,7 @@ export class HoldBook {
       ask: null,
       decisions: [],
       dialog: null,
+      shownHash: null,
       missing: 0,
       state: "held",
       outcome: null,
@@ -337,6 +344,7 @@ export class HoldBook {
     }
     if (same) {
       held.missing = 0;
+      held.shownHash = permission.hash;
       return held.ask;
     }
     return this.miss(held, dialog);
@@ -362,6 +370,7 @@ export class HoldBook {
     const labels = dialog === null ? held.profile.options.map((o) => o.label) : [...dialog.labels];
     held.decisions = dialog === null ? held.profile.options.map((o) => o.decision) : labels.map((label) => decisionOf(held.profile.decisions, label));
     held.dialog = dialog;
+    held.shownHash = dialog?.hash ?? null;
     held.missing = 0;
     held.ask = holdAsk(id, held.request.tool, held.request.input, labels);
     held.ids.push(id);
@@ -504,7 +513,12 @@ export class HoldBook {
     const note = held.note;
     if (note === null) return null;
     const age = this.now() - note.since;
-    if (note.state === "held") return held.state === "held" || held.state === "answering" ? { ...note, adopted: held.dialog !== null } : null;
+    if (note.state === "held") {
+      if (held.state !== "held" && held.state !== "answering") return null;
+      // The adopted dialog's hash as last read: the one link between a screen card and this held call.
+      // `noteOf` never sets it, so the stored note carries none to go stale.
+      return held.dialog === null || held.shownHash === null ? { ...note, adopted: held.dialog !== null } : { ...note, adopted: true, dialogHash: held.shownHash };
+    }
     if (note.state === "sent") return age < SENT_NOTE_MS ? note : null;
     return age < NOTE_MS ? note : null;
   }

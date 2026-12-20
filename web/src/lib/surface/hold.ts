@@ -466,6 +466,13 @@ export interface HoldNote {
    * it then, and the phone never maps a screen card onto it.
    */
   readonly adopted: boolean;
+  /**
+   * While `held` and `adopted`: the hash of the screen dialog the hold adopted, as the bridge last read
+   * it, the hash a card drawn from that dialog carries (`cardHashOf`). It is the one link between a
+   * screen card and the held call: the hook ask's own `hash` covers the tool and the input, never the
+   * rows. Absent (another state, no adopted dialog, an older bridge): no screen card answers the hold.
+   */
+  readonly dialogHash?: string;
   /** When the hold took this state, in epoch ms. */
   readonly since: number;
 }
@@ -482,10 +489,12 @@ export function readHoldNote(value: JsonValue | undefined): HoldNote | null {
   const since = asJsonNumber(node.since);
   const hash = asJsonString(node.hash);
   const adopted = asJsonBoolean(node.adopted);
+  const dialogHash = asJsonString(node.dialogHash);
   const options = Array.isArray(node.options) && node.options.length <= 9 ? node.options.map((label) => asJsonString(label)) : undefined;
   if (askId === undefined || state === undefined || tool === undefined || input === undefined || agent === undefined || since === undefined) return null;
   if (hash === undefined || adopted === undefined || options === undefined || options.some((label) => label === undefined)) return null;
-  return { askId, state, tool, input, agent, options: options.filter((label): label is string => label !== undefined), hash, adopted, since };
+  const note: HoldNote = { askId, state, tool, input, agent, options: options.filter((label): label is string => label !== undefined), hash, adopted, since };
+  return dialogHash === undefined ? note : { ...note, dialogHash };
 }
 
 /** The hold ask a note names, for a tap from the hold card. Option ids are the 1-based positions. */
@@ -494,12 +503,16 @@ export function holdAskOfNote(note: HoldNote): Ask {
 }
 
 /**
- * Whether a tap on a screen card may answer the pane's ask. A keys ask: yes, the screen card is its
- * own. A hook ask: only when the hold took that very dialog as its own (`adopted`) and the note names
- * the same ask. Else the screen card shows another dialog, or a stale one, and its tap must never
- * become a decision for the held request.
+ * Whether a tap on a screen card may answer the pane's ask. A keys ask: yes here; the tap carries the
+ * card's hash and the bridge binds it to the ask (lib/dialog-ask.ts). A hook ask: only when the hold
+ * took a dialog on the screen as its own (`adopted`), the note names the same ask, and the card shows
+ * that very dialog: `card`, the hash of the dialog the card was drawn from (`cardHashOf`), is the
+ * note's `dialogHash`. Else the screen card shows another dialog, or a stale one (an old `1. Yes` the
+ * held permission's `1. Yes` replaced, collie-tq9), and its tap must never become a decision for the
+ * held request. Only the hold card answers it then.
  */
-export function screenCardMayAnswer(ask: Ask, note: HoldNote | undefined): boolean {
+export function screenCardMayAnswer(ask: Ask, note: HoldNote | undefined, card: string | null): boolean {
   if (ask.channel !== "hook") return true;
-  return note !== undefined && note.state === "held" && note.adopted && note.askId === ask.id;
+  if (note === undefined || note.state !== "held" || !note.adopted || note.askId !== ask.id) return false;
+  return card !== null && note.dialogHash !== undefined && card === note.dialogHash;
 }
