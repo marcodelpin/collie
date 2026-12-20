@@ -84,7 +84,7 @@ import { dequeueMove } from "@/lib/dequeue-words";
 import { claimPendingDequeue, landTaken, loadPendingDequeue, mergeIntoStoredDraft, registerTaker, savePendingDequeue, settleDequeue, type DequeueSettle } from "@/lib/dequeue-pending";
 import { mintRequestId } from "@/lib/worktree-name";
 import { describeThrownError } from "@/lib/api-error-message";
-import { sameKeys } from "@/lib/harness/prompt-model";
+import { promptsSameSubject, sameKeys } from "@/lib/harness/prompt-model";
 import { askOf, type Ask } from "@/lib/surface/surface";
 import { focusQuestionCard } from "@/lib/dialog-focus";
 import { isLive, useLive } from "@/lib/liveness";
@@ -1842,8 +1842,9 @@ export function AgentChat({
           // card `1. Yes` on the phone, the pane moved on to another permission with a `1. Yes`. So first
           // the pane is read again and must still show the card's own dialog, re-derived through the
           // pipeline that drew the card (same mask, same wraps, same window). Only then the Answer goes,
-          // under the ask id read before this guard; the bridge checks that id against its own read.
-          const guarded = await guardDialog({ paneId, scope, requestedLines, detectedRevision: shown.revision, agent: agent?.agent, kind: "prompt-select", model: prompt });
+          // under the ask id read before this guard; the bridge checks that id against its own read. The
+          // comparison is the subject and the labels, not the pointer: the bridge walks the pointer itself.
+          const guarded = await guardDialog({ paneId, scope, requestedLines, detectedRevision: shown.revision, agent: agent?.agent, kind: "prompt-select", model: prompt }, promptsSameSubject);
           if (!guarded.ok) {
             raiseExit(dialogExitKey("prompt-select", prompt), exitOfGuard(guarded.result.status));
             if (guarded.result.status === "error") {
