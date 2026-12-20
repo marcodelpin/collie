@@ -18,7 +18,7 @@ const blocksOf = (text: string): Block[] => buildBlocks(splitLines(parseAnsi(tex
 /** Every label a card offers to tap. */
 function labelsOf(text: string): string[] {
   return blocksOf(text).flatMap((b) => {
-    if (b.kind === "multi-select") return b.multi.options.map((o) => o.label);
+    if (b.kind === "multi-select") return b.multi.phase === "checkbox" ? b.multi.options.map((o) => o.label) : [];
     if (b.kind === "prompt-select") return b.prompt.options.map((o) => o.label);
     if (b.kind === "wizard" && b.wizard.phase === "question") return b.wizard.options.map((o) => o.label);
     return [];

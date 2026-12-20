@@ -193,8 +193,9 @@ function detectTabbedForm(lines: StyledLine[], texts: string[], fi: number): Wiz
   if (form === null || form.rows.length < 2) return null;
   const tabs = parseAskTabs(lines[form.header]!);
   if (tabs === null) return null;
-  // The form always points at one of its rows. Rows that look like one with no pointer are prose (collie-4as).
-  if (!form.rows.some((row) => row.pointed)) return null;
+  // The form points at exactly one of its rows. Rows that look like one with no pointer are prose, and a pointer
+  // drawn on two rows (a partial redraw) says nothing about where the keyboard is (collie-4as).
+  if (form.rows.filter((row) => row.pointed).length !== 1) return null;
   const [first, second] = form.rows;
   const review = form.rows.length === 2 && first!.label === "Submit answers" && second!.label === "Cancel";
   const model = review ? tabbedReview(texts, form, tabs, fi) : tabbedQuestion(texts, form, tabs, footerAt, fi);
@@ -427,10 +428,19 @@ function readField(
   return {
     key: String(row.n),
     focused: pointer === "on",
-    text: isFreeTextLabel(value) ? "" : value,
+    text: isAskPlaceholder(value) ? "" : value,
     chosen: CHOSEN_SUFFIX.test(joined),
     pointer,
   };
+}
+
+/**
+ * The text row's own placeholder, by its whole text: `Type something.` up to 2.1.337, `Type something else` on
+ * 2.1.353. An answer that only begins like it (`Type something in French`) is an answer, and reading it as empty
+ * made a retry paste it a second time (collie-4as).
+ */
+function isAskPlaceholder(value: string): boolean {
+  return /^type something(?:\.| else)?$/i.test(value);
 }
 
 /** Where `❯` stands relative to the field at `menu[fieldAt]`: above it, on it, below it, or nowhere. */

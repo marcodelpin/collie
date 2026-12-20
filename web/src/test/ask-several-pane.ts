@@ -149,8 +149,7 @@ export class SeveralPane {
 
   /** Whether the rows a key was bound to are on the screen now, as the bridge checks before it sends. */
   shows(rows: string): boolean {
-    const plain = (text: string) => text.split("\n").map((row) => row.trimEnd()).join("\n");
-    return plain(this.draw(false)).includes(plain(rows));
+    return trimRows(this.draw(false)).includes(trimRows(rows));
   }
 
   press(key: string): void {
@@ -262,4 +261,9 @@ export class SeveralPane {
     else h.ticks.add(n);
     this.log.push(`${q.header}: ${q.options[n - 1]} ${h.ticks.has(n) ? "on" : "off"}`);
   }
+}
+
+/** The rows with their trailing blanks cut, as the bridge compares them. */
+function trimRows(text: string): string {
+  return text.split("\n").map((row) => row.trimEnd()).join("\n");
 }

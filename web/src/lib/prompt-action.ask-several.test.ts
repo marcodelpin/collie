@@ -46,14 +46,18 @@ beforeEach(() => {
     { header: "Size", question: "Which size?", options: ["Small", "Large"] },
     { header: "Day", question: "Which day?", options: ["Monday", "Friday"] },
   ]);
+  // SAFETY: a test double: the action reads only the fields given here, never the rest of the response type.
   vi.mocked(fetchPane).mockReset().mockImplementation(async () => ({ paneId: "w1:p1", text: pane.text(), revision: 5 }) as never);
   vi.mocked(sendKeys).mockReset().mockImplementation(async (_id, keys, _scope, expected) => {
-    if (typeof expected === "string" && !pane.shows(expected)) return { ok: false, code: "prompt_changed" } as never;
+    // SAFETY: a test double: the action reads only the fields given here, never the rest of the response type.
+    if (expected !== undefined && ![expected].flat().every((part) => pane.shows(part))) return { ok: false, code: "prompt_changed" } as never;
     for (const key of keys) pane.press(key);
+    // SAFETY: a test double: the action reads only the fields given here, never the rest of the response type.
     return { ok: true } as never;
   });
   vi.mocked(sendReply).mockReset().mockImplementation(async (_id, text) => {
     pane.paste(text);
+    // SAFETY: a test double: the action reads only the fields given here, never the rest of the response type.
     return { ok: true } as never;
   });
 });
@@ -166,6 +170,7 @@ describe("the whole form from the cards", () => {
         pane.tab = 2;
         pane.pointer = 1;
       }
+      // SAFETY: a test double: the action reads only the fields given here, never the rest of the response type.
       return { paneId: "w1:p1", text, revision: 5 } as never;
     });
     expect((await multi({ kind: "advance" }, card)).status).toBe("changed");
@@ -266,6 +271,7 @@ describe("the text row of a form with several questions", () => {
     vi.mocked(fetchPane).mockImplementation(async () => {
       const text = pane.text();
       if (pane.pointer !== pane.field && ++reads === 1) pane.pointer = pane.field;
+      // SAFETY: a test double: the action reads only the fields given here, never the rest of the response type.
       return { paneId: "w1:p1", text, revision: 5 } as never;
     });
     expect((await tap(card, 0)).status).toBe("changed");
@@ -290,6 +296,7 @@ describe("the text row of a form with several questions", () => {
       pane.paste(text);
       pane.tab = 2;
       pane.pointer = 1;
+      // SAFETY: a test double: the action reads only the fields given here, never the rest of the response type.
       return { ok: true } as never;
     });
     expect((await answer("Teal", card)).status).toBe("changed");
@@ -306,6 +313,7 @@ describe("the text row of a form with several questions", () => {
         pane.tab = 2;
         pane.pointer = 1;
       }
+      // SAFETY: a test double: the action reads only the fields given here, never the rest of the response type.
       return { paneId: "w1:p1", text, revision: 5 } as never;
     });
     expect((await answer("Teal", card)).status).toBe("changed");
@@ -329,11 +337,13 @@ describe("the text row of a form with several questions", () => {
 describe("a tab row cut by a narrow pane, on the pick-one card that is left", () => {
   it("an own answer walks onto the row there too, and no digit is sent", async () => {
     const cut = (text: string) => text.replace(/ {3}Day .*/, " \u2026");
+    // SAFETY: a test double: the action reads only the fields given here, never the rest of the response type.
     vi.mocked(fetchPane).mockImplementation(async () => ({ paneId: "w1:p1", text: cut(pane.text()), revision: 5 }) as never);
     const card = buildBlocks(splitLines(parseAnsi(cut(pane.draw()))), { agent: "claude" }).find((b) => b.kind !== "raw")!;
     if (card.kind !== "prompt-select") throw new Error(`not a pick-one card: ${card.kind}`);
     vi.mocked(sendKeys).mockImplementation(async (_id, keys) => {
       for (const key of keys) pane.press(key);
+      // SAFETY: a test double: the action reads only the fields given here, never the rest of the response type.
       return { ok: true } as never;
     });
     expect(await submitPromptAnswer({ ...base, prompt: card.prompt, text: "Teal" })).toEqual({ status: "sent" });
