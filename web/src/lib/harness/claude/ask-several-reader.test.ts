@@ -43,6 +43,13 @@ describe("the rows of a form with several questions", () => {
     expect(review.wizard.answers.find((a) => a.question === "Day")?.answer).toContain("except holidays");
   });
 
+  it("a review with a row it cannot place shows no card rather than hide the row", () => {
+    const text = raw("review").replace("Day:    \u001b[0mFriday", "Day:    \u001b[0mFriday\n  Note: the team is away");
+    expect(stripSgr(text)).toContain("  Note: the team is away");
+    expect(blocksOf(text).some((b) => b.kind === "wizard" && b.wizard.phase === "review")).toBe(false);
+    expect(labelsOf(text)).not.toContain("Submit answers");
+  });
+
   it("a review whose tab row was cut, with a question open, offers no Submit", () => {
     const text = stripSgr(raw("review"))
       .replace(/ {2}Ask {2}Color .*/, "  Ask  Color \u2714   Size \u2026")
