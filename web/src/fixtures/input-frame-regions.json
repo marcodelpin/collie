@@ -1157,6 +1157,70 @@
   "frame": null
  },
  {
+  "fixture": "claude--v2-1-353-ask-several-live-q1-back-answered--w120.txt",
+  "frame": null
+ },
+ {
+  "fixture": "claude--v2-1-353-ask-several-live-q1-first--w120.txt",
+  "frame": null
+ },
+ {
+  "fixture": "claude--v2-1-353-ask-several-live-q2-after-digit--w120.txt",
+  "frame": null
+ },
+ {
+  "fixture": "claude--v2-1-353-ask-several-live-q2-again--w120.txt",
+  "frame": null
+ },
+ {
+  "fixture": "claude--v2-1-353-ask-several-live-q3-many-digit-on-next--w120.txt",
+  "frame": null
+ },
+ {
+  "fixture": "claude--v2-1-353-ask-several-live-q3-many-on-field--w120.txt",
+  "frame": null
+ },
+ {
+  "fixture": "claude--v2-1-353-ask-several-live-q3-many-on-next--w120.txt",
+  "frame": null
+ },
+ {
+  "fixture": "claude--v2-1-353-ask-several-live-q3-many-open--w120.txt",
+  "frame": null
+ },
+ {
+  "fixture": "claude--v2-1-353-ask-several-live-q3-many-ticked--w120.txt",
+  "frame": null
+ },
+ {
+  "fixture": "claude--v2-1-353-ask-several-live-q4-back--w120.txt",
+  "frame": null
+ },
+ {
+  "fixture": "claude--v2-1-353-ask-several-live-q4-last--w120.txt",
+  "frame": null
+ },
+ {
+  "fixture": "claude--v2-1-353-ask-several-live-q4-on-field--w120.txt",
+  "frame": null
+ },
+ {
+  "fixture": "claude--v2-1-353-ask-several-live-q4-typed--w120.txt",
+  "frame": null
+ },
+ {
+  "fixture": "claude--v2-1-353-ask-several-live-q4-typed-off-row--w120.txt",
+  "frame": null
+ },
+ {
+  "fixture": "claude--v2-1-353-ask-several-live-review-complete--w120.txt",
+  "frame": null
+ },
+ {
+  "fixture": "claude--v2-1-353-ask-several-live-review-q4-open--w120.txt",
+  "frame": null
+ },
+ {
   "fixture": "claude--v2-1-353-ask-several-many-on-field--w120.txt",
   "frame": null
  },

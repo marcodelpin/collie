@@ -816,6 +816,23 @@ describe("dialogs are refused by the border and blank checks — not by the row 
     "claude--v2-1-353-ask-several-last-on-field--w120.txt",
     "claude--v2-1-353-ask-several-review--w120.txt",
     "claude--v2-1-353-ask-several-third-of-three--w120.txt",
+    // The same form, live, four questions.
+    "claude--v2-1-353-ask-several-live-q1-back-answered--w120.txt",
+    "claude--v2-1-353-ask-several-live-q1-first--w120.txt",
+    "claude--v2-1-353-ask-several-live-q2-after-digit--w120.txt",
+    "claude--v2-1-353-ask-several-live-q2-again--w120.txt",
+    "claude--v2-1-353-ask-several-live-q3-many-digit-on-next--w120.txt",
+    "claude--v2-1-353-ask-several-live-q3-many-on-field--w120.txt",
+    "claude--v2-1-353-ask-several-live-q3-many-on-next--w120.txt",
+    "claude--v2-1-353-ask-several-live-q3-many-open--w120.txt",
+    "claude--v2-1-353-ask-several-live-q3-many-ticked--w120.txt",
+    "claude--v2-1-353-ask-several-live-q4-back--w120.txt",
+    "claude--v2-1-353-ask-several-live-q4-last--w120.txt",
+    "claude--v2-1-353-ask-several-live-q4-on-field--w120.txt",
+    "claude--v2-1-353-ask-several-live-q4-typed--w120.txt",
+    "claude--v2-1-353-ask-several-live-q4-typed-off-row--w120.txt",
+    "claude--v2-1-353-ask-several-live-review-complete--w120.txt",
+    "claude--v2-1-353-ask-several-live-review-q4-open--w120.txt",
   ];
 
   it.each(DIALOG_FIXTURES)("%s surfaces no box, so no chrome is stripped from it", (name) => {
@@ -1354,6 +1371,23 @@ describe("real corpus — pinned so any change to the walk shows up as a diff", 
     { fixture: "v2-1-353-ask-several-last-on-field--w120", statusRows: 0, draft: null, stripped: 0 },
     { fixture: "v2-1-353-ask-several-review--w120", statusRows: 0, draft: null, stripped: 0 },
     { fixture: "v2-1-353-ask-several-third-of-three--w120", statusRows: 0, draft: null, stripped: 0 },
+    // The same form, live, four questions.
+    { fixture: "v2-1-353-ask-several-live-q1-back-answered--w120", statusRows: 0, draft: null, stripped: 2 },
+    { fixture: "v2-1-353-ask-several-live-q1-first--w120", statusRows: 0, draft: null, stripped: 2 },
+    { fixture: "v2-1-353-ask-several-live-q2-after-digit--w120", statusRows: 0, draft: null, stripped: 6 },
+    { fixture: "v2-1-353-ask-several-live-q2-again--w120", statusRows: 0, draft: null, stripped: 6 },
+    { fixture: "v2-1-353-ask-several-live-q3-many-digit-on-next--w120", statusRows: 0, draft: null, stripped: 3 },
+    { fixture: "v2-1-353-ask-several-live-q3-many-on-field--w120", statusRows: 0, draft: null, stripped: 3 },
+    { fixture: "v2-1-353-ask-several-live-q3-many-on-next--w120", statusRows: 0, draft: null, stripped: 3 },
+    { fixture: "v2-1-353-ask-several-live-q3-many-open--w120", statusRows: 0, draft: null, stripped: 3 },
+    { fixture: "v2-1-353-ask-several-live-q3-many-ticked--w120", statusRows: 0, draft: null, stripped: 3 },
+    { fixture: "v2-1-353-ask-several-live-q4-back--w120", statusRows: 0, draft: null, stripped: 7 },
+    { fixture: "v2-1-353-ask-several-live-q4-last--w120", statusRows: 0, draft: null, stripped: 7 },
+    { fixture: "v2-1-353-ask-several-live-q4-on-field--w120", statusRows: 0, draft: null, stripped: 7 },
+    { fixture: "v2-1-353-ask-several-live-q4-typed--w120", statusRows: 0, draft: null, stripped: 7 },
+    { fixture: "v2-1-353-ask-several-live-q4-typed-off-row--w120", statusRows: 0, draft: null, stripped: 7 },
+    { fixture: "v2-1-353-ask-several-live-review-complete--w120", statusRows: 0, draft: null, stripped: 5 },
+    { fixture: "v2-1-353-ask-several-live-review-q4-open--w120", statusRows: 0, draft: null, stripped: 6 },
   ];
 
   it("pins every claude fixture on disk, so a new capture can't slip past this table", () => {

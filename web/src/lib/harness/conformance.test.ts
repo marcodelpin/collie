@@ -308,6 +308,10 @@ const UNPRINTED_KEY_FINDINGS = {
   "claude--v2-1-353-ask-several-many-open--w120.txt": ASK_SEVERAL_ENTER,
   "claude--v2-1-353-ask-several-many-ticked--w120.txt": ASK_SEVERAL_ENTER,
   "claude--v2-1-353-ask-several-last-on-field--w120.txt": ASK_SEVERAL_ARROWS,
+  "claude--v2-1-353-ask-several-live-q3-many-open--w120.txt": ASK_SEVERAL_ENTER,
+  "claude--v2-1-353-ask-several-live-q3-many-ticked--w120.txt": ASK_SEVERAL_ENTER,
+  "claude--v2-1-353-ask-several-live-q4-on-field--w120.txt": ASK_SEVERAL_ARROWS,
+  "claude--v2-1-353-ask-several-live-q4-typed--w120.txt": ASK_SEVERAL_ARROWS,
 } satisfies Readonly<Record<string, string>>;
 
 describeAdapterConformance(claudeAdapter, {

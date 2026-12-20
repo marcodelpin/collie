@@ -64,8 +64,9 @@ The same dialog with a row of tabs in place of the stepper (`claude--v2-1-353-as
   forms Collie goes onto the pick-one row with `Down`, one for each read, and never with its digit, which nobody
   measured here. A tap on an option or an arrow while the pointer is on it goes `Up` first (`submitWizardKeys`).
 
-Not captured: how the review shows a question with no answer, a typed or wrapped text on a tabbed form, and a
-footer that a narrow pane wrapped under a pick-many question (read as before these readers).
+The review with a question open (`Notify:  Not answered`) and a typed text on a tabbed form were captured later
+(`claude--v2-1-353-ask-several-live-*.txt`). Not captured: a wrapped text on a tabbed form, and a footer that a
+narrow pane wrapped under a pick-many question (read as before these readers).
 
 ## Navigation model (all verified live)
 
