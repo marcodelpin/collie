@@ -807,6 +807,15 @@ describe("dialogs are refused by the border and blank checks — not by the row 
     "claude--v2-1-353-select-one-field-wrapped--w120.txt",
     "claude--v2-1-353-select-one-field-wrapped-off-row--w120.txt",
     "claude--v2-1-35x-select-one-pointer-field--w120.txt",
+    "claude--v2-1-353-ask-several-first--w120.txt",
+    "claude--v2-1-353-ask-several-many-open--w120.txt",
+    "claude--v2-1-353-ask-several-many-ticked--w120.txt",
+    "claude--v2-1-353-ask-several-many-on-field--w120.txt",
+    "claude--v2-1-353-ask-several-many-on-next--w120.txt",
+    "claude--v2-1-353-ask-several-last--w120.txt",
+    "claude--v2-1-353-ask-several-last-on-field--w120.txt",
+    "claude--v2-1-353-ask-several-review--w120.txt",
+    "claude--v2-1-353-ask-several-third-of-three--w120.txt",
   ];
 
   it.each(DIALOG_FIXTURES)("%s surfaces no box, so no chrome is stripped from it", (name) => {
@@ -1335,6 +1344,16 @@ describe("real corpus — pinned so any change to the walk shows up as a diff", 
     { fixture: "v2-1-353-select-one-field-wrapped--w120", statusRows: 0, draft: null, stripped: 0 },
     { fixture: "v2-1-353-select-one-field-wrapped-off-row--w120", statusRows: 0, draft: null, stripped: 0 },
     { fixture: "v2-1-35x-select-one-pointer-field--w120", statusRows: 0, draft: null, stripped: 0 },
+    // The ask form with several questions on 2.1.353: each tab, the text row, Next and the review. No box.
+    { fixture: "v2-1-353-ask-several-first--w120", statusRows: 0, draft: null, stripped: 0 },
+    { fixture: "v2-1-353-ask-several-many-open--w120", statusRows: 0, draft: null, stripped: 0 },
+    { fixture: "v2-1-353-ask-several-many-ticked--w120", statusRows: 0, draft: null, stripped: 0 },
+    { fixture: "v2-1-353-ask-several-many-on-field--w120", statusRows: 0, draft: null, stripped: 0 },
+    { fixture: "v2-1-353-ask-several-many-on-next--w120", statusRows: 0, draft: null, stripped: 0 },
+    { fixture: "v2-1-353-ask-several-last--w120", statusRows: 0, draft: null, stripped: 0 },
+    { fixture: "v2-1-353-ask-several-last-on-field--w120", statusRows: 0, draft: null, stripped: 0 },
+    { fixture: "v2-1-353-ask-several-review--w120", statusRows: 0, draft: null, stripped: 0 },
+    { fixture: "v2-1-353-ask-several-third-of-three--w120", statusRows: 0, draft: null, stripped: 0 },
   ];
 
   it("pins every claude fixture on disk, so a new capture can't slip past this table", () => {

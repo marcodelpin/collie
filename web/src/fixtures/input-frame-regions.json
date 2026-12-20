@@ -1145,6 +1145,42 @@
   "frame": null
  },
  {
+  "fixture": "claude--v2-1-353-ask-several-first--w120.txt",
+  "frame": null
+ },
+ {
+  "fixture": "claude--v2-1-353-ask-several-last--w120.txt",
+  "frame": null
+ },
+ {
+  "fixture": "claude--v2-1-353-ask-several-last-on-field--w120.txt",
+  "frame": null
+ },
+ {
+  "fixture": "claude--v2-1-353-ask-several-many-on-field--w120.txt",
+  "frame": null
+ },
+ {
+  "fixture": "claude--v2-1-353-ask-several-many-on-next--w120.txt",
+  "frame": null
+ },
+ {
+  "fixture": "claude--v2-1-353-ask-several-many-open--w120.txt",
+  "frame": null
+ },
+ {
+  "fixture": "claude--v2-1-353-ask-several-many-ticked--w120.txt",
+  "frame": null
+ },
+ {
+  "fixture": "claude--v2-1-353-ask-several-review--w120.txt",
+  "frame": null
+ },
+ {
+  "fixture": "claude--v2-1-353-ask-several-third-of-three--w120.txt",
+  "frame": null
+ },
+ {
   "fixture": "claude--v2-1-353-select-one-field-empty--w120.txt",
   "frame": null
  },

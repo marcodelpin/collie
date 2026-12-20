@@ -30,7 +30,7 @@
 
 import type { StyledLine } from "../../blocks";
 import { hasInputBox } from "./chrome";
-import { classifyFooter, isBlank, lineText } from "./markers";
+import { ASK_TABS_HEADER, classifyFooter, hasSeveralQuestions, isBlank, lineText } from "./markers";
 import { regionSignature } from "./prompt-select";
 import { findRegionTop } from "./region-top";
 import type { MenuAction, MenuModel, MenuNav } from "../menu-model";
@@ -85,7 +85,7 @@ function escOnlyFooter(footer: string): MenuAction | null {
  *      read like hints is not a modal, and claiming it would put fake buttons under a live composer;
  *   4. the region's top must be found (region-top.ts): the nearest `─` rule / box border within
  *      REGION_SCAN_WINDOW above the footer, or a full-width `▔` modal edge within MODAL_EDGE_WINDOW,
- *      and it must carry a non-blank title line under it.
+ *      and it must carry a non-blank title line under it, which is not the tabs of a form with several questions.
  *
  * Pure; the caller owns pane access.
  */
@@ -124,6 +124,10 @@ export function detectMenuRegion(lines: StyledLine[]): MenuRegion | null {
     }
   }
   if (title === "") return null;
+  // A form with several questions (markers.ts) that its own readers declined. Its footer names Enter, which answers
+  // a question this card would not show, and Esc, which ends every question of the form; often Esc alone. The
+  // unread-dialog card stands in, with the screen itself (ADR 0053).
+  if (ASK_TABS_HEADER.test(title) || hasSeveralQuestions(texts, fi, fi)) return null;
 
   // Affordances advertised INSIDE the region (never assumed): a highlighted row means Up/Down do
   // something; an "←/→ to adjust" row means Left/Right do, and names what; an "Esc will <verb>" row
