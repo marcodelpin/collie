@@ -254,7 +254,7 @@ export const ASK_FORM_HEADER = /^Ask · \S/;
 // `Submit` (`Ask  Color   Size   Submit`), and its footer offers `\u2190/\u2192 to switch`. A digit answers the question
 // and the form goes to the next one at once. Either sign is enough: a rule inside the question hides the tabs, and
 // with the pointer on the text row the footer drops the hint.
-const ASK_TABS_HEADER = /^Ask {2,}\S.* {2,}\S/;
+export const ASK_TABS_HEADER = /^Ask {2,}\S.* {2,}\S/;
 /** The hint with its spaces taken out: a narrow pane cuts the footer inside a word. */
 const ASK_SWITCH_HINT = /\u2190\/\u2192toswitch/u;
 
@@ -495,7 +495,16 @@ const ASK_NUMBER_INDENT = 2;
 /** The rows an answer may wrap onto under its row (prompt-select.ts MAX_ANSWER_WRAP), and the gap below it. */
 const ASK_FIELD_ROWS = 24 + 3;
 /** The options with their descriptions, then the question, up to the dialog's rule, and the field's own rows. */
-const ASK_FORM_ROWS = 96 + ASK_FIELD_ROWS;
+export const ASK_FORM_ROWS = 96 + ASK_FIELD_ROWS;
+
+/**
+ * Whether `text` is a numbered row at the column an ask form's option numbers stand at under its header row
+ * `header`. A typed answer's own numbered lines stand deeper: they are text.
+ */
+export function atAskOptionColumn(texts: string[], header: number, text: string): boolean {
+  const m = ASK_ROW.exec(text);
+  return m !== null && m[1]!.length === texts[header]!.search(/\S/) + ASK_NUMBER_INDENT;
+}
 
 export interface AskFormRow {
   index: number;
@@ -507,10 +516,11 @@ export interface AskFormRow {
 /**
  * The ask form whose rows end above row `end` (its footer's first row): its header row, and its menu rows as
  * the trailing 1,2,...,m run in the number column, or null without the header. The header is the first row
- * under the NEAREST rule, so a newer panel's top border is never crossed into an old question.
+ * under the NEAREST rule, so a newer panel's top border is never crossed into an old question. With `head` as
+ * ASK_TABS_HEADER it reads one tab of a form with several questions, which has the same layout.
  */
-export function askFormAbove(texts: string[], end: number): { header: number; rows: AskFormRow[] } | null {
-  const header = askHeaderAbove(texts, end, ASK_FORM_ROWS);
+export function askFormAbove(texts: string[], end: number, head: RegExp = ASK_FORM_HEADER): { header: number; rows: AskFormRow[] } | null {
+  const header = askHeaderAbove(texts, end, ASK_FORM_ROWS, head);
   if (header < 0) return null;
   const column = texts[header]!.search(/\S/) + ASK_NUMBER_INDENT;
   const rows: AskFormRow[] = [];

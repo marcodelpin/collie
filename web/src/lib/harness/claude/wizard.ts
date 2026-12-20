@@ -16,7 +16,18 @@
 // marked only by a background highlight, not by a distinct glyph.
 
 import type { StyledLine } from "../../blocks";
-import { classifyFooter, selectFooterStart, isBlank, isRuleRow, lineText, questionRowText } from "./markers";
+import { askTabsIdentity, claimAskTabs, type AskTabs } from "./ask-tabs";
+import {
+  ASK_TABS_HEADER,
+  askFormAbove,
+  classifyFooter,
+  selectFooterStart,
+  isBlank,
+  isRuleRow,
+  lineText,
+  questionRowText,
+  type AskFormRow,
+} from "./markers";
 import {
   checkboxState,
   coreRegionSignature,
@@ -151,6 +162,7 @@ interface OptionRow {
  * stepper header) or the Submit review step (which has NO footer — anchored on its
  * "1. Submit answers / 2. Cancel" tail rows instead). Returns null when the tail is anything else;
  * single-question dialogs never have the stepper, so they fall through to prompt-select untouched.
+ * Claude Code 2.1.353 draws the same form with a row of tabs and a footer on every screen (detectTabbedForm).
  * Pure; the caller owns pane access.
  */
 export function detectWizardRegion(lines: StyledLine[]): WizardRegion | null {
@@ -160,12 +172,115 @@ export function detectWizardRegion(lines: StyledLine[]): WizardRegion | null {
   while (fi >= 0 && isBlank(texts[fi]!)) fi--;
   if (fi < 0) return null;
 
-  return detectQuestionPhase(lines, texts, fi) ?? detectReviewPhase(lines, texts, fi);
+  return detectTabbedForm(lines, texts, fi) ?? detectQuestionPhase(lines, texts, fi) ?? detectReviewPhase(lines, texts, fi);
 }
 
 /** Just the model (or null) — the race guard's re-derivation entry point. */
 export function detectWizard(lines: StyledLine[]): WizardModel | null {
   return detectWizardRegion(lines)?.model ?? null;
+}
+
+/**
+ * The form of Claude Code 2.1.353 (ask-tabs.ts), read by its layout: the tab row under the dialog's rule, then a
+ * pick-one question with its options and, last, its text row; or, on the `Submit` tab, the answers with `1. Submit
+ * answers` and `2. Cancel`. Both have the same footer, so the rows tell them apart, and the current tab must not
+ * say otherwise. The digit on an option answers and goes to the next tab, as on the older form.
+ */
+function detectTabbedForm(lines: StyledLine[], texts: string[], fi: number): WizardRegion | null {
+  if (!TABBED_FOOTER.test(texts[fi]!)) return null;
+  const form = askFormAbove(texts, fi, ASK_TABS_HEADER);
+  if (form === null || form.rows.length < 2) return null;
+  const tabs = claimAskTabs(lines, texts, form.header, fi);
+  if (tabs === null) return null;
+  // The pointer is on one of the form's own rows. Rows that look like one with no pointer are prose.
+  if (form.rows.filter((row) => row.pointed).length !== 1) return null;
+  const [first, second] = form.rows;
+  const review = form.rows.length === 2 && first!.label === "Submit answers" && second!.label === "Cancel";
+  // The form's own footer: `enter to submit` with the pointer on the text row, `enter to select` on any other row.
+  const onField = !review && form.rows.at(-1)!.pointed;
+  if (!(onField ? FIELD_ENTER : SELECT_ENTER).test(texts[fi]!)) return null;
+  const model = review ? tabbedReview(texts, form, tabs, fi) : tabbedQuestion(texts, form, tabs, fi);
+  return model === null ? null : { model, startLine: form.header };
+}
+
+/** What Enter does on the tabbed form, as its footer says it. The footer is on one row (claimAskTabs). */
+const TABBED_FOOTER = /\benter to (?:select|submit)\b/i;
+const SELECT_ENTER = /\benter to select\b/i;
+const FIELD_ENTER = /\benter to submit\b/i;
+
+/** The tabbed form says how to switch tabs while the pointer is off its text row only: not part of the identity. */
+const SWITCH_HINT = /\u2190\/\u2192 to switch \u00b7 /u;
+
+/** The core signature without the switch hint, which only its last row, the footer, can hold. */
+function withoutSwitchHint(core: string): string {
+  const at = core.lastIndexOf("\n") + 1;
+  return core.slice(0, at) + core.slice(at).replace(SWITCH_HINT, "");
+}
+
+interface TabbedForm {
+  header: number;
+  rows: AskFormRow[];
+}
+
+/** A pick-one question of the tabbed form. Its last row is the text row, whatever it says, and never an option. */
+function tabbedQuestion(texts: string[], form: TabbedForm, tabs: AskTabs, fi: number): WizardModel | null {
+  const signature = texts.slice(form.header, fi + 1).join("\n");
+  const choices = form.rows.slice(0, -1);
+  // Checkboxes are the pick-many question: there a digit toggles, and the multi-select reader has it.
+  if (tabs.submitCurrent || choices.some((row) => checkboxState(row.label) !== null)) return null;
+  const question = questionBetween(texts, form.header, form.rows[0]!.index);
+  if (question === "") return null;
+  const options = choices.map((row, r) => optionOf(texts, row, form.rows[r + 1]?.index ?? fi));
+  const fieldLines = new Set<number>();
+  const field = readField(texts, form.rows, choices.length, fi, fieldLines, true);
+  return {
+    phase: "question",
+    steps: tabs.chips,
+    question,
+    options,
+    field: { ...field, lines: fieldLines.size, byArrows: true },
+    coreSignature: `${askTabsIdentity(tabs.chips)}\n${withoutSwitchHint(coreRegionSignature(texts, form.header + 1, fi, fieldLines, fi))}`,
+    askText: askTextOf(signature, tabs),
+    signature,
+  };
+}
+
+/** The rows above the footer are what a tap binds to; which tab they stand under is in their colour alone. */
+const askTextOf = (signature: string, tabs: AskTabs): string => `${signature}\n${askTabsIdentity(tabs.chips)}`;
+
+/**
+ * The `Submit` tab: one `<label>:  <answer>` row for each question, in the order of the tabs, then the two buttons.
+ * A checked tab with no row of its own is a layout we do not know, and a review that hides an answer is not shown.
+ */
+function tabbedReview(texts: string[], form: TabbedForm, tabs: AskTabs, fi: number): WizardModel | null {
+  const { chips } = tabs;
+  if (!tabs.submitCurrent) return null;
+  const column = texts[form.header]!.search(/\S/);
+  const rows = chips.map(() => "");
+  let open = -1;
+  let warned = false;
+  for (let i = form.header + 1; i < form.rows[0]!.index; i++) {
+    const t = texts[i]!;
+    if (isBlank(t)) continue;
+    // A row at the labels' column is a label or the warning; a deeper one is the open answer wrapped, whatever it
+    // starts with. Any other row is a layout we do not know, and a review that would hide it is not shown.
+    const at = t.search(/\S/);
+    const label = at === column ? chips.findIndex((chip, k) => k > open && t.startsWith(`${chip.label}:`, column)) : -1;
+    if (at === column && t.trim().startsWith("\u26a0")) warned = true;
+    else if (label >= 0) {
+      open = label;
+      rows[label] = t.slice(column + chips[label]!.label.length + 1).trim();
+    } else if (open >= 0 && at > column) rows[open] = `${rows[open]!} ${t.trim()}`.trim();
+    else return null;
+  }
+  if (chips.some((chip, k) => chip.answered && rows[k] === "")) return null;
+  return {
+    phase: "review",
+    steps: chips,
+    answers: chips.flatMap((chip, k) => (rows[k] === "" ? [] : [{ question: chip.label, answer: rows[k]! }])),
+    incomplete: warned || chips.some((chip) => !chip.answered),
+    signature: texts.slice(form.header, fi + 1).join("\n"),
+  };
 }
 
 /** A question step: select-family footer at the tail, numbered rows above it, and — the wizard
@@ -211,16 +326,8 @@ function detectQuestionPhase(
   if (!found) return null;
   const { stepper, index: stepperIdx } = found;
 
-  // The question: every non-blank line between the stepper and the first option, joined (long
-  // questions wrap), without the `│` gutter Claude paints down a question of more than one row.
-  // There is always at least one.
-  const questionLines: string[] = [];
-  for (let i = stepperIdx + 1; i < firstOpt; i++) {
-    if (!isBlank(texts[i]!)) questionLines.push(questionRowText(texts[i]!));
-  }
-
-  if (questionLines.length === 0) return null;
-  const question = questionLines.join(" ");
+  const question = questionBetween(texts, stepperIdx, firstOpt);
+  if (question === "") return null;
 
   const { options, field, fieldLines } = readRows(texts, menu, footerAt);
   if (options.length === 0) return null;
@@ -235,6 +342,36 @@ function detectQuestionPhase(
   };
   if (field !== undefined) model.field = field;
   return { model, startLine: stepperIdx };
+}
+
+/**
+ * The question: every non-blank line between the header and the first option, joined (long questions wrap),
+ * without the gutter bar Claude paints down a question of more than one row. `""` when there is none.
+ */
+function questionBetween(texts: string[], header: number, firstOpt: number): string {
+  const rows: string[] = [];
+  for (let i = header + 1; i < firstOpt; i++) {
+    if (!isBlank(texts[i]!)) rows.push(questionRowText(texts[i]!));
+  }
+  return rows.join(" ");
+}
+
+/** One option: the row's label without its check, its description down to line `end`, and its digit alone. */
+function optionOf(texts: string[], row: OptionRow, end: number): WizardOption {
+  const desc: string[] = [];
+  for (let i = row.index + 1; i < end; i++) {
+    const t = texts[i]!;
+    if (isBlank(t) || isRuleRow(texts, i) || parseOptionRow(t)) continue;
+    desc.push(t.trim());
+  }
+  const label = row.label.replace(CHOSEN_SUFFIX, "");
+  return {
+    label,
+    description: desc.length ? desc.join(" ") : undefined,
+    keys: [String(row.n)],
+    chosen: CHOSEN_SUFFIX.test(row.label),
+    escape: CHAT_ESCAPE.test(label),
+  };
 }
 
 /** A question step's rows: its options, and its answer field with the lines that field covers. */
@@ -264,20 +401,7 @@ function readRows(texts: string[], menu: readonly OptionRow[], footerAt: number)
       continue;
     }
     if (isFreeTextLabel(row.label)) continue;
-    const desc: string[] = [];
-    for (let i = row.index + 1; i < nextIdx; i++) {
-      const t = texts[i]!;
-      if (isBlank(t) || isRuleRow(texts, i) || parseOptionRow(t)) continue;
-      desc.push(t.trim());
-    }
-    const label = row.label.replace(CHOSEN_SUFFIX, "");
-    options.push({
-      label,
-      description: desc.length ? desc.join(" ") : undefined,
-      keys: [String(row.n)],
-      chosen: CHOSEN_SUFFIX.test(row.label),
-      escape: CHAT_ESCAPE.test(label),
-    });
+    options.push(optionOf(texts, row, nextIdx));
   }
   return rows;
 }
@@ -286,7 +410,8 @@ function readRows(texts: string[], menu: readonly OptionRow[], footerAt: number)
  * The answer field at `menu[fieldAt]`, recording its row and its wrapped lines in `lines`. The value is
  * the label plus every line it wrapped onto (up to a rule or the next row), rejoined with one space,
  * without the trailing ` ✔` of a revisited step (two spaces before it while the caret cell shows);
- * the placeholder reads as `""`.
+ * the placeholder reads as `""`. With `lastRow` nothing but its own text stands under the field, down to `end`, so
+ * a wrapped line that reads like a menu row is text too.
  */
 function readField(
   texts: string[],
@@ -294,14 +419,19 @@ function readField(
   fieldAt: number,
   end: number,
   lines: Set<number>,
+  lastRow = false,
 ): WizardAnswerField {
   const row = menu[fieldAt]!;
   const parts = [row.label];
   lines.add(row.index);
   for (let i = row.index + 1; i < end; i++) {
     const t = texts[i]!;
-    if (isRuleRow(texts, i) || parseOptionRow(t) !== null) break;
-    if (isBlank(t)) continue;
+    if (!lastRow && (isRuleRow(texts, i) || parseOptionRow(t) !== null)) break;
+    if (isBlank(t)) {
+      // A blank line of the text is a row of it. The last one above the footer is the form's own.
+      if (lastRow && i < end - 1) lines.add(i);
+      continue;
+    }
     parts.push(t.trim());
     lines.add(i);
   }
@@ -311,10 +441,19 @@ function readField(
   return {
     key: String(row.n),
     focused: pointer === "on",
-    text: isFreeTextLabel(value) ? "" : value,
+    text: (lastRow ? isAskPlaceholder(value) : isFreeTextLabel(value)) ? "" : value,
     chosen: CHOSEN_SUFFIX.test(joined),
     pointer,
   };
+}
+
+/**
+ * The text row's own placeholder, by its whole text: `Type something.` up to 2.1.337, `Type something else` on
+ * 2.1.353. An answer that only begins like it (`Type something in French`) is an answer, and reading it as empty
+ * made a retry paste it a second time (collie-4as).
+ */
+function isAskPlaceholder(value: string): boolean {
+  return /^type something(?:\.| else)?$/i.test(value);
 }
 
 /** Where `❯` stands relative to the field at `menu[fieldAt]`: above it, on it, below it, or nowhere. */

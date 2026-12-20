@@ -1,0 +1,17 @@
+ ▐▛███▛█   Claude Code v2.1.353
+
+❯ ask
+
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  [1mAsk  Color ✔  [7m Size [0m  Day   Submit
+
+  Which sizes?
+  [38;5;153m❯ [38;5;248m1. [39m[ ] Small
+    2. [ ] Large
+    3. [ ] Type something else
+       Next
+
+  [38;5;248m↑/↓ to navigate · ←/→ to switch ·[39m
+  [38;5;248mspace to toggle · esc to cancel[39m
+

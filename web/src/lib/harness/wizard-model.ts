@@ -55,6 +55,14 @@ export interface WizardAnswerField {
   chosen: boolean;
   /** Where `❯` stands relative to the field. */
   pointer: AnswerFieldPointer;
+  /** How many screen rows the text fills. Set with `byArrows`: `Up` from inside it crosses them one at a time. */
+  lines?: number;
+  /**
+   * Collie goes onto this field and off it with arrows alone, each bound to a read. Its digit is never sent, and a
+   * tap on an option or a step arrow while the field has the keyboard leaves it first, so the card locks nothing.
+   * Absent: the digit focuses the empty field, and while it is focused the card locks.
+   */
+  byArrows?: true;
 }
 
 /** One answered pair echoed by the Submit review step. */
@@ -90,6 +98,12 @@ export type WizardModel =
        * harness that types into no field; `wizardsSameIdentity` then falls back to `wizardsEqual`.
        */
       coreSignature?: string;
+      /**
+       * What the ask id is made of, when `signature` alone does not say which step it is: two questions of one
+       * form can have the same words, and then only a colour on the header tells them apart. Never looked for in
+       * the pane. Absent: the ask id is made of `signature`.
+       */
+      askText?: string;
       signature: string;
     }
   | {
@@ -150,11 +164,17 @@ export function wizardsEqual(a: WizardModel, b: WizardModel): boolean {
 
 type QuestionStep = Extract<WizardModel, { phase: "question" }>;
 
-/** The stepper chips agree: labels, answered marks and the current chip. */
-function sameSteps(a: WizardStepChip[], b: WizardStepChip[]): boolean {
+/**
+ * The stepper chips agree: labels, answered marks and the current chip. `skipOwn` leaves the current chip's mark
+ * out, for a form where typing into the step may set it (the multi-select identity does the same).
+ */
+function sameSteps(a: WizardStepChip[], b: WizardStepChip[], skipOwn = false): boolean {
   return (
     a.length === b.length &&
-    a.every((s, i) => s.label === b[i]!.label && s.answered === b[i]!.answered && s.current === b[i]!.current)
+    a.every((s, i) => {
+      const o = b[i]!;
+      return s.label === o.label && s.current === o.current && ((skipOwn && s.current) || s.answered === o.answered);
+    })
   );
 }
 
@@ -182,7 +202,7 @@ export function wizardsSameIdentity(a: WizardModel, b: WizardModel): boolean {
   if (a.coreSignature === undefined || b.coreSignature === undefined) return wizardsEqual(a, b);
   return (
     a.coreSignature === b.coreSignature &&
-    sameSteps(a.steps, b.steps) &&
+    sameSteps(a.steps, b.steps, a.field?.byArrows === true && b.field?.byArrows === true) &&
     sameQuestion(a, b) &&
     a.field?.key === b.field?.key
   );

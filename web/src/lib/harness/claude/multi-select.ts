@@ -24,8 +24,12 @@
 
 import type { StyledLine } from "../../blocks";
 import type { AnswerFieldPointer } from "../prompt-model";
+import { askTabsIdentity, claimAskTabs } from "./ask-tabs";
 import {
+  ASK_FORM_ROWS,
+  ASK_TABS_HEADER,
   askHeaderAbove,
+  atAskOptionColumn,
   classifyFooter,
   selectFooterStart,
   isBlank,
@@ -84,7 +88,12 @@ const READY_PROMPT = /^ready to submit your answers\?/i;
 // toggles its row whatever the pointer (measured on 2.1.339), so the choreography stays `digit`. Both
 // footer phrases are ordinary words, so this form is claimed only with its header, its checkbox rows
 // and its Submit row all in place.
+//
+// A pick-many question of a form with SEVERAL questions (2.1.353, claude--v2-1-353-ask-several-many-*.txt) is
+// the same screen under a row of tabs (ask-tabs.ts), with `Next` as its advance row.
 const ASK_FORM_FOOTER = /\b(?:space to toggle|enter to confirm)\b/i;
+/** The text row's placeholder on the tabbed form, by its whole text. */
+const ASK_PLACEHOLDER = /^type something else$/i;
 
 // ---------------------------------------------------------------------------------------------
 // Single-question stepper
@@ -134,10 +143,14 @@ function findCheckboxStepper(
   return null;
 }
 
-/** askHeaderAbove in findCheckboxStepper's shape: a standalone question, so no steps. */
-function askFormAnchor(texts: string[], firstOpt: number): { index: number; steps: WizardStepChip[] | null } | null {
+/** askHeaderAbove in findCheckboxStepper's shape: a standalone question has no steps, a tabbed one has its tabs. */
+function askFormAnchor(lines: StyledLine[], texts: string[], firstOpt: number, fi: number): { index: number; steps: WizardStepChip[] | null } | null {
   const index = askHeaderAbove(texts, firstOpt, REVIEW_SCAN_WINDOW);
-  return index < 0 ? null : { index, steps: null };
+  if (index >= 0) return { index, steps: null };
+  const tabsAt = askHeaderAbove(texts, firstOpt, REVIEW_SCAN_WINDOW, ASK_TABS_HEADER);
+  // The tabs only on a screen read with certainty (claimAskTabs), and the current one a question.
+  const tabs = tabsAt < 0 ? null : claimAskTabs(lines, texts, tabsAt, fi);
+  return tabs === null || tabs.submitCurrent ? null : { index: tabsAt, steps: tabs.chips };
 }
 
 /** Scan upward from `start` down to `floor` for the single-question stepper, stopping at a horizontal
@@ -208,7 +221,8 @@ function pointerAt(texts: string[], from: number, to: number, rows: { advanceIdx
  * The answer field at menu row `row` (by position: the last menu row above the advance row), recording
  * its row and the lines its value wrapped onto in `lines`. The value is the row's checkbox text plus
  * every non-blank line down to the advance row, rejoined with one space; the placeholder reads `""`.
- * Null when the row carries no checkbox (not a multiSelect field).
+ * Null when the row carries no checkbox (not a multiSelect field). Under a tab row (`tabbed`) the placeholder is
+ * its whole text: an answer that only begins like it (`Type something in French`) is an answer (collie-4as).
  */
 function readField(
   texts: string[],
@@ -216,6 +230,7 @@ function readField(
   row: { index: number; n: number; label: string },
   advanceIdx: number,
   lines: Set<number>,
+  tabbed: boolean,
 ): MultiSelectAnswerField | null {
   const cb = checkboxState(row.label);
   if (!cb) return null;
@@ -231,7 +246,7 @@ function readField(
   return {
     n: row.n,
     focused: pointer === "on",
-    text: isFreeTextLabel(value) ? "" : value,
+    text: (tabbed ? ASK_PLACEHOLDER.test(value) : isFreeTextLabel(value)) ? "" : value,
     checked: cb.checked,
     pointer,
     lines: lines.size,
@@ -299,9 +314,12 @@ function detectCheckboxPhase(
   // "Chat about this" escape); a numbered body above it drops out (same hazard as prompt-select).
   const from = Math.max(0, fi - OPTION_SCAN_WINDOW);
   const rows: { index: number; n: number; label: string }[] = [];
+  // Under a tab row (ask-tabs.ts) every option's number stands at one column. A numbered line deeper than that is a
+  // typed answer's own text, never a box (collie-4as).
+  const tabsAt = askForm ? askHeaderAbove(texts, footerAt, ASK_FORM_ROWS, ASK_TABS_HEADER) : -1;
   for (let i = from; i < footerAt; i++) {
     const parsed = parseOptionRow(texts[i]!);
-    if (parsed) rows.push({ index: i, ...parsed });
+    if (parsed && (tabsAt < 0 || atAskOptionColumn(texts, tabsAt, texts[i]!))) rows.push({ index: i, ...parsed });
   }
   if (rows.length < 2) return null;
   const menu = trailingMenuRows(rows);
@@ -347,9 +365,9 @@ function detectCheckboxPhase(
   if (!advanceMatch) return null;
   const advanceLabel = advanceMatch[1]!;
 
-  // The anchor above the question: the stepper, or the ask form's `Ask · <header>` row (no steps).
+  // The anchor above the question: the stepper, or the ask form's header row (no steps) or tabs.
   const stepper = askForm
-    ? askFormAnchor(texts, firstOpt)
+    ? askFormAnchor(lines, texts, firstOpt, fi)
     : findCheckboxStepper(lines, texts, firstOpt - 1, firstOpt - REVIEW_SCAN_WINDOW);
   if (!stepper) return null;
   const stepperIdx = stepper.index;
@@ -364,7 +382,8 @@ function detectCheckboxPhase(
   // capture of 2026-10-17).
   const fieldRow = menu.findLast((row) => row.index < advanceIdx);
   const fieldLines = new Set<number>();
-  const field = fieldRow === undefined ? null : readField(texts, menu, fieldRow, advanceIdx, fieldLines);
+  const tabbed = askForm && stepper.steps !== null;
+  const field = fieldRow === undefined ? null : readField(texts, menu, fieldRow, advanceIdx, fieldLines, tabbed);
   if (fieldRow !== undefined && field === null) return null; // the checkbox-prefix discriminator
 
   // The question: every non-blank line between the stepper and the first option, joined, without the
@@ -407,6 +426,13 @@ function detectCheckboxPhase(
   }
   if (options.length === 0) return null;
 
+  // The tab row says in words that a box is ticked and in colour alone which tab is current, so the signature
+  // takes it from what it was read as. Every other row is taken as it stands.
+  const lastRow = menu[menu.length - 1]!.index;
+  const signature = tabbed
+    ? `${askTabsIdentity(stepper.steps!)}\n${coreSignature(texts, stepperIdx + 1, lastRow, fieldLines)}`
+    : coreSignature(texts, stepperIdx, lastRow, fieldLines);
+
   const model: Extract<MultiSelectModel, { phase: "checkbox" }> = {
     phase: "checkbox",
     question,
@@ -422,10 +448,11 @@ function detectCheckboxPhase(
     // free-text/Submit/chat rows, absent on the checkbox rows). Since the Submit macro walks the
     // pointer down the dialog, a footer-inclusive signature would mutate mid-macro and read as
     // drift, aborting the submit. The footer is chrome anyway — classifyFooter gates detection.
-    signature: coreSignature(texts, stepperIdx, menu[menu.length - 1]!.index, fieldLines),
-    regionSignature: texts.slice(stepperIdx, menu[menu.length - 1]!.index + 1).join("\n"),
+    signature,
+    regionSignature: texts.slice(stepperIdx, lastRow + 1).join("\n"),
   };
   if (field !== null) model.field = field;
+  if (tabbed) model.bindEachWrite = true;
   return { model, startLine: stepperIdx };
 }
 

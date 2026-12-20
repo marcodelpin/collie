@@ -1659,5 +1659,130 @@
     "fixture": "claude--v2-1-353-select-one-field-wrapped-off-row--w120.txt",
     "detector": "prompt-select",
     "region": "❯ Use the AskUserQuestion tool once: question 'Which color?', header 'Color', exactly four options Red, Green, Blue, \n  Yellow, single select. After my answer, use the tool again with the same question. Repeat five times.\n\n● Answered Claude's questions:\n  ⎿  · Which color? → prima risposta\n\n● Declined to answer Claude's questions:\n  ⎿  · Which color? (Red / Green / Blue / Yellow)\n\n❯ Call the AskUserQuestion tool now (the tool, not text): Which color? options Red, Green, Blue, Yellow (A)\n\n● Answered Claude's questions:\n  ⎿  · Which color? → Green · note: parola parola parola parola parola parola parola parola parola parola parola parola\n     parola parola parola parola parola parola parola parola parola parola parola parola parola parola parola parola\n     parola parola\n\n● Declined to answer Claude's questions:\n  ⎿  · Which color? (Red / Green / Blue / Yellow)\n\n❯ Call the AskUserQuestion tool now (the tool, not text): Which color? options Red, Green, Blue, Yellow (B)\n\n────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────\n  Ask · Color\n\n  Which color?\n    1. Red\n       Red\n    2. Green\n       Green\n    3. Blue\n       Blue\n  ❯ 4. Yellow\n       Yellow\n    5. ciaoparola parola parola parola parola parola parola parola parola parola parola parola parola parola parola\n       parola parola parola parola parola parola parola parola parola parola parola parola parola parola parola\n\n  ↑/↓ to navigate · enter to select · esc to cancel"
+  },
+  {
+    "fixture": "claude--v2-1-353-ask-several-first--w120.txt",
+    "detector": "prompt-select",
+    "region": "❯ Call the AskUserQuestion tool once now (the tool, not text) with THREE questions in the same call: 1) Which color? \n  header Color, options Red, Green. 2) Which sizes? header Size, multiSelect true, options Small, Large. 3) Which day? \n  header Day, options Monday, Friday.\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────\n  Ask  Color   Size   Day   Submit\n\n  Which color?\n  ❯ 1. Red\n       Red\n    2. Green\n       Green\n    3. Type something else\n\n  ↑/↓ to navigate · ←/→ to switch · enter to select · esc to cancel"
+  },
+  {
+    "fixture": "claude--v2-1-353-ask-several-last--w120.txt",
+    "detector": "wizard",
+    "region": "  Ask  Color ✔   Size ✔   Day   Submit\n\n  Which day?\n  ❯ 1. Monday\n       Monday\n    2. Friday\n       Friday\n    3. Type something else\n\n  ↑/↓ to navigate · ←/→ to switch · enter to select · esc to cancel"
+  },
+  {
+    "fixture": "claude--v2-1-353-ask-several-last-on-field--w120.txt",
+    "detector": "wizard",
+    "region": "  Ask  Color ✔   Size ✔   Day   Submit\n\n  Which day?\n    1. Monday\n       Monday\n    2. Friday\n       Friday\n  ❯ 3. Type something else\n\n  ↑/↓ to navigate · enter to submit · ctrl+g to edit in Vim · esc to cancel"
+  },
+  {
+    "fixture": "claude--v2-1-353-ask-several-many-on-field--w120.txt",
+    "detector": "multi-select",
+    "region": "  Ask  Color ✔   Size ✔   Day   Submit\n\n  Which sizes?\n    1. [✔] Small\n           Small\n    2. [ ] Large\n           Large\n  ❯ 3. [ ] Type something else"
+  },
+  {
+    "fixture": "claude--v2-1-353-ask-several-many-on-next--w120.txt",
+    "detector": "multi-select",
+    "region": "  Ask  Color ✔   Size ✔   Day   Submit\n\n  Which sizes?\n    1. [✔] Small\n           Small\n    2. [ ] Large\n           Large\n    3. [ ] Type something else"
+  },
+  {
+    "fixture": "claude--v2-1-353-ask-several-many-open--w120.txt",
+    "detector": "multi-select",
+    "region": "  Ask  Color ✔   Size   Day   Submit\n\n  Which sizes?\n  ❯ 1. [ ] Small\n           Small\n    2. [ ] Large\n           Large\n    3. [ ] Type something else"
+  },
+  {
+    "fixture": "claude--v2-1-353-ask-several-many-ticked--w120.txt",
+    "detector": "multi-select",
+    "region": "  Ask  Color ✔   Size ✔   Day   Submit\n\n  Which sizes?\n  ❯ 1. [✔] Small\n           Small\n    2. [ ] Large\n           Large\n    3. [ ] Type something else"
+  },
+  {
+    "fixture": "claude--v2-1-353-ask-several-review--w120.txt",
+    "detector": "wizard",
+    "region": "  Ask  Color ✔   Size ✔   Day ✔   Submit \n\n  Color:  Red\n  Size:   Small\n  Day:    Friday\n\n  ❯ 1. Submit answers\n    2. Cancel\n\n  ↑/↓ to navigate · ←/→ to switch · enter to select · esc to cancel"
+  },
+  {
+    "fixture": "claude--v2-1-353-ask-several-third-of-three--w120.txt",
+    "detector": "wizard",
+    "region": "  Ask  Color ✔   Day ✔   City   Submit\n\n  Which city?\n  ❯ 1. Rome\n       Rome\n    2. Milan\n       Milan\n    3. Type something else\n\n  ↑/↓ to navigate · ←/→ to switch · enter to select · esc to cancel"
+  },
+  {
+    "fixture": "claude--v2-1-353-ask-several-live-q1-back-answered--w120.txt",
+    "detector": "prompt-select",
+    "region": "  \"Schedule\", question exactly: \"[jobs@sample.test] When should it run? The backup window is from one to three at night\n  and the reports start at six, so anything between three and six is free on both hosts today.\" options: label \"Every \n  night at three\" description \"Right after the backup.\"; label \"Only on weekdays\" description \"Skips the weekend.\". Q3 \n  header \"Retention\", multiSelect true, question exactly: \"[jobs@sample.test] Which outputs do I keep after each run? \n  Each of them takes about two gigabytes a week on the shared disk, and the logs are the only ones the alert reads.\" \n  options: label \"Logs\" description \"Read by the alert.\"; label \"Reports\" description \"Sent by mail as well.\"; label \n  \"Raw dumps\" description \"Only for debugging.\". Q4 header \"Notify\", question exactly: \"[jobs@sample.test] Who gets the\n  mail when a run fails?\" options: label \"Only me\" description \"One mail.\"; label \"The whole team\" description \"Four \n  mails.\".\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────\n  Ask  Target ✔   Schedule   Retention   Notify   Submit\n\n  │ [jobs@sample.test] The new build is installed on both hosts and the reports go to the usual place, so the only\n  │ thing left to decide before I schedule the job is where it runs first.\n  │\n  │ Where should the nightly job run first?\n  │\n  │ My own doubt: the staging disk is nearly full, so the first run may be slow.\n    1. Staging first\n       Same data as last week. The job runs at night and nobody is logged in.\n  ❯ 2. Production first ✔\n       Live data. The job would compete with the morning reports.\n    3. Type something else\n\n  ↑/↓ to navigate · ←/→ to switch · enter to select · esc to cancel"
+  },
+  {
+    "fixture": "claude--v2-1-353-ask-several-live-q1-first--w120.txt",
+    "detector": "prompt-select",
+    "region": "  \"Schedule\", question exactly: \"[jobs@sample.test] When should it run? The backup window is from one to three at night\n  and the reports start at six, so anything between three and six is free on both hosts today.\" options: label \"Every \n  night at three\" description \"Right after the backup.\"; label \"Only on weekdays\" description \"Skips the weekend.\". Q3 \n  header \"Retention\", multiSelect true, question exactly: \"[jobs@sample.test] Which outputs do I keep after each run? \n  Each of them takes about two gigabytes a week on the shared disk, and the logs are the only ones the alert reads.\" \n  options: label \"Logs\" description \"Read by the alert.\"; label \"Reports\" description \"Sent by mail as well.\"; label \n  \"Raw dumps\" description \"Only for debugging.\". Q4 header \"Notify\", question exactly: \"[jobs@sample.test] Who gets the\n  mail when a run fails?\" options: label \"Only me\" description \"One mail.\"; label \"The whole team\" description \"Four \n  mails.\".\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────\n  Ask  Target   Schedule   Retention   Notify   Submit\n\n  │ [jobs@sample.test] The new build is installed on both hosts and the reports go to the usual place, so the only\n  │ thing left to decide before I schedule the job is where it runs first.\n  │\n  │ Where should the nightly job run first?\n  │\n  │ My own doubt: the staging disk is nearly full, so the first run may be slow.\n  ❯ 1. Staging first\n       Same data as last week. The job runs at night and nobody is logged in.\n    2. Production first\n       Live data. The job would compete with the morning reports.\n    3. Type something else\n\n  ↑/↓ to navigate · ←/→ to switch · enter to select · esc to cancel"
+  },
+  {
+    "fixture": "claude--v2-1-353-ask-several-live-q2-after-digit--w120.txt",
+    "detector": "prompt-select",
+    "region": "  to the usual place, so the only thing left to decide before I schedule the job is where it runs first.\\n\\nWhere \n  should the nightly job run first?\\n\\nMy own doubt: the staging disk is nearly full, so the first run may be slow.\" \n  options: label \"Staging first\" description \"Same data as last week. The job runs at night and nobody is logged in.\"; \n  label \"Production first\" description \"Live data. The job would compete with the morning reports.\". Q2 header \n  \"Schedule\", question exactly: \"[jobs@sample.test] When should it run? The backup window is from one to three at night\n  and the reports start at six, so anything between three and six is free on both hosts today.\" options: label \"Every \n  night at three\" description \"Right after the backup.\"; label \"Only on weekdays\" description \"Skips the weekend.\". Q3 \n  header \"Retention\", multiSelect true, question exactly: \"[jobs@sample.test] Which outputs do I keep after each run? \n  Each of them takes about two gigabytes a week on the shared disk, and the logs are the only ones the alert reads.\" \n  options: label \"Logs\" description \"Read by the alert.\"; label \"Reports\" description \"Sent by mail as well.\"; label \n  \"Raw dumps\" description \"Only for debugging.\". Q4 header \"Notify\", question exactly: \"[jobs@sample.test] Who gets the\n  mail when a run fails?\" options: label \"Only me\" description \"One mail.\"; label \"The whole team\" description \"Four \n  mails.\".\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────\n  Ask  Target ✔   Schedule   Retention   Notify   Submit\n\n  │ [jobs@sample.test] When should it run? The backup window is from one to three at night and the reports start at\n  │ six, so anything between three and six is free on both hosts today.\n  ❯ 1. Every night at three\n       Right after the backup.\n    2. Only on weekdays\n       Skips the weekend.\n    3. Type something else\n\n  ↑/↓ to navigate · ←/→ to switch · enter to select · esc to cancel"
+  },
+  {
+    "fixture": "claude--v2-1-353-ask-several-live-q2-again--w120.txt",
+    "detector": "prompt-select",
+    "region": "  to the usual place, so the only thing left to decide before I schedule the job is where it runs first.\\n\\nWhere \n  should the nightly job run first?\\n\\nMy own doubt: the staging disk is nearly full, so the first run may be slow.\" \n  options: label \"Staging first\" description \"Same data as last week. The job runs at night and nobody is logged in.\"; \n  label \"Production first\" description \"Live data. The job would compete with the morning reports.\". Q2 header \n  \"Schedule\", question exactly: \"[jobs@sample.test] When should it run? The backup window is from one to three at night\n  and the reports start at six, so anything between three and six is free on both hosts today.\" options: label \"Every \n  night at three\" description \"Right after the backup.\"; label \"Only on weekdays\" description \"Skips the weekend.\". Q3 \n  header \"Retention\", multiSelect true, question exactly: \"[jobs@sample.test] Which outputs do I keep after each run? \n  Each of them takes about two gigabytes a week on the shared disk, and the logs are the only ones the alert reads.\" \n  options: label \"Logs\" description \"Read by the alert.\"; label \"Reports\" description \"Sent by mail as well.\"; label \n  \"Raw dumps\" description \"Only for debugging.\". Q4 header \"Notify\", question exactly: \"[jobs@sample.test] Who gets the\n  mail when a run fails?\" options: label \"Only me\" description \"One mail.\"; label \"The whole team\" description \"Four \n  mails.\".\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────\n  Ask  Target ✔   Schedule   Retention   Notify   Submit\n\n  │ [jobs@sample.test] When should it run? The backup window is from one to three at night and the reports start at\n  │ six, so anything between three and six is free on both hosts today.\n  ❯ 1. Every night at three\n       Right after the backup.\n    2. Only on weekdays\n       Skips the weekend.\n    3. Type something else\n\n  ↑/↓ to navigate · ←/→ to switch · enter to select · esc to cancel"
+  },
+  {
+    "fixture": "claude--v2-1-353-ask-several-live-q3-many-digit-on-next--w120.txt",
+    "detector": "multi-select",
+    "region": "  Ask  Target ✔   Schedule ✔   Retention ✔   Notify   Submit\n\n  │ [jobs@sample.test] Which outputs do I keep after each run? Each of them takes about two gigabytes a week on the\n  │ shared disk, and the logs are the only ones the alert reads.\n    1. [✔] Logs\n           Read by the alert.\n    2. [ ] Reports\n           Sent by mail as well.\n    3. [ ] Raw dumps\n           Only for debugging.\n    4. [ ] Type something else"
+  },
+  {
+    "fixture": "claude--v2-1-353-ask-several-live-q3-many-on-field--w120.txt",
+    "detector": "multi-select",
+    "region": "  Ask  Target ✔   Schedule ✔   Retention ✔   Notify   Submit\n\n  │ [jobs@sample.test] Which outputs do I keep after each run? Each of them takes about two gigabytes a week on the\n  │ shared disk, and the logs are the only ones the alert reads.\n    1. [✔] Logs\n           Read by the alert.\n    2. [ ] Reports\n           Sent by mail as well.\n    3. [ ] Raw dumps\n           Only for debugging.\n  ❯ 4. [ ] Type something else"
+  },
+  {
+    "fixture": "claude--v2-1-353-ask-several-live-q3-many-on-next--w120.txt",
+    "detector": "multi-select",
+    "region": "  Ask  Target ✔   Schedule ✔   Retention ✔   Notify   Submit\n\n  │ [jobs@sample.test] Which outputs do I keep after each run? Each of them takes about two gigabytes a week on the\n  │ shared disk, and the logs are the only ones the alert reads.\n    1. [✔] Logs\n           Read by the alert.\n    2. [ ] Reports\n           Sent by mail as well.\n    3. [ ] Raw dumps\n           Only for debugging.\n    4. [ ] Type something else"
+  },
+  {
+    "fixture": "claude--v2-1-353-ask-several-live-q3-many-open--w120.txt",
+    "detector": "multi-select",
+    "region": "  Ask  Target ✔   Schedule ✔   Retention   Notify   Submit\n\n  │ [jobs@sample.test] Which outputs do I keep after each run? Each of them takes about two gigabytes a week on the\n  │ shared disk, and the logs are the only ones the alert reads.\n  ❯ 1. [ ] Logs\n           Read by the alert.\n    2. [ ] Reports\n           Sent by mail as well.\n    3. [ ] Raw dumps\n           Only for debugging.\n    4. [ ] Type something else"
+  },
+  {
+    "fixture": "claude--v2-1-353-ask-several-live-q3-many-ticked--w120.txt",
+    "detector": "multi-select",
+    "region": "  Ask  Target ✔   Schedule ✔   Retention ✔   Notify   Submit\n\n  │ [jobs@sample.test] Which outputs do I keep after each run? Each of them takes about two gigabytes a week on the\n  │ shared disk, and the logs are the only ones the alert reads.\n  ❯ 1. [✔] Logs\n           Read by the alert.\n    2. [ ] Reports\n           Sent by mail as well.\n    3. [ ] Raw dumps\n           Only for debugging.\n    4. [ ] Type something else"
+  },
+  {
+    "fixture": "claude--v2-1-353-ask-several-live-q4-back--w120.txt",
+    "detector": "wizard",
+    "region": "  Ask  Target ✔   Schedule ✔   Retention ✔   Notify   Submit\n\n  [jobs@sample.test] Who gets the mail when a run fails?\n  ❯ 1. Only me\n       One mail.\n    2. The whole team\n       Four mails.\n    3. Type something else\n\n  ↑/↓ to navigate · ←/→ to switch · enter to select · esc to cancel"
+  },
+  {
+    "fixture": "claude--v2-1-353-ask-several-live-q4-last--w120.txt",
+    "detector": "wizard",
+    "region": "  Ask  Target ✔   Schedule ✔   Retention ✔   Notify   Submit\n\n  [jobs@sample.test] Who gets the mail when a run fails?\n  ❯ 1. Only me\n       One mail.\n    2. The whole team\n       Four mails.\n    3. Type something else\n\n  ↑/↓ to navigate · ←/→ to switch · enter to select · esc to cancel"
+  },
+  {
+    "fixture": "claude--v2-1-353-ask-several-live-q4-on-field--w120.txt",
+    "detector": "wizard",
+    "region": "  Ask  Target ✔   Schedule ✔   Retention ✔   Notify   Submit\n\n  [jobs@sample.test] Who gets the mail when a run fails?\n    1. Only me\n       One mail.\n    2. The whole team\n       Four mails.\n  ❯ 3. Type something else\n\n  ↑/↓ to navigate · enter to submit · ctrl+g to edit in Vim · esc to cancel"
+  },
+  {
+    "fixture": "claude--v2-1-353-ask-several-live-q4-typed--w120.txt",
+    "detector": "wizard",
+    "region": "  Ask  Target ✔   Schedule ✔   Retention ✔   Notify   Submit\n\n  [jobs@sample.test] Who gets the mail when a run fails?\n    1. Only me\n       One mail.\n    2. The whole team\n       Four mails.\n  ❯ 3. working remote\n\n  ↑/↓ to navigate · enter to submit · ctrl+g to edit in Vim · esc to cancel"
+  },
+  {
+    "fixture": "claude--v2-1-353-ask-several-live-q4-typed-off-row--w120.txt",
+    "detector": "wizard",
+    "region": "  Ask  Target ✔   Schedule ✔   Retention ✔   Notify   Submit\n\n  [jobs@sample.test] Who gets the mail when a run fails?\n    1. Only me\n       One mail.\n  ❯ 2. The whole team\n       Four mails.\n    3. working remote\n\n  ↑/↓ to navigate · ←/→ to switch · enter to select · esc to cancel"
+  },
+  {
+    "fixture": "claude--v2-1-353-ask-several-live-review-complete--w120.txt",
+    "detector": "wizard",
+    "region": "  Ask  Target ✔   Schedule ✔   Retention ✔   Notify ✔   Submit \n\n  Target:     Production first\n  Schedule:   Every night at three\n  Retention:  Logs\n  Notify:     Only me\n              Note: working remote\n\n  ❯ 1. Submit answers\n    2. Cancel\n\n  ↑/↓ to navigate · ←/→ to switch · enter to select · esc to cancel"
+  },
+  {
+    "fixture": "claude--v2-1-353-ask-several-live-review-q4-open--w120.txt",
+    "detector": "wizard",
+    "region": "  Ask  Target ✔   Schedule ✔   Retention ✔   Notify   Submit \n\n  Target:     Production first\n  Schedule:   Every night at three\n  Retention:  Logs\n  Notify:     Not answered\n\n  ❯ 1. Submit answers\n    2. Cancel\n\n  ↑/↓ to navigate · ←/→ to switch · enter to select · esc to cancel"
   }
 ]

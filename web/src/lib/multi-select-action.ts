@@ -267,8 +267,16 @@ async function runAdvanceMacro(args: GuardArgs): Promise<ActionResult> {
   // with slack for a couple of swallowed keys, so a wedged pane can't loop forever. On a focused,
   // wrapped answer field a Down first moves the caret down one visual line, so each line costs a step.
   const maxSteps = args.multi.options.length + 6 + (args.multi.field?.lines ?? 0);
-  // Enter stays protected by the identity check that runs before every macro write.
-  const sendMacroStep = bindFirstWriter(args, guarded.region);
+  // Enter stays protected by the identity check that runs before every macro write. On a question of several the
+  // next question can stand there by the time a key arrives, and an Enter would answer it: there every write is
+  // also bound to the read it was aimed on, so the bridge refuses it.
+  const bindFirst = bindFirstWriter(args, guarded.region);
+  const several = args.multi.bindEachWrite === true;
+  const sendMacroStep = async (keys: string[], aimed: MultiSelectModel): Promise<ActionResult | null> => {
+    if (!several) return bindFirst(keys);
+    const res = await sendBoundKeys(args, keys, aimed.regionSignature);
+    return res.status === "sent" ? null : res;
+  };
 
   for (let step = 0; step < maxSteps; step++) {
     const m = await readMacroDialog(args, sleep);
@@ -279,12 +287,12 @@ async function runAdvanceMacro(args: GuardArgs): Promise<ActionResult> {
       // Verified on the advance row: activate it. What appears next — the following question of a
       // wizard, or the review screen — is re-detected by whichever grammar owns it on the next poll.
       // This macro deliberately does not predict another screen's shape.
-      return (await sendMacroStep(["Enter"])) ?? { status: "sent" };
+      return (await sendMacroStep(["Enter"], m)) ?? { status: "sent" };
     }
     // Nudge toward the advance row: Down for every row above it (options, the answer field — `field`,
     // focused or not — and none), and Up on the off chance the pointer starts on the bottom "Chat about
     // this" row (advance is above it). Down from a focused single-line field lands on the advance row.
-    const sent = await sendMacroStep([m.pointer === "chat" ? "Up" : "Down"]);
+    const sent = await sendMacroStep([m.pointer === "chat" ? "Up" : "Down"], m);
     if (sent) return sent;
     await sleep(NAV_SETTLE_MS);
   }

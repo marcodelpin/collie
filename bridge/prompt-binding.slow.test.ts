@@ -44,6 +44,8 @@ const SAME_DIALOG: string[][] = [
   ["claude-lab--menu-config-panel-named-v2296--w40.txt", "claude-lab--menu-config-panel-v2296--w40.txt"],
   // The survey over the context row (issue 705), once with its styling and once as herdr-core's plain text.
   ["claude--v2317-survey-context-row--w160.txt", "claude--v2317-survey-context-row-plain--w160.txt"],
+  // The last question of a form with several, and the same question again after `Left` from the review.
+  ["claude--v2-1-353-ask-several-live-q4-last--w120.txt", "claude--v2-1-353-ask-several-live-q4-back--w120.txt"],
 ];
 
 describe("client/bridge binding contract", () => {

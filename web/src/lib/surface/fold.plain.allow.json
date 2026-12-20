@@ -985,5 +985,155 @@
     "rule": "web/src/lib/surface/frame.ts holeIsFaint (profile claude.json idle.placeholders.sgr 2); text fallback isPlaceholderText covers only idle.placeholders.patterns",
     "propose": "A placeholder pattern for the agent box, `^Message @\\S+…$`, in claude.json idle.placeholders.patterns, once the agent view gets a reader of its own (issue 879).",
     "effect": "On a plain read the agent's empty box reads as a draft that is not there; the styled read is right"
+  },
+  "claude--v2-1-353-ask-several-first--w120.txt": {
+    "why": "A form with several questions (Claude Code 2.1.353) marks its current tab by reverse video alone. Two tabs may ask the same words with the same options, so a plain read cannot say which question a tap would answer: none of the cards of this form is claimed, and the screen gets the card it got before these readers (collie-4as).",
+    "class": "colour-needed",
+    "rule": "web/src/lib/harness/claude/ask-tabs.ts claimAskTabs",
+    "propose": "Upstream: a text mark on the current tab."
+  },
+  "claude--v2-1-353-ask-several-last--w120.txt": {
+    "why": "A form with several questions (Claude Code 2.1.353) marks its current tab by reverse video alone. Two tabs may ask the same words with the same options, so a plain read cannot say which question a tap would answer: none of the cards of this form is claimed, and the screen gets the card it got before these readers (collie-4as).",
+    "class": "colour-needed",
+    "rule": "web/src/lib/harness/claude/ask-tabs.ts claimAskTabs",
+    "propose": "Upstream: a text mark on the current tab."
+  },
+  "claude--v2-1-353-ask-several-last-on-field--w120.txt": {
+    "why": "A form with several questions (Claude Code 2.1.353) marks its current tab by reverse video alone. Two tabs may ask the same words with the same options, so a plain read cannot say which question a tap would answer: none of the cards of this form is claimed, and the screen gets the card it got before these readers (collie-4as).",
+    "class": "colour-needed",
+    "rule": "web/src/lib/harness/claude/ask-tabs.ts claimAskTabs",
+    "propose": "Upstream: a text mark on the current tab."
+  },
+  "claude--v2-1-353-ask-several-live-q1-back-answered--w120.txt": {
+    "why": "A form with several questions (Claude Code 2.1.353) marks its current tab by reverse video alone. Two tabs may ask the same words with the same options, so a plain read cannot say which question a tap would answer: none of the cards of this form is claimed, and the screen gets the card it got before these readers (collie-4as).",
+    "class": "colour-needed",
+    "rule": "web/src/lib/harness/claude/ask-tabs.ts claimAskTabs",
+    "propose": "Upstream: a text mark on the current tab."
+  },
+  "claude--v2-1-353-ask-several-live-q1-first--w120.txt": {
+    "why": "A form with several questions (Claude Code 2.1.353) marks its current tab by reverse video alone. Two tabs may ask the same words with the same options, so a plain read cannot say which question a tap would answer: none of the cards of this form is claimed, and the screen gets the card it got before these readers (collie-4as).",
+    "class": "colour-needed",
+    "rule": "web/src/lib/harness/claude/ask-tabs.ts claimAskTabs",
+    "propose": "Upstream: a text mark on the current tab."
+  },
+  "claude--v2-1-353-ask-several-live-q2-after-digit--w120.txt": {
+    "why": "A form with several questions (Claude Code 2.1.353) marks its current tab by reverse video alone. Two tabs may ask the same words with the same options, so a plain read cannot say which question a tap would answer: none of the cards of this form is claimed, and the screen gets the card it got before these readers (collie-4as).",
+    "class": "colour-needed",
+    "rule": "web/src/lib/harness/claude/ask-tabs.ts claimAskTabs",
+    "propose": "Upstream: a text mark on the current tab."
+  },
+  "claude--v2-1-353-ask-several-live-q2-again--w120.txt": {
+    "why": "A form with several questions (Claude Code 2.1.353) marks its current tab by reverse video alone. Two tabs may ask the same words with the same options, so a plain read cannot say which question a tap would answer: none of the cards of this form is claimed, and the screen gets the card it got before these readers (collie-4as).",
+    "class": "colour-needed",
+    "rule": "web/src/lib/harness/claude/ask-tabs.ts claimAskTabs",
+    "propose": "Upstream: a text mark on the current tab."
+  },
+  "claude--v2-1-353-ask-several-live-q3-many-digit-on-next--w120.txt": {
+    "why": "A form with several questions (Claude Code 2.1.353) marks its current tab by reverse video alone. Two tabs may ask the same words with the same options, so a plain read cannot say which question a tap would answer: none of the cards of this form is claimed, and the screen gets the card it got before these readers (collie-4as).",
+    "class": "colour-needed",
+    "rule": "web/src/lib/harness/claude/ask-tabs.ts claimAskTabs",
+    "propose": "Upstream: a text mark on the current tab."
+  },
+  "claude--v2-1-353-ask-several-live-q3-many-on-field--w120.txt": {
+    "why": "A form with several questions (Claude Code 2.1.353) marks its current tab by reverse video alone. Two tabs may ask the same words with the same options, so a plain read cannot say which question a tap would answer: none of the cards of this form is claimed, and the screen gets the card it got before these readers (collie-4as).",
+    "class": "colour-needed",
+    "rule": "web/src/lib/harness/claude/ask-tabs.ts claimAskTabs",
+    "propose": "Upstream: a text mark on the current tab."
+  },
+  "claude--v2-1-353-ask-several-live-q3-many-on-next--w120.txt": {
+    "why": "A form with several questions (Claude Code 2.1.353) marks its current tab by reverse video alone. Two tabs may ask the same words with the same options, so a plain read cannot say which question a tap would answer: none of the cards of this form is claimed, and the screen gets the card it got before these readers (collie-4as).",
+    "class": "colour-needed",
+    "rule": "web/src/lib/harness/claude/ask-tabs.ts claimAskTabs",
+    "propose": "Upstream: a text mark on the current tab."
+  },
+  "claude--v2-1-353-ask-several-live-q3-many-open--w120.txt": {
+    "why": "A form with several questions (Claude Code 2.1.353) marks its current tab by reverse video alone. Two tabs may ask the same words with the same options, so a plain read cannot say which question a tap would answer: none of the cards of this form is claimed, and the screen gets the card it got before these readers (collie-4as).",
+    "class": "colour-needed",
+    "rule": "web/src/lib/harness/claude/ask-tabs.ts claimAskTabs",
+    "propose": "Upstream: a text mark on the current tab."
+  },
+  "claude--v2-1-353-ask-several-live-q3-many-ticked--w120.txt": {
+    "why": "A form with several questions (Claude Code 2.1.353) marks its current tab by reverse video alone. Two tabs may ask the same words with the same options, so a plain read cannot say which question a tap would answer: none of the cards of this form is claimed, and the screen gets the card it got before these readers (collie-4as).",
+    "class": "colour-needed",
+    "rule": "web/src/lib/harness/claude/ask-tabs.ts claimAskTabs",
+    "propose": "Upstream: a text mark on the current tab."
+  },
+  "claude--v2-1-353-ask-several-live-q4-back--w120.txt": {
+    "why": "A form with several questions (Claude Code 2.1.353) marks its current tab by reverse video alone. Two tabs may ask the same words with the same options, so a plain read cannot say which question a tap would answer: none of the cards of this form is claimed, and the screen gets the card it got before these readers (collie-4as).",
+    "class": "colour-needed",
+    "rule": "web/src/lib/harness/claude/ask-tabs.ts claimAskTabs",
+    "propose": "Upstream: a text mark on the current tab."
+  },
+  "claude--v2-1-353-ask-several-live-q4-last--w120.txt": {
+    "why": "A form with several questions (Claude Code 2.1.353) marks its current tab by reverse video alone. Two tabs may ask the same words with the same options, so a plain read cannot say which question a tap would answer: none of the cards of this form is claimed, and the screen gets the card it got before these readers (collie-4as).",
+    "class": "colour-needed",
+    "rule": "web/src/lib/harness/claude/ask-tabs.ts claimAskTabs",
+    "propose": "Upstream: a text mark on the current tab."
+  },
+  "claude--v2-1-353-ask-several-live-q4-on-field--w120.txt": {
+    "why": "A form with several questions (Claude Code 2.1.353) marks its current tab by reverse video alone. Two tabs may ask the same words with the same options, so a plain read cannot say which question a tap would answer: none of the cards of this form is claimed, and the screen gets the card it got before these readers (collie-4as).",
+    "class": "colour-needed",
+    "rule": "web/src/lib/harness/claude/ask-tabs.ts claimAskTabs",
+    "propose": "Upstream: a text mark on the current tab."
+  },
+  "claude--v2-1-353-ask-several-live-q4-typed--w120.txt": {
+    "why": "A form with several questions (Claude Code 2.1.353) marks its current tab by reverse video alone. Two tabs may ask the same words with the same options, so a plain read cannot say which question a tap would answer: none of the cards of this form is claimed, and the screen gets the card it got before these readers (collie-4as).",
+    "class": "colour-needed",
+    "rule": "web/src/lib/harness/claude/ask-tabs.ts claimAskTabs",
+    "propose": "Upstream: a text mark on the current tab."
+  },
+  "claude--v2-1-353-ask-several-live-q4-typed-off-row--w120.txt": {
+    "why": "A form with several questions (Claude Code 2.1.353) marks its current tab by reverse video alone. Two tabs may ask the same words with the same options, so a plain read cannot say which question a tap would answer: none of the cards of this form is claimed, and the screen gets the card it got before these readers (collie-4as).",
+    "class": "colour-needed",
+    "rule": "web/src/lib/harness/claude/ask-tabs.ts claimAskTabs",
+    "propose": "Upstream: a text mark on the current tab."
+  },
+  "claude--v2-1-353-ask-several-live-review-complete--w120.txt": {
+    "why": "A form with several questions (Claude Code 2.1.353) marks its current tab by reverse video alone. Two tabs may ask the same words with the same options, so a plain read cannot say which question a tap would answer: none of the cards of this form is claimed, and the screen gets the card it got before these readers (collie-4as).",
+    "class": "colour-needed",
+    "rule": "web/src/lib/harness/claude/ask-tabs.ts claimAskTabs",
+    "propose": "Upstream: a text mark on the current tab."
+  },
+  "claude--v2-1-353-ask-several-live-review-q4-open--w120.txt": {
+    "why": "A form with several questions (Claude Code 2.1.353) marks its current tab by reverse video alone. Two tabs may ask the same words with the same options, so a plain read cannot say which question a tap would answer: none of the cards of this form is claimed, and the screen gets the card it got before these readers (collie-4as).",
+    "class": "colour-needed",
+    "rule": "web/src/lib/harness/claude/ask-tabs.ts claimAskTabs",
+    "propose": "Upstream: a text mark on the current tab."
+  },
+  "claude--v2-1-353-ask-several-many-on-field--w120.txt": {
+    "why": "A form with several questions (Claude Code 2.1.353) marks its current tab by reverse video alone. Two tabs may ask the same words with the same options, so a plain read cannot say which question a tap would answer: none of the cards of this form is claimed, and the screen gets the card it got before these readers (collie-4as).",
+    "class": "colour-needed",
+    "rule": "web/src/lib/harness/claude/ask-tabs.ts claimAskTabs",
+    "propose": "Upstream: a text mark on the current tab."
+  },
+  "claude--v2-1-353-ask-several-many-on-next--w120.txt": {
+    "why": "A form with several questions (Claude Code 2.1.353) marks its current tab by reverse video alone. Two tabs may ask the same words with the same options, so a plain read cannot say which question a tap would answer: none of the cards of this form is claimed, and the screen gets the card it got before these readers (collie-4as).",
+    "class": "colour-needed",
+    "rule": "web/src/lib/harness/claude/ask-tabs.ts claimAskTabs",
+    "propose": "Upstream: a text mark on the current tab."
+  },
+  "claude--v2-1-353-ask-several-many-open--w120.txt": {
+    "why": "A form with several questions (Claude Code 2.1.353) marks its current tab by reverse video alone. Two tabs may ask the same words with the same options, so a plain read cannot say which question a tap would answer: none of the cards of this form is claimed, and the screen gets the card it got before these readers (collie-4as).",
+    "class": "colour-needed",
+    "rule": "web/src/lib/harness/claude/ask-tabs.ts claimAskTabs",
+    "propose": "Upstream: a text mark on the current tab."
+  },
+  "claude--v2-1-353-ask-several-many-ticked--w120.txt": {
+    "why": "A form with several questions (Claude Code 2.1.353) marks its current tab by reverse video alone. Two tabs may ask the same words with the same options, so a plain read cannot say which question a tap would answer: none of the cards of this form is claimed, and the screen gets the card it got before these readers (collie-4as).",
+    "class": "colour-needed",
+    "rule": "web/src/lib/harness/claude/ask-tabs.ts claimAskTabs",
+    "propose": "Upstream: a text mark on the current tab."
+  },
+  "claude--v2-1-353-ask-several-review--w120.txt": {
+    "why": "A form with several questions (Claude Code 2.1.353) marks its current tab by reverse video alone. Two tabs may ask the same words with the same options, so a plain read cannot say which question a tap would answer: none of the cards of this form is claimed, and the screen gets the card it got before these readers (collie-4as).",
+    "class": "colour-needed",
+    "rule": "web/src/lib/harness/claude/ask-tabs.ts claimAskTabs",
+    "propose": "Upstream: a text mark on the current tab."
+  },
+  "claude--v2-1-353-ask-several-third-of-three--w120.txt": {
+    "why": "A form with several questions (Claude Code 2.1.353) marks its current tab by reverse video alone. Two tabs may ask the same words with the same options, so a plain read cannot say which question a tap would answer: none of the cards of this form is claimed, and the screen gets the card it got before these readers (collie-4as).",
+    "class": "colour-needed",
+    "rule": "web/src/lib/harness/claude/ask-tabs.ts claimAskTabs",
+    "propose": "Upstream: a text mark on the current tab."
   }
 }

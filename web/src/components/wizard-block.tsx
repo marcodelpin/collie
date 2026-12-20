@@ -54,7 +54,7 @@ export interface WizardBlockProps {
 // A question step's `Type something.` field (ADR 0113) renders below the answers. While it has the
 // keyboard in the terminal, a digit is typed into it and `Left` moves its caret, so every option, the
 // escape row and both step arrows lock; the answer editor stays usable, because its recipe reaches
-// the field itself.
+// the field itself. A field Collie leaves with arrows (`byArrows`) locks nothing: a tap goes off it first.
 export function WizardBlock({ wizard, lines, onAction, onAnswer, disabled, paneId, scope, stale }: WizardBlockProps) {
   useLocale();
   // M46 spec 11, as PromptSelectBlock: `useLive` is called unconditionally; no `paneId`, no offline.
@@ -64,7 +64,7 @@ export function WizardBlock({ wizard, lines, onAction, onAnswer, disabled, paneI
   const editor = useAnswerEditor();
   const field = wizard.phase === "question" ? wizard.field : undefined;
   const asked = { question: wizard.phase === "question" ? wizard.question : "", step: stepOf(wizard.steps) };
-  const locked = Boolean(disabled) || sending !== null || (field?.focused ?? false);
+  const locked = Boolean(disabled) || sending !== null || (field?.focused === true && !field.byArrows);
   const answerLocked = Boolean(disabled) || offline || sending !== null;
 
   // Resolves whether the answer landed: the editor closes only then, so a refused one keeps what was
@@ -134,7 +134,7 @@ export function WizardBlock({ wizard, lines, onAction, onAnswer, disabled, paneI
                 locked={answerLocked}
                 busyIcon={busyIcon}
                 showTyped
-                showFocused
+                showFocused={!field.byArrows}
               />
             ) : null
           }
