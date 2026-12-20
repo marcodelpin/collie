@@ -140,7 +140,7 @@ import { submitWizardAnswer, submitWizardKeys } from "@/lib/wizard-action";
 import { submitPreviewKeys, submitPreviewNote, submitPreviewOption } from "@/lib/preview-action";
 import { submitMultiSelectIntent, type MultiSelectIntent } from "@/lib/multi-select-action";
 import { submitMenuKeys } from "@/lib/menu-action";
-import { sendBoundKeys, sendGuardedKeys } from "@/lib/dialog-guard";
+import { guardDialog, sendBoundKeys, sendGuardedKeys } from "@/lib/dialog-guard";
 import type { PromptBlockAction } from "@/components/prompt-select-block";
 import type { PreviewBlockAction } from "@/components/preview-select-block";
 import type { MenuBlockAction } from "@/components/menu-block";
@@ -1836,7 +1836,25 @@ export function AgentChat({
           return false;
         }
         const tap = { card: "prompt-select", index: prompt.options.indexOf(action.option), label: action.option.label } as const;
-        if (askOptionFor(paneAsk, tap) !== null) return settleAskTap(paneAsk.id, await answerAsk({ paneId, scope, ask: paneAsk, tap }), dialogExitKey("prompt-select", prompt));
+        if (askOptionFor(paneAsk, tap) !== null) {
+          // The ask names a row and a label, and another dialog can have the same ones (collie-tq9): an old
+          // card `1. Yes` on the phone, the pane moved on to another permission with a `1. Yes`. So first
+          // the pane is read again and must still show the card's own dialog, re-derived through the
+          // pipeline that drew the card (same mask, same wraps, same window). Only then the Answer goes,
+          // under the ask id read before this guard; the bridge checks that id against its own read.
+          const guarded = await guardDialog({ paneId, scope, requestedLines, detectedRevision: shown.revision, agent: agent?.agent, kind: "prompt-select", model: prompt });
+          if (!guarded.ok) {
+            raiseExit(dialogExitKey("prompt-select", prompt), exitOfGuard(guarded.result.status));
+            if (guarded.result.status === "error") {
+              setStatus(guarded.result.error || t("chat.status.sendFailed"), "error");
+            } else {
+              if (guarded.result.status === "changed" && guarded.result.why !== undefined) console.info("collie: tap refused", guarded.result.why);
+              void noticeUntilRefreshed(t("chat.status.menuChanged"));
+            }
+            return false;
+          }
+          return settleAskTap(paneAsk.id, await answerAsk({ paneId, scope, ask: paneAsk, tap }), dialogExitKey("prompt-select", prompt));
+        }
         // A hook-held ask (M56 spec 12) never falls back to keys: a key would answer the held dialog
         // behind the hook's back. The card and the ask disagree, so nothing is sent.
         if (paneAsk.channel === "hook") {

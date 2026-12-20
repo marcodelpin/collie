@@ -10,6 +10,7 @@ import type {
   StyledLine,
 } from "@/lib/blocks";
 import { FEEDBACK_MAX_LENGTH } from "@/lib/prompt-action";
+import { promptDialogKey } from "@/lib/harness/prompt-model";
 import {
   AnswerFieldSurface,
   TypedFieldCard,
@@ -356,6 +357,7 @@ export function PromptSelectBlock({ prompt, lines, onAction, disabled, paneId, s
   const locked = Boolean(disabled) || offline || sending !== null || terminalFocused;
   const feedbackCopy = feedback ? feedbackCopyFor(feedback.purpose ?? "plan-change") : null;
   const subject = subjectParts(prompt.subject);
+  const dialogKey = promptDialogKey(prompt);
 
   async function press(id: string, action: PromptBlockAction): Promise<boolean> {
     if (locked) return false;
@@ -406,13 +408,16 @@ export function PromptSelectBlock({ prompt, lines, onAction, disabled, paneId, s
           {t("prompt.reconnectNote")}
         </p>
       ) : null}
+      {/* The buttons are keyed by the dialog they answer (collie-tq9): a poll that redraws the card as
+          another dialog with the same rows gives new buttons, so a press begun on the old one never
+          releases on the new one's handler. The same dialog redrawn keeps them. */}
       <div className="flex flex-col gap-1">
         {prompt.options.map((option, index) => {
           const id = `opt-${index}`;
           const busy = sending === id;
           return (
             <OptionButton
-              key={index}
+              key={`${dialogKey}:${String(index)}`}
               tone={busy ? "busy" : "default"}
               keyLabel={option.keyLabel ?? keyBadgeFallback(option.keys[0]!)}
               label={option.label}
