@@ -28,6 +28,8 @@ import { askTabsIdentity, knowsCurrentTab, parseAskTabs } from "./ask-tabs";
 import {
   ASK_TABS_HEADER,
   askHeaderAbove,
+  askOptionColumn,
+  askRowColumn,
   classifyFooter,
   selectFooterStart,
   isBlank,
@@ -308,9 +310,12 @@ function detectCheckboxPhase(
   // "Chat about this" escape); a numbered body above it drops out (same hazard as prompt-select).
   const from = Math.max(0, fi - OPTION_SCAN_WINDOW);
   const rows: { index: number; n: number; label: string }[] = [];
+  // On the ask form every option's number stands at one column under the header. A numbered line deeper than
+  // that is a typed answer's own text, never a box (collie-4as).
+  const column = askForm ? askOptionColumn(texts, footerAt) : -1;
   for (let i = from; i < footerAt; i++) {
     const parsed = parseOptionRow(texts[i]!);
-    if (parsed) rows.push({ index: i, ...parsed });
+    if (parsed && (column < 0 || askRowColumn(texts[i]!) === column)) rows.push({ index: i, ...parsed });
   }
   if (rows.length < 2) return null;
   const menu = trailingMenuRows(rows);

@@ -81,11 +81,10 @@ describe("a form with several questions: no tap reaches a question the card did 
     }
   });
 
-  it("the review under a tab row that was cut: Cancel is still a button", () => {
+  it("the review under a tab row that was cut: no card offers Submit or Cancel", () => {
     const text = stripSgr(raw("review")).replace(/ {2}Ask {2}Color .*/, "  Ask  Color   Size \u2026").replace(/Friday(?=\s*\n\s*\n)/, "Why not Friday?");
-    const cards = blocksOf(text).filter((b) => b.kind === "prompt-select");
-    expect(cards.flatMap(keyLists)).toEqual([["1"], ["2"]]);
-    for (const card of cards) expect(card.kind === "prompt-select" && card.prompt.feedback).toBeUndefined();
+    // No Submit at all: the questions still open are read off the whole tab row (collie-4as).
+    expect(blocksOf(text).filter((b) => b.kind === "prompt-select")).toEqual([]);
   });
 
   it.each(STATES)("%s: never a menu, whose Cancel ends every question and whose Enter answers one", (state) => {
