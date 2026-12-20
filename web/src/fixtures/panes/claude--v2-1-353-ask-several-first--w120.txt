@@ -1,0 +1,41 @@
+[38;5;248m[48;5;236m❯ [38;5;231mCall the AskUserQuestion tool once now (the tool, not text) with THREE questions in the same call: 1) Which color? [39m
+  [38;5;231mheader Color, options Red, Green. 2) Which sizes? header Size, multiSelect true, options Small, Large. 3) Which day? [39m
+  [38;5;231mheader Day, options Monday, Friday.[39m
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+[49m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  [1mAsk [7m Color [0m  Size   Day   Submit
+
+  Which color?
+  [38;5;153m❯ [38;5;248m1. [38;5;153mRed[39m
+       [38;5;248mRed[39m
+[38;5;248m    2. [39mGreen
+       [38;5;248mGreen[39m
+    [38;5;248m3. Type something else[39m
+
+  [38;5;248m↑/↓ to navigate · ←/→ to switch · enter to select · esc to cancel[39m

@@ -250,11 +250,29 @@ export function isMultiStepHeader(text: string): boolean {
 // plain read keeps the words only. Tested on the trimmed row.
 export const ASK_FORM_HEADER = /^Ask · \S/;
 
+// THE ASK FORM WITH SEVERAL QUESTIONS (Claude Code 2.1.353, claude--v2-1-353-ask-several-*.txt). One call with two
+// or more questions heads the form with a row of tabs, `Ask  Color \u2714   Size   Day   Submit`: one tab for each
+// question, a check after an answered one, then `Submit`. The current tab is marked by reverse video alone. On a
+// pick-one question a digit answers AND goes to the next tab, so no key may ever follow it. The test is loose on
+// purpose: a header a narrow pane cut or wrapped still says that there are other questions.
+export const ASK_TABS_HEADER = /^Ask {2,}\S/;
+// The footer says it too, on every question of such a form while the pointer is off the text row, and the form
+// with one question never prints it. It is asked as well as the header, because a rule inside the question hides
+// the header from the reader.
+const ASK_SWITCH_HINT = /\u2190\/\u2192 to switch\s*(?:\u00b7|$)/u;
+
+/** Whether the ask form with its footer on rows `footerAt` to `fi` holds several questions, by its header or its footer. */
+export function hasSeveralQuestions(texts: string[], footerAt: number, fi: number): boolean {
+  if (ASK_SWITCH_HINT.test(texts.slice(footerAt, fi + 1).map((t) => t.trim()).join(" "))) return true;
+  return askHeaderAbove(texts, footerAt, ASK_FORM_ROWS, ASK_TABS_HEADER) >= 0;
+}
+
 /**
- * The ask form's header row (ASK_FORM_HEADER) above `row`: the first non-blank row under the nearest rule, which
- * must sit within `window` rows. Its line index, or -1. Shared by the pick-one and the pick-many reader.
+ * The ask form's header row (ASK_FORM_HEADER, or the `header` asked for) above `row`: the first non-blank row under
+ * the nearest rule, which must sit within `window` rows. Its line index, or -1. Shared by the pick-one and the
+ * pick-many reader.
  */
-export function askHeaderAbove(texts: string[], row: number, window: number): number {
+export function askHeaderAbove(texts: string[], row: number, window: number, header: RegExp = ASK_FORM_HEADER): number {
   let rule = -1;
   for (let i = row - 1; i >= 0 && i >= row - window; i--) {
     if (isRuleRow(texts, i)) {
@@ -265,7 +283,7 @@ export function askHeaderAbove(texts: string[], row: number, window: number): nu
   if (rule < 0) return -1;
   for (let i = rule + 1; i < row; i++) {
     if (isBlank(texts[i]!)) continue;
-    return ASK_FORM_HEADER.test(texts[i]!.trim()) ? i : -1;
+    return header.test(texts[i]!.trim()) ? i : -1;
   }
   return -1;
 }
@@ -476,7 +494,7 @@ const ASK_NUMBER_INDENT = 2;
 /** The rows an answer may wrap onto under its row (prompt-select.ts MAX_ANSWER_WRAP), and the gap below it. */
 const ASK_FIELD_ROWS = 24 + 3;
 /** The options with their descriptions, then the question, up to the dialog's rule, and the field's own rows. */
-const ASK_FORM_ROWS = 96 + ASK_FIELD_ROWS;
+export const ASK_FORM_ROWS = 96 + ASK_FIELD_ROWS;
 
 export interface AskFormRow {
   index: number;

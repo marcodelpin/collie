@@ -256,6 +256,16 @@ const NEUTRAL = new Set([
   "claude--v2-1-336-at-ends-on-form-spaced-space--w120.txt",
   "claude--v2-1-336-at-start--w120.txt",
   "claude--v2-1-336-at-start-space--w120.txt",
+  // A form with several questions on Claude Code 2.1.353. No reader takes these screens yet, so the
+  // unread-dialog card stands in (ask-several.test.ts).
+  "claude--v2-1-353-ask-several-many-open--w120.txt",
+  "claude--v2-1-353-ask-several-many-ticked--w120.txt",
+  "claude--v2-1-353-ask-several-many-on-field--w120.txt",
+  "claude--v2-1-353-ask-several-many-on-next--w120.txt",
+  "claude--v2-1-353-ask-several-last--w120.txt",
+  "claude--v2-1-353-ask-several-last-on-field--w120.txt",
+  "claude--v2-1-353-ask-several-review--w120.txt",
+  "claude--v2-1-353-ask-several-third-of-three--w120.txt",
 ]);
 
 const allClaudeFixtures = readdirSync(PANES_DIR)

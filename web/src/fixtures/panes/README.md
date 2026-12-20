@@ -4602,3 +4602,25 @@ CONSTRUCTED: it has the rows, the `│` rail, the colours and the footer of a re
 | `claude--v2-1-353-select-one-field-wrapped--w120.txt` | The same with a text that fills two rows, the second seven columns in |
 | `claude--v2-1-353-select-one-field-wrapped-off-row--w120.txt` | That text kept on row 5, `❯` on `4. Yellow`, `enter to select` footer |
 | `claude--v2-1-35x-select-one-pointer-field--w120.txt` | Constructed: `❯` on the empty free-text row under a question with a `│` rail |
+
+## The ask form with several questions (Claude Code 2.1.353, 120 columns)
+
+One AskUserQuestion call with two or more questions. The header row is `Ask` and one tab for each question,
+then `Submit`: a check follows the label of an answered question, and reverse video alone marks the current
+tab. There is no rule between the tabs and the question. On a pick-one question a digit answers and the form
+goes to the next tab at once, so a second key lands on a question nobody has seen (collie-4as). CAPTURES of two
+calls on 2.1.353 (2026-12-20, a throwaway tmux session, neutral words; everything above the prompt that asked
+for the questions was cut off, nothing else was changed). The second call has three questions and gave only
+the last file.
+
+| Fixture | State / what's in it |
+|---|---|
+| `claude--v2-1-353-ask-several-first--w120.txt` | `Color`, pick one, as the form opens: `❯` on `1. Red`, footer `←/→ to switch · enter to select` |
+| `claude--v2-1-353-ask-several-many-open--w120.txt` | `Size`, pick many, reached by answering `Color`: two boxes, the text row and `Next`, `space to toggle` in the footer |
+| `claude--v2-1-353-ask-several-many-ticked--w120.txt` | The same with `1. Small` ticked by its digit |
+| `claude--v2-1-353-ask-several-many-on-field--w120.txt` | `❯` on the empty text row, footer `enter to confirm · ctrl+g to edit in Vim` |
+| `claude--v2-1-353-ask-several-many-on-next--w120.txt` | `❯` on `Next`, footer `enter to confirm` |
+| `claude--v2-1-353-ask-several-last--w120.txt` | `Day`, the last question, pick one |
+| `claude--v2-1-353-ask-several-last-on-field--w120.txt` | `❯` on its empty text row, footer `enter to submit · ctrl+g to edit in Vim` |
+| `claude--v2-1-353-ask-several-review--w120.txt` | The `Submit` tab: the answers, then `1. Submit answers` and `2. Cancel` |
+| `claude--v2-1-353-ask-several-third-of-three--w120.txt` | Another call with three pick-one questions, on the third, the first two answered |
