@@ -203,8 +203,8 @@ export async function leaveAnswerField<K extends DialogKind>(
         const field = access.fieldOf(m);
         // The field must have lost the keyboard on this very read: a half-drawn screen can show the pointer on an
         // option and still on the field, and a digit sent then is typed into the text.
-        const left = field !== null && !field.focused && (field.pointer === "above" || field.pointer === "below");
-        return access.sameDialog(m) && field !== null && (field.text !== seen.text || left);
+        const gone = field !== null && !field.focused && (field.pointer === "above" || field.pointer === "below");
+        return access.sameDialog(m) && field !== null && (field.text !== seen.text || gone);
       });
       if (polled.status === "drifted") return refuse("leave: drift");
       if (polled.status === "timeout") continue;
