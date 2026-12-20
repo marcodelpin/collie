@@ -30,11 +30,11 @@
 
 import type { StyledLine } from "../../blocks";
 import { hasInputBox } from "./chrome";
-import { ASK_TABS_HEADER, classifyFooter, hasSeveralQuestions, isBlank, lineText } from "./markers";
+import { ASK_FORM_ROWS, ASK_TABS_HEADER, askTabsRowAbove, classifyFooter, hasSeveralQuestions, isBlank, lineText } from "./markers";
 import { regionSignature } from "./prompt-select";
 import { findRegionTop } from "./region-top";
 import type { MenuAction, MenuModel, MenuNav } from "../menu-model";
-import { capitaliseMenuLabel, MENU_ARROW_ROW, parseKeyHintFooter, parseSingleHint, readKeyHintFooter } from "../menu-hints";
+import { capitaliseMenuLabel, MAX_FOOTER_ROWS, MENU_ARROW_ROW, parseKeyHintFooter, parseSingleHint, readKeyHintFooter } from "../menu-hints";
 
 /** The detection result buildBlocks needs: the model plus `startLine`, the index of the region's
  *  opening rule. Everything above it stays raw. */
@@ -126,8 +126,10 @@ export function detectMenuRegion(lines: StyledLine[]): MenuRegion | null {
   if (title === "") return null;
   // A form with several questions (markers.ts) that its own readers declined. Its footer names Enter, which answers
   // a question this card would not show, and Esc, which ends every question of the form; often Esc alone. The
-  // unread-dialog card stands in, with the screen itself (ADR 0053).
-  if (ASK_TABS_HEADER.test(title) || hasSeveralQuestions(texts, fi, fi)) return null;
+  // unread-dialog card stands in, with the screen itself (ADR 0053). The footer is read over every row it may wrap
+  // onto, and the tab row is looked for past a rule inside the question (collie-4as).
+  const several = hasSeveralQuestions(texts, Math.max(0, fi - MAX_FOOTER_ROWS), fi) || askTabsRowAbove(texts, fi, ASK_FORM_ROWS) >= 0;
+  if (ASK_TABS_HEADER.test(title) || several) return null;
 
   // Affordances advertised INSIDE the region (never assumed): a highlighted row means Up/Down do
   // something; an "←/→ to adjust" row means Left/Right do, and names what; an "Esc will <verb>" row
