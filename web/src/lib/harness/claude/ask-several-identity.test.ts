@@ -53,3 +53,13 @@ describe("a form with several questions: the current tab is part of the card", (
     if (card !== undefined && card.kind === "unread-dialog") expect(card.cancel.bindRegion).toBeUndefined();
   });
 });
+
+describe("the generic menu never stands in for a form with several questions", () => {
+  it("a rule inside the question and a footer wrapped before its last hints: no menu card", () => {
+    const text = raw("many-open")
+      .replace("  Which sizes?", `  For the order:\n  ${"\u2500".repeat(20)}\n  Which sizes?`)
+      .replace(" \u00b7 space to toggle", "\n  space to toggle");
+    expect(stripSgr(text)).toContain("\n  space to toggle");
+    expect(blocksOf(text).map((b) => b.kind)).not.toContain("menu");
+  });
+});
