@@ -110,9 +110,11 @@ export function HookHoldCard({ note, onAnswer, onExit, disabled, disabledReason 
         {note.agent && <p className="font-content pl-0.5 text-xs text-muted-foreground">{t("chat.hold.subagent")}</p>}
         <pre className="max-h-40 overflow-auto rounded-sm border bg-muted/40 px-2 py-1.5 font-mono text-xs whitespace-pre-wrap break-all">{note.input}</pre>
         {lines > HOLD_CARD_LINES && <p className="font-content pl-0.5 text-xs text-muted-foreground">{t("chat.hold.moreLines", { count: lines })}</p>}
+        {/* Keyed by the request too (collie-tq9): a press begun on one request never releases on the
+            next one's button, however long the next one has been showing. */}
         {note.options.map((label, index) => (
           <OptionButton
-            key={label}
+            key={`${note.askId}:${label}`}
             tone={busy === index ? "busy" : "default"}
             keyLabel={String(index + 1)}
             label={label}

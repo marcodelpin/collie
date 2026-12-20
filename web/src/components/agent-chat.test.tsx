@@ -962,6 +962,8 @@ describe("AgentChat: a dialog tap answers the pane's ask", () => {
   beforeEach(() => {
     mockSubmit.mockReset();
     mockSubmit.mockResolvedValue({ status: "sent" });
+    // The pane still shows the card's dialog: the fresh read before an Answer finds it (collie-tq9).
+    paneShows(MENU_TEXT);
     render(<AskStatusLine />);
   });
 
@@ -1042,6 +1044,11 @@ describe("AgentChat: a dialog tap answers the pane's ask", () => {
     expect(posted).toEqual([]);
   });
 });
+
+/** A fresh read of the pane (`GET /api/pane/:id`) answers `text`: the screen the pane shows now. */
+function paneShows(text: string) {
+  server.use(http.get(/\/api\/pane\/[^/]+$/, ({ request }) => HttpResponse.json({ paneId: decodeURIComponent(new URL(request.url).pathname.split("/").at(-1) ?? ""), text, truncated: false, revision: 2 })));
+}
 
 /** The header status line, mounted beside the pane so a test can read it. */
 function AskStatusLine() {
@@ -1308,6 +1315,7 @@ describe("AgentChat — mirror tap must not pop the keyboard on option taps", ()
         return HttpResponse.json({ receipt: { outcome: "sent", keys: ["1"] } });
       }),
     );
+    paneShows(MENU_TEXT);
     renderChat({ text: MENU_TEXT, agent: MENU_AGENT });
     const box = screen.getByPlaceholderText(/type a reply/i);
     const yes = await screen.findByRole("button", { name: "Yes" });

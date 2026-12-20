@@ -391,6 +391,31 @@ function tickSteadySignature(signature: string): string {
 }
 
 /**
+ * The rows a dialog paints ABOVE its question: what it asks about (the header, the command, the file,
+ * the diff). Read from {@link PromptModel.askRegion} where the grammar found the dialog's edge, else
+ * from {@link PromptModel.signature}, cut at the question's first row, with running rows held still
+ * ({@link tickSteadyRow}). No pointer is ever in them, so the same dialog with its pointer on another
+ * row has the same subject rows. A question the rows do not contain leaves them whole, which only
+ * makes two readings differ more often.
+ */
+export function promptSubjectRows(m: PromptModel): string {
+  const rows = (typeof m.askRegion === "string" ? m.askRegion : m.signature).split("\n");
+  const first = m.question.split("\n")[0]!.trim();
+  const at = first === "" ? -1 : rows.findIndex((row) => row.trim() === first);
+  return tickSteadySignature((at < 0 ? rows : rows.slice(0, at)).join("\n"));
+}
+
+/**
+ * A key for the dialog a card answers: its family, question, identity rows and subject rows. Two
+ * derivations of the same dialog have the same key whatever row the pointer is on; another dialog with
+ * the same labels (another command to approve) has another key. A card keys its option buttons by it,
+ * so a press begun on one dialog never ends on the next one's button (collie-tq9).
+ */
+export function promptDialogKey(m: PromptModel): string {
+  return JSON.stringify([m.family, m.question, m.coreSignature, promptSubjectRows(m)]);
+}
+
+/**
  * "Same dialog" only — the weaker comparison for the keystrokes whose OWN effect is the change. The
  * feedback flow's digit focuses the input and its typing fills it, so `focused`, `text`, and the
  * pointer- and text-dependent `signature` all move by design; `coreSignature` is what stays put.
