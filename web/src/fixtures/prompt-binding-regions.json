@@ -1671,6 +1671,11 @@
     "region": "  Ask  Color ✔   Size ✔   Day   Submit\n\n  Which day?\n  ❯ 1. Monday\n       Monday\n    2. Friday\n       Friday\n    3. Type something else\n\n  ↑/↓ to navigate · ←/→ to switch · enter to select · esc to cancel"
   },
   {
+    "fixture": "claude--v2-1-353-ask-several-last-on-field--w120.txt",
+    "detector": "wizard",
+    "region": "  Ask  Color ✔   Size ✔   Day   Submit\n\n  Which day?\n    1. Monday\n       Monday\n    2. Friday\n       Friday\n  ❯ 3. Type something else\n\n  ↑/↓ to navigate · enter to submit · ctrl+g to edit in Vim · esc to cancel"
+  },
+  {
     "fixture": "claude--v2-1-353-ask-several-many-on-field--w120.txt",
     "detector": "multi-select",
     "region": "  Ask  Color ✔   Size ✔   Day   Submit\n\n  Which sizes?\n    1. [✔] Small\n           Small\n    2. [ ] Large\n           Large\n  ❯ 3. [ ] Type something else"

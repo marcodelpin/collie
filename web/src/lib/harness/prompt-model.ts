@@ -121,6 +121,9 @@ export interface PromptFeedback {
   /** Set on an `answer` row whose text wrapped: how many screen rows it fills, blank ones too. `Up` from inside it crosses
    *  them one at a time before the pointer leaves the row. */
   lines?: number;
+  /** Set on an `answer` row whose digit must never be sent, not even to focus it while it is empty: the walk goes
+   *  onto it with arrows. A form with several questions goes on at a digit, and nobody measured this row's. */
+  byArrows?: true;
 }
 
 /** A recognised single-choice dialog: the question, its selectable options, and the family. */

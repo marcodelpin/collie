@@ -165,6 +165,22 @@ describe("WizardBlock — the answer field", () => {
     expect(screen.getByRole("button", { name: OFFER })).toBeEnabled();
   });
 
+  it("the tabbed form of 2.1.353: the pointer on the text row locks nothing, because a tap leaves the row first", async () => {
+    const user = userEvent.setup();
+    const onAction = vi.fn();
+    render(
+      <WizardBlock
+        wizard={fixtureModel("claude--v2-1-353-ask-several-last-on-field--w120.txt")}
+        onAction={onAction}
+        onAnswer={vi.fn()}
+      />,
+    );
+    expect(screen.queryByText(/The answer field has the keyboard in the terminal/)).toBeNull();
+    for (const name of [/Monday/, /Previous step/, /Next step/, OFFER]) expect(screen.getByRole("button", { name })).toBeEnabled();
+    await user.click(screen.getByRole("button", { name: /Friday/ }));
+    expect(onAction.mock.calls).toEqual([[["2"]]]);
+  });
+
   it("keeps the draft on screen when the answer is refused", async () => {
     const user = userEvent.setup();
     render(<WizardBlock wizard={fixtureModel("claude--wizard-q1.txt")} onAction={vi.fn()} onAnswer={() => false} />);

@@ -57,7 +57,13 @@ The same dialog with a row of tabs in place of the stepper (`claude--v2-1-353-as
 - A tab row that a narrow pane cut or wrapped is not read as steps. It still means several questions: the pick-one
   card stays, with the digit alone, and any other screen gets the unread-dialog card (ADR 0053).
 
-How the review shows a question with no answer was not captured.
+- The text row is the last row of a pick-one question and the last box of a pick-many one, whatever it says. The
+  pointer on it changes the footer (`enter to submit` or `enter to confirm`, then `ctrl+g to edit in Vim`). On these
+  forms Collie goes onto the pick-one row with `Down`, one for each read, and never with its digit, which nobody
+  measured here. A tap on an option or an arrow while the pointer is on it goes `Up` first (`submitWizardKeys`).
+
+Not captured: how the review shows a question with no answer, a typed or wrapped text on a tabbed form, and a
+footer that a narrow pane wrapped under a pick-many question (it gets the unread-dialog card).
 
 ## Navigation model (all verified live)
 
