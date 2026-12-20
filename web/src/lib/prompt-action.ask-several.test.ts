@@ -10,7 +10,7 @@ import { parseAnsi } from "./ansi";
 import { splitLines, type Block } from "./blocks";
 import { buildBlocks } from "./harness";
 import { submitMultiSelectIntent, type MultiSelectIntent } from "./multi-select-action";
-import { submitPromptAnswer, submitPromptOption } from "./prompt-action";
+import { submitPromptOption } from "./prompt-action";
 import { submitWizardAnswer, submitWizardKeys } from "./wizard-action";
 import { SeveralPane } from "../test/ask-several-pane";
 
@@ -321,6 +321,13 @@ describe("the text row of a form with several questions", () => {
     expect(pane.log).toEqual([]);
   });
 
+  it("a pick-many answer that begins like the placeholder arrives once: a second Send does not paste it twice", async () => {
+    pane.tab = 1;
+    expect(await multi({ kind: "type", text: "Type something in French" })).toEqual({ status: "sent" });
+    await multi({ kind: "type", text: "Type something in French" });
+    expect(pane.held[1]!.text.join("")).toBe("Type something in French");
+  });
+
   it("a pick-many question: the own answer is typed and ticked, the options still toggle, and Next goes on", async () => {
     pane.tab = 1;
     expect(await multi({ kind: "type", text: "Huge" })).toEqual({ status: "sent" });
@@ -331,23 +338,5 @@ describe("the text row of a form with several questions", () => {
     expect(pane.tab).toBe(2);
     expect(pane.answers()).toEqual(["", "Small, Huge", ""]);
     expect(pane.keys.filter((key) => /^\d$/.test(key))).toEqual(["1"]);
-  });
-});
-
-describe("a tab row cut by a narrow pane, on the pick-one card that is left", () => {
-  it("an own answer walks onto the row there too, and no digit is sent", async () => {
-    const cut = (text: string) => text.replace(/ {3}Day .*/, " \u2026");
-    // SAFETY: a test double: the action reads only the fields given here, never the rest of the response type.
-    vi.mocked(fetchPane).mockImplementation(async () => ({ paneId: "w1:p1", text: cut(pane.text()), revision: 5 }) as never);
-    const card = buildBlocks(splitLines(parseAnsi(cut(pane.draw()))), { agent: "claude" }).find((b) => b.kind !== "raw")!;
-    if (card.kind !== "prompt-select") throw new Error(`not a pick-one card: ${card.kind}`);
-    vi.mocked(sendKeys).mockImplementation(async (_id, keys) => {
-      for (const key of keys) pane.press(key);
-      // SAFETY: a test double: the action reads only the fields given here, never the rest of the response type.
-      return { ok: true } as never;
-    });
-    expect(await submitPromptAnswer({ ...base, prompt: card.prompt, text: "Teal" })).toEqual({ status: "sent" });
-    expect(pane.keys).toEqual(["Down", "Down", "Enter"]);
-    expect(pane.log).toEqual(['Color: "Teal"']);
   });
 });

@@ -16,7 +16,7 @@
 // marked only by a background highlight, not by a distinct glyph.
 
 import type { StyledLine } from "../../blocks";
-import { askTabsIdentity, knowsCurrentTab, parseAskTabs, type AskTabs } from "./ask-tabs";
+import { askTabsIdentity, claimAskTabs, type AskTabs } from "./ask-tabs";
 import {
   ASK_TABS_HEADER,
   askFormAbove,
@@ -187,19 +187,34 @@ export function detectWizard(lines: StyledLine[]): WizardModel | null {
  * say otherwise. The digit on an option answers and goes to the next tab, as on the older form.
  */
 function detectTabbedForm(lines: StyledLine[], texts: string[], fi: number): WizardRegion | null {
-  if (classifyFooter(texts[fi]!, texts) !== "select") return null;
-  const footerAt = selectFooterStart(texts, fi);
-  const form = askFormAbove(texts, footerAt, ASK_TABS_HEADER);
+  if (!TABBED_FOOTER.test(texts[fi]!)) return null;
+  const form = askFormAbove(texts, fi, ASK_TABS_HEADER);
   if (form === null || form.rows.length < 2) return null;
-  const tabs = parseAskTabs(lines[form.header]!);
+  const tabs = claimAskTabs(lines, texts, form.header, fi);
   if (tabs === null) return null;
-  // The form points at exactly one of its rows. Rows that look like one with no pointer are prose, and a pointer
-  // drawn on two rows (a partial redraw) says nothing about where the keyboard is (collie-4as).
+  // The pointer is on one of the form's own rows. Rows that look like one with no pointer are prose.
   if (form.rows.filter((row) => row.pointed).length !== 1) return null;
   const [first, second] = form.rows;
   const review = form.rows.length === 2 && first!.label === "Submit answers" && second!.label === "Cancel";
-  const model = review ? tabbedReview(texts, form, tabs, fi) : tabbedQuestion(texts, form, tabs, footerAt, fi);
+  // The form's own footer: `enter to submit` with the pointer on the text row, `enter to select` on any other row.
+  const onField = !review && form.rows.at(-1)!.pointed;
+  if (!(onField ? FIELD_ENTER : SELECT_ENTER).test(texts[fi]!)) return null;
+  const model = review ? tabbedReview(texts, form, tabs, fi) : tabbedQuestion(texts, form, tabs, fi);
   return model === null ? null : { model, startLine: form.header };
+}
+
+/** What Enter does on the tabbed form, as its footer says it. The footer is on one row (claimAskTabs). */
+const TABBED_FOOTER = /\benter to (?:select|submit)\b/i;
+const SELECT_ENTER = /\benter to select\b/i;
+const FIELD_ENTER = /\benter to submit\b/i;
+
+/** The tabbed form says how to switch tabs while the pointer is off its text row only: not part of the identity. */
+const SWITCH_HINT = /\u2190\/\u2192 to switch \u00b7 /u;
+
+/** The core signature without the switch hint, which only its last row, the footer, can hold. */
+function withoutSwitchHint(core: string): string {
+  const at = core.lastIndexOf("\n") + 1;
+  return core.slice(0, at) + core.slice(at).replace(SWITCH_HINT, "");
 }
 
 interface TabbedForm {
@@ -208,25 +223,23 @@ interface TabbedForm {
 }
 
 /** A pick-one question of the tabbed form. Its last row is the text row, whatever it says, and never an option. */
-function tabbedQuestion(texts: string[], form: TabbedForm, tabs: AskTabs, footerAt: number, fi: number): WizardModel | null {
+function tabbedQuestion(texts: string[], form: TabbedForm, tabs: AskTabs, fi: number): WizardModel | null {
   const signature = texts.slice(form.header, fi + 1).join("\n");
   const choices = form.rows.slice(0, -1);
   // Checkboxes are the pick-many question: there a digit toggles, and the multi-select reader has it.
   if (tabs.submitCurrent || choices.some((row) => checkboxState(row.label) !== null)) return null;
-  // A read that does not say which tab is current cannot tell two questions with the same words apart.
-  if (!knowsCurrentTab(tabs)) return null;
   const question = questionBetween(texts, form.header, form.rows[0]!.index);
   if (question === "") return null;
-  const options = choices.map((row, r) => optionOf(texts, row, form.rows[r + 1]?.index ?? footerAt));
+  const options = choices.map((row, r) => optionOf(texts, row, form.rows[r + 1]?.index ?? fi));
   const fieldLines = new Set<number>();
-  const field = readField(texts, form.rows, choices.length, footerAt, fieldLines, true);
+  const field = readField(texts, form.rows, choices.length, fi, fieldLines, true);
   return {
     phase: "question",
     steps: tabs.chips,
     question,
     options,
     field: { ...field, lines: fieldLines.size, byArrows: true },
-    coreSignature: `${askTabsIdentity(tabs.chips)}\n${coreRegionSignature(texts, form.header + 1, fi, fieldLines, footerAt)}`,
+    coreSignature: `${askTabsIdentity(tabs.chips)}\n${withoutSwitchHint(coreRegionSignature(texts, form.header + 1, fi, fieldLines, fi))}`,
     askText: askTextOf(signature, tabs),
     signature,
   };
@@ -241,7 +254,7 @@ const askTextOf = (signature: string, tabs: AskTabs): string => `${signature}\n$
  */
 function tabbedReview(texts: string[], form: TabbedForm, tabs: AskTabs, fi: number): WizardModel | null {
   const { chips } = tabs;
-  if (chips.some((chip) => chip.current)) return null;
+  if (!tabs.submitCurrent) return null;
   const column = texts[form.header]!.search(/\S/);
   const rows = chips.map(() => "");
   let open = -1;
@@ -428,7 +441,7 @@ function readField(
   return {
     key: String(row.n),
     focused: pointer === "on",
-    text: isAskPlaceholder(value) ? "" : value,
+    text: (lastRow ? isAskPlaceholder(value) : isFreeTextLabel(value)) ? "" : value,
     chosen: CHOSEN_SUFFIX.test(joined),
     pointer,
   };

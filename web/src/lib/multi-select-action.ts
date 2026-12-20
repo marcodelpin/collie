@@ -271,7 +271,7 @@ async function runAdvanceMacro(args: GuardArgs): Promise<ActionResult> {
   // next question can stand there by the time a key arrives, and an Enter would answer it: there every write is
   // also bound to the read it was aimed on, so the bridge refuses it.
   const bindFirst = bindFirstWriter(args, guarded.region);
-  const several = args.multi.steps !== null;
+  const several = args.multi.bindEachWrite === true;
   const sendMacroStep = async (keys: string[], aimed: MultiSelectModel): Promise<ActionResult | null> => {
     if (!several) return bindFirst(keys);
     const res = await sendBoundKeys(args, keys, aimed.regionSignature);

@@ -50,14 +50,6 @@ describe("the rows of a form with several questions", () => {
     expect(labelsOf(text)).not.toContain("Submit answers");
   });
 
-  it("a review whose tab row was cut, with a question open, offers no Submit", () => {
-    const text = stripSgr(raw("review"))
-      .replace(/ {2}Ask {2}Color .*/, "  Ask  Color \u2714   Size \u2026")
-      .replace(/( {2}Size: {3})Small/, "$1")
-      .replace(/Friday(?=\s*\n\s*\n)/, "Why not Friday?");
-    expect(labelsOf(text)).not.toContain("Submit answers");
-  });
-
   it("form-like prose with no pointer is no form", () => {
     const prose = [
       "\u25cf Here is how the manual puts it:",

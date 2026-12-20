@@ -1,0 +1,256 @@
+{
+  "A-clipped-delete.ansi": [
+    {
+      "kind": "prompt-select",
+      "question": "Which files?",
+      "family": "select",
+      "options": [
+        "All=[\"1\"]",
+        "None=[\"2\"]"
+      ],
+      "field": {
+        "key": "3",
+        "focused": false,
+        "text": "",
+        "purpose": "answer",
+        "pointer": "above"
+      },
+      "region": "────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────\n  Ask  Keep   Delete   …\n\n  Which files?\n  ❯ 1. All\n    2. None\n    3. Type something else\n\n  ↑/↓ to navigate · ←/→ to switch · enter to select · esc to cancel"
+    }
+  ],
+  "A-clipped-keep.ansi": [
+    {
+      "kind": "prompt-select",
+      "question": "Which files?",
+      "family": "select",
+      "options": [
+        "All=[\"1\"]",
+        "None=[\"2\"]"
+      ],
+      "field": {
+        "key": "3",
+        "focused": false,
+        "text": "",
+        "purpose": "answer",
+        "pointer": "above"
+      },
+      "region": "────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────\n  Ask  Keep   Delete   …\n\n  Which files?\n  ❯ 1. All\n    2. None\n    3. Type something else\n\n  ↑/↓ to navigate · ←/→ to switch · enter to select · esc to cancel"
+    }
+  ],
+  "C-same-header-production.ansi": [
+    {
+      "kind": "prompt-select",
+      "question": "Go ahead?",
+      "family": "select",
+      "options": [
+        "Yes=[\"1\"]",
+        "No=[\"2\"]"
+      ],
+      "field": {
+        "key": "3",
+        "focused": false,
+        "text": "",
+        "purpose": "answer",
+        "pointer": "above"
+      },
+      "region": " ▐▛███▛█   Claude Code v2.1.353\n\n❯ ask\n\n\n────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────\n  Ask  Confirm   Confirm   Submit\n\n  For Production\n  ────────────────────────────────────────\n  Go ahead?\n  ❯ 1. Yes\n    2. No\n    3. Type something else\n\n  ↑/↓ to navigate · ←/→ to switch · enter to select · esc to cancel"
+    }
+  ],
+  "C-same-header-staging.ansi": [
+    {
+      "kind": "prompt-select",
+      "question": "Go ahead?",
+      "family": "select",
+      "options": [
+        "Yes=[\"1\"]",
+        "No=[\"2\"]"
+      ],
+      "field": {
+        "key": "3",
+        "focused": false,
+        "text": "",
+        "purpose": "answer",
+        "pointer": "above"
+      },
+      "region": " ▐▛███▛█   Claude Code v2.1.353\n\n❯ ask\n\n\n────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────\n  Ask  Confirm   Confirm   Submit\n\n  For Staging\n  ────────────────────────────────────────\n  Go ahead?\n  ❯ 1. Yes\n    2. No\n    3. Type something else\n\n  ↑/↓ to navigate · ←/→ to switch · enter to select · esc to cancel"
+    }
+  ],
+  "D-clipped-review.ansi": [
+    {
+      "kind": "wizard",
+      "phase": "question",
+      "question": "Day:    Friday",
+      "options": [
+        "Submit answers=[\"1\"]",
+        "Cancel=[\"2\"]"
+      ],
+      "steps": "Build Test",
+      "region": "  Color:  ☐ Build  ☐ Test  ✔ Submit\n  Day:    Friday\n\n  ❯ 1. Submit answers\n    2. Cancel\n\n  ↑/↓ to navigate · ←/→ to switch · enter to select · esc to cancel"
+    }
+  ],
+  "I-first-footer-wrapped.ansi": [
+    {
+      "kind": "prompt-select",
+      "question": "Which color?",
+      "family": "select",
+      "options": [
+        "Red=[\"1\"]",
+        "Green=[\"2\"]"
+      ],
+      "field": {
+        "key": "3",
+        "focused": false,
+        "text": "Type something else ↑/↓ to navigate · ←/→ to switch ·",
+        "purpose": "answer",
+        "pointer": "above",
+        "lines": 3
+      },
+      "region": "────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────\n  Ask  Color   Size   Day   Submit\n\n  Which color?\n  ❯ 1. Red\n       Red\n    2. Green\n       Green\n    3. Type something else\n\n  ↑/↓ to navigate · ←/→ to switch ·\n  enter to select · esc to cancel"
+    }
+  ],
+  "J-checkbox-like-label.ansi": [
+    {
+      "kind": "prompt-select",
+      "question": "Which status?",
+      "family": "select",
+      "options": [
+        "[x] Done=[\"1\"]",
+        "Pending=[\"2\"]"
+      ],
+      "field": {
+        "key": "3",
+        "focused": false,
+        "text": "",
+        "purpose": "answer",
+        "pointer": "above"
+      },
+      "region": "────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────\n  Ask  Status   Day   Submit\n\n  Which status?\n  ❯ 1. [x] Done\n    2. Pending\n    3. Type something else\n\n  ↑/↓ to navigate · ←/→ to switch · enter to select · esc to cancel"
+    }
+  ],
+  "K-menu-clean.ansi": [
+    {
+      "kind": "menu",
+      "actions": [
+        "Continue=[\"Enter\"]",
+        "Cancel=[\"Escape\"]"
+      ],
+      "region": "────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────\n  Rewind\n\n  Restore the code and/or conversation to the point before…\n\n  ❯ 1. Continue\n    2. Cancel\n\n  Enter to continue · Esc to cancel"
+    }
+  ],
+  "K-menu-under-ask-prose.ansi": [
+    {
+      "kind": "menu",
+      "actions": [
+        "Continue=[\"Enter\"]",
+        "Cancel=[\"Escape\"]"
+      ],
+      "region": "────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────\n  Rewind\n\n  Restore the code and/or conversation to the point before…\n\n  ❯ 1. Continue\n    2. Cancel\n\n  Enter to continue · Esc to cancel"
+    }
+  ],
+  "P-plain-first.ansi": [
+    {
+      "kind": "prompt-select",
+      "question": "Which color?",
+      "family": "select",
+      "options": [
+        "Red=[\"1\"]",
+        "Green=[\"2\"]"
+      ],
+      "field": {
+        "key": "3",
+        "focused": false,
+        "text": "",
+        "purpose": "answer",
+        "pointer": "above"
+      },
+      "region": " ▐▛███▛█   Claude Code v2.1.353\n\n❯ ask\n\n\n────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────\n  Ask  Color   Size   Day   Submit\n\n  Which color?\n  ❯ 1. Red\n       Red\n    2. Green\n       Green\n    3. Type something else\n\n  ↑/↓ to navigate · ←/→ to switch · enter to select · esc to cancel"
+    }
+  ],
+  "P-plain-review.ansi": [
+    {
+      "kind": "unread-dialog",
+      "key": "Escape",
+      "region": "  ↑/↓ to navigate · ←/→ to switch · enter to select · esc to cancel"
+    }
+  ],
+  "U-clipped-last-on-field.ansi": [
+    {
+      "kind": "menu",
+      "actions": [
+        "Submit=[\"Enter\"]",
+        "Edit in Vim=[\"ctrl+g\"]",
+        "Cancel=[\"Escape\"]"
+      ],
+      "region": "────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────\n  Ask  Color ✔   Size…\n\n  Which day?\n    1. Monday\n       Monday\n    2. Friday\n       Friday\n  ❯ 3. Type something else\n\n  ↑/↓ to navigate · enter to submit · ctrl+g to edit in Vim · esc to cancel"
+    }
+  ],
+  "U-clipped-numbered-continuation.ansi": [
+    {
+      "kind": "menu",
+      "actions": [
+        "Submit=[\"Enter\"]",
+        "Edit in Vim=[\"ctrl+g\"]",
+        "Cancel=[\"Escape\"]"
+      ],
+      "region": "────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────\n  Ask  Color   Size…\n\n  Which color?\n    1. Red\n    2. Green\n  ❯ 3. Teal for item\n       4. and blue for item 5\n\n  ↑/↓ to navigate · enter to submit · ctrl+g to edit in Vim · esc to cancel"
+    }
+  ],
+  "U-inner-rule-first.ansi": [
+    {
+      "kind": "prompt-select",
+      "question": "Which color?",
+      "family": "select",
+      "options": [
+        "Red=[\"1\"]",
+        "Green=[\"2\"]"
+      ],
+      "field": {
+        "key": "3",
+        "focused": false,
+        "text": "",
+        "purpose": "answer",
+        "pointer": "above"
+      },
+      "region": " ▐▛███▛█   Claude Code v2.1.353\n\n❯ ask\n\n\n────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────\n  Ask  Color   Size   Day   Submit\n\n  About the colour\n  ────────────────────────────────────────\n  Which color?\n  ❯ 1. Red\n       Red\n    2. Green\n       Green\n    3. Type something else\n\n  ↑/↓ to navigate · ←/→ to switch · enter to select · esc to cancel"
+    }
+  ],
+  "U-many-footer-wrapped.ansi": [
+    {
+      "kind": "menu",
+      "actions": [
+        "Cancel=[\"Escape\"]"
+      ],
+      "region": "────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────\n  Ask  Color ✔   Size   Day   Submit\n\n  Which sizes?\n  ❯ 1. [ ] Small\n    2. [ ] Large\n    3. [ ] Type something else\n       Next\n\n  ↑/↓ to navigate · ←/→ to switch ·\n  space to toggle · esc to cancel"
+    }
+  ],
+  "U-plain-last-on-field.ansi": [
+    {
+      "kind": "menu",
+      "actions": [
+        "Submit=[\"Enter\"]",
+        "Edit in Vim=[\"ctrl+g\"]",
+        "Cancel=[\"Escape\"]"
+      ],
+      "region": "────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────\n  Ask  Color ✔   Size ✔   Day   Submit\n\n  Which day?\n    1. Monday\n       Monday\n    2. Friday\n       Friday\n  ❯ 3. Type something else\n\n  ↑/↓ to navigate · enter to submit · ctrl+g to edit in Vim · esc to cancel"
+    }
+  ],
+  "U-two-current-tabs.ansi": [
+    {
+      "kind": "prompt-select",
+      "question": "Which color?",
+      "family": "select",
+      "options": [
+        "Red=[\"1\"]",
+        "Green=[\"2\"]"
+      ],
+      "field": {
+        "key": "3",
+        "focused": false,
+        "text": "",
+        "purpose": "answer",
+        "pointer": "above"
+      },
+      "region": "────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────\n  Ask  Color   Size   Day   Submit\n\n  Which color?\n  ❯ 1. Red\n       Red\n    2. Green\n       Green\n    3. Type something else\n\n  ↑/↓ to navigate · ←/→ to switch · enter to select · esc to cancel"
+    }
+  ]
+}

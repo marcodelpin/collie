@@ -29,6 +29,17 @@ describe("the text row of a form with several questions", () => {
     expect(questionOf(text)?.field?.text).toBe("Type something in French");
   });
 
+  it("on a pick-many question too: the placeholder is empty, an answer that begins like it is the answer", () => {
+    const multiOf = (text: string) => {
+      const card = blocksOf(text).find((b) => b.kind === "multi-select");
+      return card?.kind === "multi-select" && card.multi.phase === "checkbox" ? card.multi : null;
+    };
+    expect(multiOf(raw("many-open"))?.field?.text).toBe("");
+    const text = raw("many-open").replace("Type something else", "Type something in French");
+    expect(text).not.toBe(raw("many-open"));
+    expect(multiOf(text)?.field?.text).toBe("Type something in French");
+  });
+
   it("offers no card while the pointer is drawn on an option and on the text row at once", () => {
     // The field owns the keyboard (its own pointer), and a partial redraw also left one on Friday.
     const text = raw("last-on-field").replace("   \u001b[38;5;248m 2. \u001b[39mFriday", "  \u276f\u001b[38;5;248m 2. \u001b[39mFriday");

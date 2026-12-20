@@ -10,7 +10,7 @@
 
 import type { StyledLine } from "../../blocks";
 import type { WizardStepChip } from "../wizard-model";
-import { ASK_FORM_ROWS, ASK_TABS_HEADER, askTabsRowAbove, hasSeveralQuestions, isBlank, isRuleRow, lineText } from "./markers";
+import { ASK_TABS_HEADER, isRuleRow, lineText } from "./markers";
 
 const ASK_WORD = /^\s*Ask {2}/;
 /** The space between two labels. Two spaces are a label's own, so a header that holds them stays one label. */
@@ -47,37 +47,29 @@ export function parseAskTabs(line: StyledLine): AskTabs | null {
   const isMarked = (tab: { at: number }) => marked.some(([from, to]) => tab.at >= from && tab.at < to);
   const chips = tabs.map((tab) => ({ label: tab.label.replace(ANSWERED, ""), answered: ANSWERED.test(tab.label), current: isMarked(tab) }));
   if (chips.some((chip) => chip.label === "")) return null;
-  const submitCurrent = isMarked(submit);
-  // One tab is current at most. Anything else is a theme we do not know, and the step would be a guess.
-  if (chips.filter((chip) => chip.current).length + Number(submitCurrent) > 1) return null;
-  return { chips, submitCurrent };
+  // How many tabs are current is the claim rule's question (claimAskTabs).
+  return { chips, submitCurrent: isMarked(submit) };
 }
 
-/** Whether the read says which tab is current. A plain read marks none, and then two tabs that ask the same words
- *  with the same options cannot be told apart: no card may be offered for one of them. */
-export function knowsCurrentTab(tabs: AskTabs): boolean {
-  return tabs.submitCurrent || tabs.chips.some((chip) => chip.current);
-}
-
-/** The rows a footer of a form with several questions may wrap onto. */
-const FOOTER_ROWS = 3;
+/** The footer of this form when it stands on one row: what a footer is from its first hint to its last. */
+const ONE_ROW_FOOTER = /^\u2191\/\u2193 to navigate \u00b7 .+ \u00b7 esc to cancel$/u;
+const POINTER_ROW = /^\s*\u276f/u;
 
 /**
- * The rows the unread-dialog card binds its keys to on a form with several questions that no reader took: from the
- * tab row, or else from the nearest rule, down to the last row. At least what the menu it stands in for bound, so
- * an Escape or an Enter armed on one question never reaches another one. Undefined on any other screen.
+ * The one claim rule of the three cards of this form (pick one, pick many, the review). The tab row at `header` is
+ * read whole with `Submit` last, exactly one tab is in reverse video, the dialog's rule is the row directly above
+ * it, the footer is row `fi` alone, and one row between them carries the pointer. Anything else, a plain read
+ * included, is not read with certainty: null, and the screen goes to the readers of 4f3ad8860 (collie-4as).
  */
-export function severalQuestionsRegion(texts: string[]): string | undefined {
-  let fi = texts.length - 1;
-  while (fi >= 0 && isBlank(texts[fi]!)) fi--;
-  if (fi < 0) return undefined;
-  const tabs = askTabsRowAbove(texts, fi, ASK_FORM_ROWS);
-  if (tabs >= 0) return texts.slice(tabs, fi + 1).join("\n");
-  if (!hasSeveralQuestions(texts, Math.max(0, fi - FOOTER_ROWS), fi)) return undefined;
-  for (let i = fi - 1; i >= 0 && i >= fi - ASK_FORM_ROWS; i--) {
-    if (isRuleRow(texts, i)) return texts.slice(i + 1, fi + 1).join("\n");
-  }
-  return undefined;
+export function claimAskTabs(lines: StyledLine[], texts: string[], header: number, fi: number): AskTabs | null {
+  const tabs = parseAskTabs(lines[header]!);
+  if (tabs === null) return null;
+  if (tabs.chips.filter((chip) => chip.current).length + Number(tabs.submitCurrent) !== 1) return null;
+  if (header < 1 || !isRuleRow(texts, header - 1)) return null;
+  if (!ONE_ROW_FOOTER.test(texts[fi]!.trim())) return null;
+  let pointers = 0;
+  for (let i = header + 1; i < fi; i++) if (POINTER_ROW.test(texts[i]!)) pointers++;
+  return pointers === 1 ? tabs : null;
 }
 
 /** The columns painted with a background, which is how the parser hands on reverse video. */

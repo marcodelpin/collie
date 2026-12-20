@@ -251,8 +251,7 @@ export const DIALOG_CONTRACT: DialogContract = {
     // stand in as the bridge's expected prompt. The LAST non-blank row can: it is literal text the
     // pane really carries, and on an unread modal it is the row that changes first when the screen
     // moves. Taken off the signature's own tail so the two can never disagree.
-    // An adapter that can tell the dialog's own rows binds those instead (bindRegion), never fewer.
-    region: (m) => m.bindRegion ?? m.signature.split("\n").at(-1) ?? "",
+    region: (m) => m.signature.split("\n").at(-1) ?? "",
   },
 };
 

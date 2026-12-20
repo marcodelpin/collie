@@ -299,7 +299,7 @@ function answerFieldAccess(tapped: PromptModel): FieldAccess<"prompt-select"> {
       return { key: row.key, focused: row.focused, text: row.text, pointer: row.pointer ?? "none" };
     },
     sameDialog: (m) => promptsSameIdentity(m, tapped),
-    digitFocuses: tapped.feedback?.byArrows !== true,
+    digitFocuses: true,
   };
 }
 
