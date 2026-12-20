@@ -654,6 +654,11 @@ function sentRequest(body: JsonObject | undefined, pane: string, host: string | 
   return request;
 }
 
+/** A fresh read of the pane (`GET /api/pane/:id`) answers `text`: the screen the pane shows now. Use with `server.use(...)`. */
+export function paneShows(text: string) {
+  return http.get(/\/api\/pane\/[^/]+$/, ({ request }) => HttpResponse.json({ paneId: decodeURIComponent(new URL(request.url).pathname.split("/").at(-1) ?? ""), text, truncated: false, revision: 2 }));
+}
+
 /**
  * Answer every Send Protocol request with `answer` (this machine and crew members alike), recording
  * each one. Use with `server.use(...)`.
