@@ -391,28 +391,22 @@ function tickSteadySignature(signature: string): string {
 }
 
 /**
- * The rows a dialog paints ABOVE its question: what it asks about (the header, the command, the file,
- * the diff). Read from {@link PromptModel.askRegion} where the grammar found the dialog's edge, else
- * from {@link PromptModel.signature}, cut at the question's first row, with running rows held still
- * ({@link tickSteadyRow}). No pointer is ever in them, so the same dialog with its pointer on another
- * row has the same subject rows. A question the rows do not contain leaves them whole, which only
- * makes two readings differ more often.
- */
-export function promptSubjectRows(m: PromptModel): string {
-  const rows = (typeof m.askRegion === "string" ? m.askRegion : m.signature).split("\n");
-  const first = m.question.split("\n")[0]!.trim();
-  const at = first === "" ? -1 : rows.findIndex((row) => row.trim() === first);
-  return tickSteadySignature((at < 0 ? rows : rows.slice(0, at)).join("\n"));
-}
-
-/**
- * A key for the dialog a card answers: its family, question, identity rows and subject rows. Two
- * derivations of the same dialog have the same key whatever row the pointer is on; another dialog with
- * the same labels (another command to approve) has another key. A card keys its option buttons by it,
- * so a press begun on one dialog never ends on the next one's button (collie-tq9).
+ * A key for the dialog a card answers: its family, its question, what every button says (label and
+ * description), and the rows the commit comparison reads ({@link sameDialogRows}): the dialog's own
+ * rows where the grammar found its edge and a subject under it, else the region and the lookback rows
+ * with their running rows held still. Two derivations the entry guard calls another dialog have
+ * another key, so a card that keys its option buttons by it never ends a press begun on one dialog on
+ * the next one's button (collie-tq9). The pointer is in those rows: a press across a pointer redraw
+ * fires nothing, and the next tap answers. A ticking row the comparison holds still keeps the key.
  */
 export function promptDialogKey(m: PromptModel): string {
-  return JSON.stringify([m.family, m.question, m.coreSignature, promptSubjectRows(m)]);
+  const rows = m.bindRegion !== undefined ? [m.askRegion ?? null] : [steadyRows(m.askRegion), steadyRows(m.signature)];
+  return JSON.stringify([m.family, m.question, m.options.map((o) => [o.label, o.description ?? null]), rows]);
+}
+
+/** An optional run of rows with its running rows held still; absent and `null` (no edge) read as `null`. */
+function steadyRows(rows: string | null | undefined): string | null {
+  return rows === null || rows === undefined ? null : tickSteadySignature(rows);
 }
 
 /**

@@ -221,6 +221,8 @@ export function MenuBlock({ menu, lines, onAction, disabled }: MenuBlockProps) {
         </div>
       )}
 
+      {/* Keyed by the menu they answer (collie-tq9): a redraw as another menu is new buttons, so a
+          press begun on one never releases on the next one's handler. */}
       {/* The footer's own actions. Cancel (Esc) is de-emphasised like every other abort affordance in
           the block family — it is not a peer of the things that commit. */}
       <div className="flex flex-col gap-1">
@@ -230,7 +232,7 @@ export function MenuBlock({ menu, lines, onAction, disabled }: MenuBlockProps) {
             const id = `action-${i}`;
             return (
               <button
-                key={id}
+                key={`${menu.signature}:${id}`}
                 type="button"
                 disabled={locked}
                 onClick={() => press(id, { keys: action.keys, nav: false })}
@@ -247,7 +249,7 @@ export function MenuBlock({ menu, lines, onAction, disabled }: MenuBlockProps) {
             const id = `cancel-${i}`;
             return (
               <button
-                key={id}
+                key={`${menu.signature}:${id}`}
                 type="button"
                 disabled={locked}
                 onClick={() => press(id, { keys: action.keys, nav: false })}
