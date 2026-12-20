@@ -153,6 +153,26 @@ describe("what the answer says never changes whose text it is", () => {
   });
 });
 
+describe("rows that only look like the field or the escape row", () => {
+  it("an option whose label begins `Type something` stays an option of the ask form", () => {
+    for (const state of ["open", "field-typed"]) {
+      const m = detect(raw(state).replace("2. Production", "2. Type something to the log"))!;
+      expect(m.options.map((o) => o.label)).toEqual(["Staging", "Type something to the log", ...OPTIONS.slice(2)]);
+      expect(m.feedback?.key).toBe("5");
+    }
+  });
+
+  it("the older form, with its ruled-off escape row: an answer that begins like that row is still the field", () => {
+    const rule = "\u2500".repeat(120);
+    const older = (typed: string) =>
+      [rule, " \u2610 Target", "", "Which host?", "", "\u276f 1. Staging", "  2. Production", `  3. ${typed}`, rule, "  4. Chat about this", "", "Enter to select \u00b7 \u2191/\u2193 to navigate \u00b7 Esc to cancel"].join("\n");
+    expect(detect(older("Type something."))!.feedback).toMatchObject({ key: "3", text: "" });
+    const m = detect(older("Chat about this tomorrow"))!;
+    expect(m.feedback).toMatchObject({ key: "3", purpose: "answer", text: "Chat about this tomorrow" });
+    expect(m.options.map((o) => o.label)).toEqual(["Staging", "Production", "Chat about this"]);
+  });
+});
+
 describe("a long or unusual question", () => {
   const RULE = "\u2500".repeat(120);
   const dialog = (above: string[], pointed: 1 | 3) =>
