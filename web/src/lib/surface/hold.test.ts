@@ -213,6 +213,24 @@ describe("which dialog a hold may adopt", () => {
     expect(dialogShowsRequest(dialogOf("claude-lab--permission-edit--w82.txt"), req({ tool: "Edit", input: "/lab/docs/notes.txt", cwd: "/lab" }), HOLD)).toBe(true);
   });
 
+  it("needs every line of a written body in the preview, in order: two edits of one file differ only there", () => {
+    const edit = dialogOf("claude-lab--permission-edit--w82.txt");
+    const input = (body: string) => shownInput({ file_path: "/lab/docs/notes.txt", old_string: "lab notes scratch", new_string: body }, HOLD.inputShown, HOLD.inputDetails.Edit);
+    expect(dialogShowsRequest(edit, req({ tool: "Edit", input: input("lab notes scratch, edited"), cwd: "/lab" }), HOLD)).toBe(true);
+    // A part of the line the preview prints is still that line: an edit may replace part of a line.
+    expect(dialogShowsRequest(edit, req({ tool: "Edit", input: input("scratch, edited"), cwd: "/lab" }), HOLD)).toBe(true);
+    expect(dialogShowsRequest(edit, req({ tool: "Edit", input: input("lab notes scratch, bravo"), cwd: "/lab" }), HOLD)).toBe(false);
+    // A second line the preview does not show: the preview is cut, or is another request's.
+    expect(dialogShowsRequest(edit, req({ tool: "Edit", input: input("lab notes scratch, edited\nsecond line"), cwd: "/lab" }), HOLD)).toBe(false);
+    // A long body line the preview wraps over two rows still shows.
+    const wrapped = "Edit file\n docs/notes.txt\n 1 +lab notes scratch, edited with a tail long en\n   ough to wrap\n Do you want to make this edit to notes.txt?";
+    expect(dialogShowsRequest(wrapped, req({ tool: "Edit", input: input("lab notes scratch, edited with a tail long enough to wrap"), cwd: "/lab" }), HOLD)).toBe(true);
+    // The lines in the wrong order are not this body.
+    const two = "Edit file\n docs/notes.txt\n 1 +alpha line\n 2 +bravo line\n Do you want to make this edit to notes.txt?";
+    expect(dialogShowsRequest(two, req({ tool: "Edit", input: input("alpha line\nbravo line"), cwd: "/lab" }), HOLD)).toBe(true);
+    expect(dialogShowsRequest(two, req({ tool: "Edit", input: input("bravo line\nalpha line"), cwd: "/lab" }), HOLD)).toBe(false);
+  });
+
   it("never matches a dialog with no header it knows, or no text", () => {
     expect(dialogShowsRequest("Do you want to proceed?\n ls", req({ input: "ls -la" }), HOLD)).toBe(false);
     expect(dialogShowsRequest("Bash command\n   ls -la", req({ input: "rm -rf build" }), HOLD)).toBe(false);

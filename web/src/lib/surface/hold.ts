@@ -261,14 +261,16 @@ export function inputLinesOf(input: string, detail: HoldInputDetail | undefined)
 }
 
 /**
- * Whether a permission dialog shows this very request, so the hold may take the dialog as its own.
- * Four things must agree. The header names the request's tool (profile `headers`). The header has the
+ * Whether a permission dialog shows this very request, so the hold may take the dialog as its own, and
+ * may keep it on a later read. Five things must agree. The header names the request's tool (profile `headers`). The header has the
  * subagent mark exactly when the request comes from a subagent. The mark names the request's subagent
  * type; a name on one side only is no match. And every line of the input, in order, fills whole rows
  * of the dialog, each line right after the one before. White space and the `│` gutter are dropped,
  * because the dialog wraps a long line. A path below the agent's folder also matches as the path the
- * dialog prints, relative to that folder. An input too short to tell, or a dialog with no text, never
- * matches: the dialog then stays the screen's own keys ask.
+ * dialog prints, relative to that folder. And a tool that writes a body (profile `inputDetails` `body`)
+ * shows every line of it in the preview, in order: two edits of one file differ only there. An input
+ * too short to tell, or a dialog with no text, never matches: the dialog then stays the screen's own
+ * keys ask.
  */
 export function dialogShowsRequest(
   dialogText: string | null,
@@ -292,7 +294,51 @@ export function dialogShowsRequest(
   const cwd = request.cwd === undefined ? "" : request.cwd.replace(/\/+$/u, "");
   if (cwd !== "" && first.startsWith(`${cwd}/`)) firsts.push(first.slice(cwd.length + 1));
   const body = rows.slice(1).map((row) => squash(row.replace(/│/gu, "")));
-  return firsts.some((line) => squash(line).length >= MATCH_KEY_MIN && fillsInOrder(body, [line, ...rest].map(squash)));
+  if (!firsts.some((line) => squash(line).length >= MATCH_KEY_MIN && fillsInOrder(body, [line, ...rest].map(squash)))) return false;
+  return bodyShows(body, bodyLinesOf(request.input, hold.inputDetails[request.tool]).map(squash).filter((line) => line.length > 0));
+}
+
+/**
+ * The lines of the text a tool writes, from the input shown: every line after the first `[body: ...]`
+ * line of the profile, up to the next detail line. Empty when the tool writes no body.
+ */
+export function bodyLinesOf(input: string, detail: HoldInputDetail | undefined): string[] {
+  if (detail === undefined || detail.body.length === 0) return [];
+  const lines = input.split("\n");
+  const names = [...detail.flags, ...detail.body];
+  const start = lines.findIndex((line, i) => i > 0 && detail.body.some((name) => line.startsWith(`[${name}: `)));
+  if (start === -1) return [];
+  const rest = lines.slice(start + 1);
+  const end = rest.findIndex((line) => names.some((name) => line.startsWith(`[${name}: `)));
+  return end === -1 ? rest : rest.slice(0, end);
+}
+
+/**
+ * Whether every line of a written body shows in the preview, in order. A preview prints each line of
+ * the file with a line number and a mark in front, and wraps a long one, so a line counts as shown when
+ * a run of rows, joined, holds it; the next line is looked for after that run. A preview that shows
+ * another body, or cuts this one, does not show the request: its hold card answers it.
+ */
+function bodyShows(rows: readonly string[], keys: readonly string[]): boolean {
+  let at = 0;
+  for (const key of keys) {
+    at = rowsHolding(rows, at, key);
+    if (at === -1) return false;
+  }
+  return true;
+}
+
+/** The row after the first run from `start` or later whose rows, joined, hold `key`, or -1. */
+function rowsHolding(rows: readonly string[], start: number, key: string): number {
+  for (let from = start; from < rows.length; from += 1) {
+    let joined = "";
+    for (let end = from; end < rows.length; end += 1) {
+      joined += rows[end];
+      if (joined.includes(key)) return end + 1;
+      if (joined.length >= key.length * 2 + 16) break;
+    }
+  }
+  return -1;
 }
 
 /** Whether the keys fill whole rows in order, each key starting on the row after the one before. */

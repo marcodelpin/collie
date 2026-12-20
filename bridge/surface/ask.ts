@@ -26,6 +26,7 @@ import { readRows } from "../../web/src/lib/surface/split.ts";
 import type { AskReason, AskReceipt, AskReply, Answer, AskOutcome } from "../../web/src/lib/surface/ask.ts";
 import { surfaceOfScreen } from "../../web/src/lib/surface/fold.ts";
 import { rowText } from "../../web/src/lib/surface/frame.ts";
+import { dialogShowsRequest } from "../../web/src/lib/surface/hold.ts";
 import { answerEchoOf, askOfLift, hashDialogsAs, liftDialog, readerBlocks, type LiftedDialog } from "../../web/src/lib/surface/lift.ts";
 import type { ProfileMatch } from "../../web/src/lib/surface/profile.ts";
 import { ANOTHER_SEND, type ReadMark } from "../../web/src/lib/surface/send.ts";
@@ -312,6 +313,17 @@ export function sameDialog(a: LiftedDialog, b: LiftedDialog): boolean {
     case "unread-dialog":
       return false;
   }
+}
+
+/**
+ * Whether a hold's adopted dialog is still on the screen as `dialog`: the same dialog by the contract's
+ * identity, AND it still shows the hold's own request (`dialogShowsRequest`). The identity alone leaves
+ * out the command: two subagents' `touch` dialogs in one folder differ only there, so a tap on the
+ * second must never count as the first's (collie-dbb).
+ */
+export function holdKeeps(held: Pick<Held, "dialog" | "request" | "profile">, dialog: LiftedDialog | null): boolean {
+  if (held.dialog === null || dialog === null || !sameDialog(held.dialog, dialog)) return false;
+  return dialogShowsRequest(dialog.region, held.request, held.profile);
 }
 
 /**
@@ -645,7 +657,7 @@ export class AskAnswerer {
         if (check === null && state.partialRead === true) {
           return this.holdReply(answer, target, held, "refused", "unreadable", state, { detail: PARTIAL_ASK_READ });
         }
-        if (check === null || check.dialog === null || !sameDialog(held.dialog, check.dialog)) {
+        if (check === null || !holdKeeps(held, check.dialog)) {
           holds.end(held, "desk");
           return this.holdReply(answer, target, held, "refused", "ask_desk", state, {});
         }
