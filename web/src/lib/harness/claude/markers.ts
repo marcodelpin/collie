@@ -458,17 +458,58 @@ export function wrappedSelectFooter(texts: string[]): { startLine: number; lastR
   return { startLine: footer.startLine, lastRow: texts[footer.endLine]! };
 }
 
+/** Menu rows read so far, as the trailing 1,2,...,m run of them, or [] (see prompt-select.ts, which re-exports it). */
+export function trailingMenuRows<T extends { n: number }>(rows: T[]): T[] {
+  if (rows.length === 0) return [];
+  let s = rows.length - 1;
+  while (s > 0 && rows[s - 1]!.n === rows[s]!.n - 1) s--;
+  return rows[s]!.n === 1 ? rows.slice(s) : [];
+}
+
+// THE PICK-ONE ASK FORM, read by its LAYOUT. Its last row is a text field, so any words at all can stand on that
+// row and wrap under it: `6. Sign off`, `[x] Ready`, `Chat about this`. What they say is never evidence. The
+// layout is (2.1.339 to 2.1.353): the header two columns in, every option's number two columns right of it,
+// and a wrapped row or a description deeper still.
+const ASK_ROW = /^(\s*(?:\u276f\s*)?)([1-9])\.(?:\s+(.*))?$/u;
+/** How far an option's number sits right of the `Ask` header. */
+const ASK_NUMBER_INDENT = 2;
+/** The rows an answer may wrap onto under its row (prompt-select.ts MAX_ANSWER_WRAP), and the gap below it. */
+const ASK_FIELD_ROWS = 24 + 3;
+/** The options with their descriptions, then the question, up to the dialog's rule, and the field's own rows. */
+const ASK_FORM_ROWS = 96 + ASK_FIELD_ROWS;
+
+export interface AskFormRow {
+  index: number;
+  n: number;
+  label: string;
+  pointed: boolean;
+}
+
+/**
+ * The ask form whose rows end above row `end` (its footer's first row): its header row, and its menu rows as
+ * the trailing 1,2,...,m run in the number column, or null without the header. The header is the first row
+ * under the NEAREST rule, so a newer panel's top border is never crossed into an old question.
+ */
+export function askFormAbove(texts: string[], end: number): { header: number; rows: AskFormRow[] } | null {
+  const header = askHeaderAbove(texts, end, ASK_FORM_ROWS);
+  if (header < 0) return null;
+  const column = texts[header]!.search(/\S/) + ASK_NUMBER_INDENT;
+  const rows: AskFormRow[] = [];
+  for (let i = header + 1; i < end; i++) {
+    const m = ASK_ROW.exec(texts[i]!);
+    if (m === null || m[1]!.length !== column) continue;
+    rows.push({ index: i, n: Number(m[2]), label: (m[3] ?? "").trim(), pointed: m[1]!.includes("\u276f") });
+  }
+  return { header, rows: trailingMenuRows(rows) };
+}
+
 // THE ASK FORM WITH THE POINTER ON ITS FREE-TEXT ROW (Claude Code 2.1.35x). While the pointer stands on the last
 // row of a pick-one question (`5. Type something else`), the footer says `enter to submit`, then `ctrl+g to
 // edit in Vim`, in place of `enter to select`. Those are ordinary words, so the family is claimed from the
-// dialog too (ADR 0053): the LAST numbered row above the footer carries the pointer and no checkbox, and
-// the dialog opens with the ask form's header.
+// dialog too (ADR 0053): a question and its options under the ask form's header, the pointer on the last row,
+// and nothing but that row's own wrapped text between it and the footer.
 const ASK_FIELD_FOOTER = /\benter to submit\b/i;
-const NUMBERED_ROW = /^\s*(\u276f\s*)?[1-9]\.\s+(\S.*)$/u;
-/** The rows an answer may wrap onto under its row (prompt-select.ts MAX_ANSWER_WRAP), and the gap below it. */
-const ASK_FIELD_ROWS = 24 + 3;
-/** The options with their descriptions, then the question, up to the dialog's rule. */
-const ASK_FORM_ROWS = 96;
+const CHECKBOX_ROW = /^\[.\]/u;
 
 /** The footer of a pick-one ask form whose free-text row has the pointer, as the rows it fills, or null. */
 function askFieldFooter(texts: string[]): { startLine: number; lastRow: string } | null {
@@ -478,14 +519,20 @@ function askFieldFooter(texts: string[]): { startLine: number; lastRow: string }
   if (!texts.slice(Math.max(0, end - MAX_FOOTER_ROWS + 1), end + 1).some((t) => /\bsubmit\b/i.test(t))) return null;
   const footer = readKeyHintFooter(texts);
   if (footer === null || !ASK_FIELD_FOOTER.test(footer.text)) return null;
-  for (let i = footer.startLine - 1; i >= 0 && i >= footer.startLine - ASK_FIELD_ROWS; i--) {
-    const row = NUMBERED_ROW.exec(texts[i]!);
-    if (row === null) continue;
-    if (row[1] === undefined || /^\[.\]/u.test(row[2]!)) return null;
-    if (askHeaderAbove(texts, i, ASK_FORM_ROWS) < 0) return null;
-    return { startLine: footer.startLine, lastRow: texts[footer.endLine]! };
+  const form = askFormAbove(texts, footer.startLine);
+  if (form === null || form.rows.length < 2) return null;
+  const field = form.rows.at(-1)!;
+  const choices = form.rows.slice(0, -1);
+  if (!field.pointed || footer.startLine - field.index > ASK_FIELD_ROWS) return null;
+  // The pick-many form: a checkbox on every choice. One on the field's row alone is what someone typed.
+  if (choices.every((row) => CHECKBOX_ROW.test(row.label))) return null;
+  // No question above the options: the prompt reader would have nothing to ask, so the menu keeps the screen.
+  if (texts.slice(form.header + 1, form.rows[0]!.index).every((t) => questionRowText(t) === "")) return null;
+  const column = texts[form.header]!.search(/\S/) + ASK_NUMBER_INDENT;
+  for (let i = field.index + 1; i < footer.startLine; i++) {
+    if (!isBlank(texts[i]!) && texts[i]!.search(/\S/) <= column) return null;
   }
-  return null;
+  return { startLine: footer.startLine, lastRow: texts[footer.endLine]! };
 }
 
 /**

@@ -7700,22 +7700,32 @@
    "version": "2.1.339",
    "state": "dialog"
   },
-  "claude--v2-1-35x-select-one-open--w120.txt": {
+  "claude--v2-1-353-select-one-open--w120.txt": {
    "harness": "claude",
-   "version": "2.1.35x",
+   "version": "2.1.353",
+   "state": "dialog"
+  },
+  "claude--v2-1-353-select-one-field-empty--w120.txt": {
+   "harness": "claude",
+   "version": "2.1.353",
+   "state": "dialog"
+  },
+  "claude--v2-1-353-select-one-field-typed--w120.txt": {
+   "harness": "claude",
+   "version": "2.1.353",
+   "state": "dialog"
+  },
+  "claude--v2-1-353-select-one-field-wrapped--w120.txt": {
+   "harness": "claude",
+   "version": "2.1.353",
+   "state": "dialog"
+  },
+  "claude--v2-1-353-select-one-field-wrapped-off-row--w120.txt": {
+   "harness": "claude",
+   "version": "2.1.353",
    "state": "dialog"
   },
   "claude--v2-1-35x-select-one-pointer-field--w120.txt": {
-   "harness": "claude",
-   "version": "2.1.35x",
-   "state": "dialog"
-  },
-  "claude--v2-1-35x-select-one-field-typed--w120.txt": {
-   "harness": "claude",
-   "version": "2.1.35x",
-   "state": "dialog"
-  },
-  "claude--v2-1-35x-select-one-field-typed-off-row--w120.txt": {
    "harness": "claude",
    "version": "2.1.35x",
    "state": "dialog"
