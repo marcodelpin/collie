@@ -520,6 +520,22 @@ export interface AskFormRow {
  * under the NEAREST rule, so a newer panel's top border is never crossed into an old question. With `head` as
  * ASK_TABS_HEADER it reads one tab of a form with several questions, which has the same layout.
  */
+/**
+ * The column an ask form's option numbers stand at, under its header row (ASK_FORM_HEADER or the tab row) above
+ * `end`, or -1 when no such header is there. A typed answer's own numbered lines stand deeper: they are text.
+ */
+export function askOptionColumn(texts: string[], end: number): number {
+  let header = askHeaderAbove(texts, end, ASK_FORM_ROWS);
+  if (header < 0) header = askHeaderAbove(texts, end, ASK_FORM_ROWS, ASK_TABS_HEADER);
+  return header < 0 ? -1 : texts[header]!.search(/\S/) + ASK_NUMBER_INDENT;
+}
+
+/** The column of a numbered row's number, as askFormAbove measures it (the pointer counted in), or -1. */
+export function askRowColumn(text: string): number {
+  const m = ASK_ROW.exec(text);
+  return m === null ? -1 : m[1]!.length;
+}
+
 export function askFormAbove(texts: string[], end: number, head: RegExp = ASK_FORM_HEADER): { header: number; rows: AskFormRow[] } | null {
   const header = askHeaderAbove(texts, end, ASK_FORM_ROWS, head);
   if (header < 0) return null;

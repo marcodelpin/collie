@@ -193,6 +193,8 @@ function detectTabbedForm(lines: StyledLine[], texts: string[], fi: number): Wiz
   if (form === null || form.rows.length < 2) return null;
   const tabs = parseAskTabs(lines[form.header]!);
   if (tabs === null) return null;
+  // The form always points at one of its rows. Rows that look like one with no pointer are prose (collie-4as).
+  if (!form.rows.some((row) => row.pointed)) return null;
   const [first, second] = form.rows;
   const review = form.rows.length === 2 && first!.label === "Submit answers" && second!.label === "Cancel";
   const model = review ? tabbedReview(texts, form, tabs, fi) : tabbedQuestion(texts, form, tabs, footerAt, fi);
@@ -246,12 +248,16 @@ function tabbedReview(texts: string[], form: TabbedForm, tabs: AskTabs, fi: numb
   for (let i = form.header + 1; i < form.rows[0]!.index; i++) {
     const t = texts[i]!;
     if (isBlank(t)) continue;
-    const label = chips.findIndex((chip, k) => k > open && t.startsWith(`${chip.label}:`, column));
-    if (t.trim().startsWith("\u26a0")) warned = true;
+    // A row at the labels' column is a label or the warning; a deeper one is the open answer wrapped, whatever it
+    // starts with. Any other row is a layout we do not know, and a review that would hide it is not shown.
+    const at = t.search(/\S/);
+    const label = at === column ? chips.findIndex((chip, k) => k > open && t.startsWith(`${chip.label}:`, column)) : -1;
+    if (at === column && t.trim().startsWith("\u26a0")) warned = true;
     else if (label >= 0) {
       open = label;
       rows[label] = t.slice(column + chips[label]!.label.length + 1).trim();
-    } else if (open >= 0) rows[open] = `${rows[open]!} ${t.trim()}`.trim();
+    } else if (open >= 0 && at > column) rows[open] = `${rows[open]!} ${t.trim()}`.trim();
+    else return null;
   }
   if (chips.some((chip, k) => chip.answered && rows[k] === "")) return null;
   return {
