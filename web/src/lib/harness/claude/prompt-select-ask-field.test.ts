@@ -263,3 +263,33 @@ describe("the same footer words on another screen claim nothing", () => {
     expect(detect(text)).toBeNull();
   });
 });
+
+describe("a screen the form's reader leaves to the other readers", () => {
+  const MENU_KEYS = [["Enter"], ["ctrl+g"], ["Escape"]];
+  const menuKeys = (text: string) => detectMenu(linesOf(text))?.actions.map((a) => a.keys);
+
+  it("a panel with a title in its border under an open question reads as the panel alone", () => {
+    const whole = stripSgr(readFileSync(join(PANES_DIR, "claude--v2283-fullscreen-plugin-marketplaces-changed--w82.txt"), "utf8")).split("\n");
+    const panel = whole.slice(whole.findIndex((row) => row.startsWith("\u2594"))).join("\n");
+    const both = `${stripSgr(real("open")).trimEnd()}\n\n${panel}`;
+    expect(detect(both)).toBeNull();
+    expect(kindsOf(both)).toEqual(kindsOf(panel));
+    expect(menuKeys(both)).toEqual(menuKeys(panel));
+  });
+
+  it("an answer row shaped like a dialog's overflow notice: the menu the footer spells, never an empty field", () => {
+    const on = raw("field-typed", "\n       \u2191 2 more lines of logs");
+    expect(detect(on)).toBeNull();
+    expect(menuKeys(on)).toEqual(MENU_KEYS);
+    const off = on.replace("\u276f 5.", "  5.").replace("  4. Neither", "\u276f 4. Neither").replace("enter to submit \u00b7 ctrl+g to edit in Vim", "enter to select");
+    expect(off).not.toBe(on);
+    expect(detect(off)?.feedback?.text).not.toBe("");
+  });
+
+  it("a question row shaped like a wizard's steps: the menu, never a wizard whose digit is typed into the field", () => {
+    const steps = raw("field-typed", "ciao").replace("Where should the nightly job run first?", "\u2610 Build  \u2610 Test  \u2714 Submit\n  Where should the nightly job run first?");
+    expect(steps).toContain("\u2714 Submit");
+    expect(kindsOf(steps)).toEqual(["menu"]);
+    expect(menuKeys(steps)).toEqual(MENU_KEYS);
+  });
+});
