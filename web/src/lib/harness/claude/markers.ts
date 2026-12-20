@@ -254,7 +254,7 @@ export const ASK_FORM_HEADER = /^Ask · \S/;
 // `Submit` (`Ask  Color   Size   Submit`), and its footer offers `\u2190/\u2192 to switch`. A digit answers the question
 // and the form goes to the next one at once. Either sign is enough: a rule inside the question hides the tabs, and
 // with the pointer on the text row the footer drops the hint.
-const ASK_TABS_HEADER = /^Ask {2,}\S/;
+export const ASK_TABS_HEADER = /^Ask {2,}\S/;
 const ASK_SWITCH_HINT = /\u2190\/\u2192 to switch/u;
 
 /** Whether the ask form whose last option is on row `last` and whose footer ends on row `fi` holds several questions. */
@@ -264,8 +264,9 @@ export function hasSeveralQuestions(texts: string[], last: number, fi: number): 
 }
 
 /**
- * The ask form's header row (ASK_FORM_HEADER) above `row`: the first non-blank row under the nearest rule, which
- * must sit within `window` rows. Its line index, or -1. Shared by the pick-one and the pick-many reader.
+ * The ask form's header row (ASK_FORM_HEADER, or the `header` asked for) above `row`: the first non-blank row under
+ * the nearest rule, which must sit within `window` rows. Its line index, or -1. Shared by the pick-one and the
+ * pick-many reader.
  */
 export function askHeaderAbove(texts: string[], row: number, window: number, header: RegExp = ASK_FORM_HEADER): number {
   let rule = -1;
@@ -489,7 +490,7 @@ const ASK_NUMBER_INDENT = 2;
 /** The rows an answer may wrap onto under its row (prompt-select.ts MAX_ANSWER_WRAP), and the gap below it. */
 const ASK_FIELD_ROWS = 24 + 3;
 /** The options with their descriptions, then the question, up to the dialog's rule, and the field's own rows. */
-const ASK_FORM_ROWS = 96 + ASK_FIELD_ROWS;
+export const ASK_FORM_ROWS = 96 + ASK_FIELD_ROWS;
 
 export interface AskFormRow {
   index: number;

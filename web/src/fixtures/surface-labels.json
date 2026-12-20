@@ -7700,6 +7700,51 @@
    "version": "2.1.339",
    "state": "dialog"
   },
+  "claude--v2-1-353-ask-several-first--w120.txt": {
+   "harness": "claude",
+   "version": "2.1.353",
+   "state": "dialog"
+  },
+  "claude--v2-1-353-ask-several-many-open--w120.txt": {
+   "harness": "claude",
+   "version": "2.1.353",
+   "state": "dialog"
+  },
+  "claude--v2-1-353-ask-several-many-ticked--w120.txt": {
+   "harness": "claude",
+   "version": "2.1.353",
+   "state": "dialog"
+  },
+  "claude--v2-1-353-ask-several-many-on-field--w120.txt": {
+   "harness": "claude",
+   "version": "2.1.353",
+   "state": "dialog"
+  },
+  "claude--v2-1-353-ask-several-many-on-next--w120.txt": {
+   "harness": "claude",
+   "version": "2.1.353",
+   "state": "dialog"
+  },
+  "claude--v2-1-353-ask-several-last--w120.txt": {
+   "harness": "claude",
+   "version": "2.1.353",
+   "state": "dialog"
+  },
+  "claude--v2-1-353-ask-several-last-on-field--w120.txt": {
+   "harness": "claude",
+   "version": "2.1.353",
+   "state": "dialog"
+  },
+  "claude--v2-1-353-ask-several-review--w120.txt": {
+   "harness": "claude",
+   "version": "2.1.353",
+   "state": "dialog"
+  },
+  "claude--v2-1-353-ask-several-third-of-three--w120.txt": {
+   "harness": "claude",
+   "version": "2.1.353",
+   "state": "dialog"
+  },
   "claude--v2-1-353-select-one-open--w120.txt": {
    "harness": "claude",
    "version": "2.1.353",
