@@ -4624,3 +4624,28 @@ the last file.
 | `claude--v2-1-353-ask-several-last-on-field--w120.txt` | `❯` on its empty text row, footer `enter to submit · ctrl+g to edit in Vim` |
 | `claude--v2-1-353-ask-several-review--w120.txt` | The `Submit` tab: the answers, then `1. Submit answers` and `2. Cancel` |
 | `claude--v2-1-353-ask-several-third-of-three--w120.txt` | Another call with three pick-one questions, on the third, the first two answered |
+
+A third call, captured live on 2.1.353 (2026-12-20, a throwaway tmux session at 120 columns, collie-4as): four
+questions of several rows, the third a pick-many one, walked by keys in the order below. Everything above the
+prompt that asked for the questions was cut off. Two words were changed at the same length: the tag before
+each question is the address `[jobs@sample.test]`, and the typed text is `working remote`. Nothing else was
+changed, the blank rows under the footer included.
+
+| Fixture | State / what's in it |
+|---|---|
+| `claude--v2-1-353-ask-several-live-q1-first--w120.txt` | `Target`, pick one, as the form opens: a question of six rows with a rail, the pointer on `1. Staging first` |
+| `claude--v2-1-353-ask-several-live-q2-after-digit--w120.txt` | `Schedule`, reached by the digit `2` on `Target`, which the digit answered |
+| `claude--v2-1-353-ask-several-live-q1-back-answered--w120.txt` | `Target` again after `Left`, answered: `Production first` with a check |
+| `claude--v2-1-353-ask-several-live-q2-again--w120.txt` | `Schedule` again after `Right` |
+| `claude--v2-1-353-ask-several-live-q3-many-open--w120.txt` | `Retention`, pick many, reached by the digit `1` on `Schedule`: three boxes, the text row and `Next` |
+| `claude--v2-1-353-ask-several-live-q3-many-ticked--w120.txt` | The same with `1. Logs` ticked by its digit |
+| `claude--v2-1-353-ask-several-live-q3-many-on-field--w120.txt` | the pointer on the empty text row, footer `enter to confirm` and `ctrl+g to edit in Vim` |
+| `claude--v2-1-353-ask-several-live-q3-many-on-next--w120.txt` | the pointer on `Next`, footer `enter to confirm` |
+| `claude--v2-1-353-ask-several-live-q3-many-digit-on-next--w120.txt` | The digit `2` sent with the pointer on `Next`: the box stays unticked |
+| `claude--v2-1-353-ask-several-live-q4-last--w120.txt` | `Notify`, the last question, reached by `Enter` on `Next` |
+| `claude--v2-1-353-ask-several-live-review-q4-open--w120.txt` | The `Submit` tab after `Right`, `Notify` open: `Notify:  Not answered` |
+| `claude--v2-1-353-ask-several-live-q4-back--w120.txt` | `Notify` again after `Left` |
+| `claude--v2-1-353-ask-several-live-q4-on-field--w120.txt` | the pointer on its empty text row, footer `enter to submit` and `ctrl+g to edit in Vim` |
+| `claude--v2-1-353-ask-several-live-q4-typed--w120.txt` | A short text typed into that row |
+| `claude--v2-1-353-ask-several-live-q4-typed-off-row--w120.txt` | The same text kept, the pointer back on `2. The whole team` after `Up` |
+| `claude--v2-1-353-ask-several-live-review-complete--w120.txt` | The `Submit` tab after the digit `1` on `Notify`: every answer, the typed text as a note under it |

@@ -1,0 +1,54 @@
+[38;5;248m[48;5;236m❯ [38;5;231mCall the AskUserQuestion tool once now (the tool, not text, no other output) with FOUR questions in the same call. Q1[39m
+  [38;5;231mheader "Target", question exactly: "[jobs@sample.test] The new build is installed on both hosts and the reports go [39m
+  [38;5;231mto the usual place, so the only thing left to decide before I schedule the job is where it runs first.\n\nWhere [39m
+  [38;5;231mshould the nightly job run first?\n\nMy own doubt: the staging disk is nearly full, so the first run may be slow." [39m
+  [38;5;231moptions: label "Staging first" description "Same data as last week. The job runs at night and nobody is logged in."; [39m
+  [38;5;231mlabel "Production first" description "Live data. The job would compete with the morning reports.". Q2 header [39m
+  [38;5;231m"Schedule", question exactly: "[jobs@sample.test] When should it run? The backup window is from one to three at night[39m
+  [38;5;231mand the reports start at six, so anything between three and six is free on both hosts today." options: label "Every [39m
+  [38;5;231mnight at three" description "Right after the backup."; label "Only on weekdays" description "Skips the weekend.". Q3 [39m
+  [38;5;231mheader "Retention", multiSelect true, question exactly: "[jobs@sample.test] Which outputs do I keep after each run? [39m
+  [38;5;231mEach of them takes about two gigabytes a week on the shared disk, and the logs are the only ones the alert reads." [39m
+  [38;5;231moptions: label "Logs" description "Read by the alert."; label "Reports" description "Sent by mail as well."; label [39m
+  [38;5;231m"Raw dumps" description "Only for debugging.". Q4 header "Notify", question exactly: "[jobs@sample.test] Who gets the[39m
+  [38;5;231mmail when a run fails?" options: label "Only me" description "One mail."; label "The whole team" description "Four [39m
+  [38;5;231mmails.".[39m
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+[49m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  [1mAsk [0m Target ✔   Schedule ✔  [1;7m Retention ✔ [0m  Notify   Submit
+
+  [2m│ [0m[jobs@sample.test] Which outputs do I keep after each run? Each of them takes about two gigabytes a week on the
+  [2m│ [0mshared disk, and the logs are the only ones the alert reads.
+  [38;5;153m❯ [38;5;248m1. [38;5;114m[✔][39m [38;5;153mLogs[39m
+[38;5;153m       [39m    [38;5;248mRead by the alert.[39m
+    [38;5;248m2. [39m[ ] Reports
+           [38;5;248mSent by mail as well.[39m
+    [38;5;248m3. [39m[ ] Raw dumps
+           [38;5;248mOnly for debugging.[39m
+[38;5;248m    4. [39m[ ] [38;5;248mType something else[39m
+       [1mNext[0m
+
+[1m  [0m[38;5;248m↑/↓ to navigate · ←/→ to switch · space to toggle · esc to cancel[39m
+
+
