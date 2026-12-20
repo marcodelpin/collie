@@ -1,0 +1,36 @@
+[38;5;248m[48;5;236m❯ [38;5;231mUse the AskUserQuestion tool once: question 'Which color?', header 'Color', exactly four options Red, Green, Blue, [39m
+  [38;5;231mYellow, single select. After my answer, use the tool again with the same question. Repeat five times.[39m
+
+[38;5;248m[49m● [39mAnswered Claude's questions:
+  [38;5;248m⎿  · Which color? → prima risposta[39m
+
+[38;5;248m● [39mDeclined to answer Claude's questions:
+  [38;5;248m⎿  · Which color? (Red / Green / Blue / Yellow)[39m
+
+[38;5;248m[48;5;236m❯ [38;5;231mCall the AskUserQuestion tool now (the tool, not text): Which color? options Red, Green, Blue, Yellow (A)[39m
+
+[38;5;248m[49m● [39mAnswered Claude's questions:
+  [38;5;248m⎿  · Which color? → Green · note: parola parola parola parola parola parola parola parola parola parola parola parola[39m
+[38;5;248m     parola parola parola parola parola parola parola parola parola parola parola parola parola parola parola parola[39m
+[38;5;248m     parola parola[39m
+
+[38;5;248m● [39mDeclined to answer Claude's questions:
+  [38;5;248m⎿  · Which color? (Red / Green / Blue / Yellow)[39m
+
+[38;5;248m[48;5;236m❯ [38;5;231mCall the AskUserQuestion tool now (the tool, not text): Which color? options Red, Green, Blue, Yellow (B)[39m
+
+[49m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  [1mAsk [0m[38;5;248m· [39mColor
+
+  Which color?
+  [38;5;153m❯ [38;5;248m1. [38;5;153mRed[39m
+       [38;5;248mRed[39m
+[38;5;248m    2. [39mGreen
+       [38;5;248mGreen[39m
+[38;5;248m    3. [39mBlue
+       [38;5;248mBlue[39m
+    [38;5;248m4. [39mYellow
+       [38;5;248mYellow[39m
+[38;5;248m    5. Type something else[39m
+
+  [38;5;248m↑/↓ to navigate · enter to select · esc to cancel[39m

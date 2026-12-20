@@ -801,10 +801,12 @@ describe("dialogs are refused by the border and blank checks — not by the row 
     "claude--v2-1-339-select-multi-pointer-submit--w120.txt",
     "claude--v2-1-339-select-one--w120.txt",
     "claude--v2-1-339-core-select-one--w200.txt",
-    "claude--v2-1-35x-select-one-open--w120.txt",
+    "claude--v2-1-353-select-one-open--w120.txt",
+    "claude--v2-1-353-select-one-field-empty--w120.txt",
+    "claude--v2-1-353-select-one-field-typed--w120.txt",
+    "claude--v2-1-353-select-one-field-wrapped--w120.txt",
+    "claude--v2-1-353-select-one-field-wrapped-off-row--w120.txt",
     "claude--v2-1-35x-select-one-pointer-field--w120.txt",
-    "claude--v2-1-35x-select-one-field-typed--w120.txt",
-    "claude--v2-1-35x-select-one-field-typed-off-row--w120.txt",
   ];
 
   it.each(DIALOG_FIXTURES)("%s surfaces no box, so no chrome is stripped from it", (name) => {
@@ -1326,11 +1328,13 @@ describe("real corpus — pinned so any change to the walk shows up as a diff", 
     // The ask form of a pick-one question, on Herdr and on herdr-core's plain 200-column screen.
     { fixture: "v2-1-339-select-one--w120", statusRows: 0, draft: null, stripped: 0 },
     { fixture: "v2-1-339-core-select-one--w200", statusRows: 0, draft: null, stripped: 0 },
-    // The same form on 2.1.35x, on an option and on its free-text row (constructed): no box under it.
-    { fixture: "v2-1-35x-select-one-open--w120", statusRows: 0, draft: null, stripped: 0 },
+    // The same form on 2.1.353 (captured) and 2.1.35x (constructed), on an option and on its text row: no box.
+    { fixture: "v2-1-353-select-one-open--w120", statusRows: 0, draft: null, stripped: 0 },
+    { fixture: "v2-1-353-select-one-field-empty--w120", statusRows: 0, draft: null, stripped: 0 },
+    { fixture: "v2-1-353-select-one-field-typed--w120", statusRows: 0, draft: null, stripped: 0 },
+    { fixture: "v2-1-353-select-one-field-wrapped--w120", statusRows: 0, draft: null, stripped: 0 },
+    { fixture: "v2-1-353-select-one-field-wrapped-off-row--w120", statusRows: 0, draft: null, stripped: 0 },
     { fixture: "v2-1-35x-select-one-pointer-field--w120", statusRows: 0, draft: null, stripped: 0 },
-    { fixture: "v2-1-35x-select-one-field-typed--w120", statusRows: 0, draft: null, stripped: 0 },
-    { fixture: "v2-1-35x-select-one-field-typed-off-row--w120", statusRows: 0, draft: null, stripped: 0 },
   ];
 
   it("pins every claude fixture on disk, so a new capture can't slip past this table", () => {

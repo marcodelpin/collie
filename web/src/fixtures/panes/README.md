@@ -4600,20 +4600,23 @@ When `CLAUDE_CONFIG_DIR` is set (as with Collie Accounts), Claude Code 2.1.350 d
 |---|---|---|
 | `claude--v2-1-350-config-dir-idle--w120.txt` | `idle` | Empty box over the two-row `⚠` `CLAUDE_CONFIG_DIR` warning and `⏸ manual mode on · ? for shortcuts`: reads idle, free |
 | `claude--v2-1-350-config-dir-slash-model--w120.txt` | `draft` | Box holding `/model` over the two-row `⚠` warning and the eight-row slash list pointed at `❯ /model`: reads own command list via `commandList.header`, `modal: "none"` |
-## The pick-one ask form with the pointer on its free-text row (constructed 2026-12-20, Claude Code 2.1.35x, 120 columns)
+
+## The pick-one ask form with the pointer on its free-text row (Claude Code 2.1.35x, 120 columns)
 
 With `❯` on the last row of a pick-one question (`5. Type something else`) Claude Code 2.1.35x changes
 the footer to `↑/↓ to navigate · enter to submit · ctrl+g to edit in Vim · esc to cancel`. The grammar
 knew the family by `enter to select` only, so the question card became a generic menu: Submit, Edit in
-Vim, Cancel. These four files are CONSTRUCTED, not captured: the pointer-field one has the rows, the `│`
-rail, the colours and the footer of a real screen of that state (read 2026-12-20, private, not kept
-here) with every word invented. The other three are the same screen in states nobody has captured on
-2.1.35x: their footer, and how typed text is painted, follow the 2.1.339 and 2.1.299 captures. Replace
-them with captures when a rig reaches those states.
+Vim, Cancel. The first five files are CAPTURES of one question on 2.1.353 (2026-12-20, a throwaway tmux
+session, neutral words; the banner with its tip above the first prompt and the blank rows under the
+footer were cut off, nothing else was changed). The last one is
+CONSTRUCTED: it has the rows, the `│` rail, the colours and the footer of a real screen of that state
+(read 2026-12-20, private, not kept here) with every word invented, and it is kept for the rail.
 
 | Fixture | State / what's in it |
 |---|---|
-| `claude--v2-1-35x-select-one-open--w120.txt` | `❯` on `1. Staging`, four options with descriptions, `5. Type something else`, `enter to select` footer |
-| `claude--v2-1-35x-select-one-pointer-field--w120.txt` | `❯` on the empty free-text row, `enter to submit · ctrl+g to edit in Vim` footer |
-| `claude--v2-1-35x-select-one-field-typed--w120.txt` | The same with text typed into the row |
-| `claude--v2-1-35x-select-one-field-typed-off-row--w120.txt` | The typed text kept on row 5, `❯` on `4. Neither for now`, `enter to select` footer |
+| `claude--v2-1-353-select-one-open--w120.txt` | `❯` on `1. Red`, four options with descriptions, `5. Type something else`, `enter to select` footer |
+| `claude--v2-1-353-select-one-field-empty--w120.txt` | `❯` on the empty free-text row, `enter to submit · ctrl+g to edit in Vim` footer |
+| `claude--v2-1-353-select-one-field-typed--w120.txt` | The same with a short text typed into the row |
+| `claude--v2-1-353-select-one-field-wrapped--w120.txt` | The same with a text that fills two rows, the second seven columns in |
+| `claude--v2-1-353-select-one-field-wrapped-off-row--w120.txt` | That text kept on row 5, `❯` on `4. Yellow`, `enter to select` footer |
+| `claude--v2-1-35x-select-one-pointer-field--w120.txt` | Constructed: `❯` on the empty free-text row under a question with a `│` rail |
