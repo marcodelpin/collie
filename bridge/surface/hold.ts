@@ -204,6 +204,8 @@ export class HoldBook {
   voidKeysAsk: (paneId: string) => void = () => {};
   /** When a keys answer last sent its commit on each pane. */
   private readonly keysAt = new Map<string, number>();
+  /** The hold ask the last read of each pane published, or null when it published none (a keys ask, or nothing). */
+  private readonly published = new Map<string, string | null>();
 
   /** A keys answer on the pane sends its commit now. A hook that ends soon after was ended by it. */
   keysCommitting(paneId: string): void {
@@ -302,15 +304,15 @@ export class HoldBook {
     for (const held of live) if (held.state === "held" && held.dialog !== null && !this.sole(held)) this.unadopt(held, generation);
     const permission = dialog !== null && dialog.blockKind === "prompt-select" && dialog.kind === "permission" ? dialog : null;
     const adopter = this.adopterOf(live, permission);
-    let owner: Ask | null = null;
-    for (const held of live) {
-      const ask = this.step(held, held === adopter, generation, dialog, permission);
-      if (ask !== null && owner === null) owner = ask;
-    }
-    if (owner !== null) return owner;
-    if (dialog !== null) return null;
+    const steps = live.map((held) => ({ held, ask: this.step(held, held === adopter, generation, dialog, permission) }));
+    // A hold with no decision yet comes first. A hold just answered keeps only its own closing dialog.
+    const owner = steps.find((entry) => entry.ask !== null && undecided(entry.held))?.ask ?? null;
+    const closing = steps.find((entry) => entry.ask !== null)?.ask ?? null;
     // No dialog on the screen: the oldest hold that waits carries the Surface's ask.
-    return live.find((held) => held.state === "held" && held.dialog === null)?.ask ?? null;
+    const waiting = dialog === null ? (live.find((held) => held.state === "held" && held.dialog === null)?.ask ?? null) : null;
+    const ask = owner ?? waiting ?? closing;
+    this.published.set(paneId, ask === null ? null : ask.id);
+    return ask;
   }
 
   /**
@@ -352,7 +354,12 @@ export class HoldBook {
 
   /** One hold's part of a read. Returns its ask when it owns the dialog on the screen, else null. */
   private step(held: Held, adopts: boolean, generation: string, dialog: LiftedDialog | null, permission: LiftedDialog | null): Ask | null {
-    if (held.state !== "held") return held.dialog !== null ? held.ask : null;
+    if (held.state !== "held") {
+      // A tap runs or just went out. The hold keeps the Surface's ask while its own dialog shows, or no
+      // dialog does; never over the next dialog.
+      if (held.dialog === null) return null;
+      return dialog === null || (permission !== null && sameDialog(held.dialog, permission)) ? held.ask : null;
+    }
     if (held.dialog === null) {
       // Adopt the permission dialog when this hold is its one fit (adopterOf).
       // The dialog's labels replace the profile's; an id minted before answers `ask_changed`, never a key.
@@ -527,17 +534,24 @@ export class HoldBook {
   }
 
   /**
-   * The pane's note for the phone, or null when there is nothing to say. With more than one hold on
-   * the pane: the hold that owns the dialog on the screen, else the oldest that waits, else the newest
+   * The pane's note for the phone, or null when there is nothing to say. `askId` is the ask the
+   * snapshot's Surface carries (null: none, or a keys ask); left out, the ask the last read published.
+   * The note pairs with that ask: the waiting hold whose live ask it is speaks first, and says adopted
+   * when it owns the dialog. Any other note says not adopted, so its hold card shows and no card is
+   * hidden behind a Surface that carries another ask. Then the oldest that waits, else the newest
    * closed note. The phone shows one hold card at a time; the next one shows once the first ends.
    */
-  note(paneId: string): HoldNote | null {
+  note(paneId: string, askId?: string | null): HoldNote | null {
+    const shown = askId === undefined ? (this.published.get(paneId) ?? null) : askId;
     const notes = this.holdsOn(paneId)
       .map((held) => ({ held, note: this.noteNow(held) }))
       .filter((entry): entry is { held: Held; note: HoldNote } => entry.note !== null);
     const waiting = notes.filter((entry) => entry.note.state === "held");
-    const pick = waiting.find((entry) => entry.held.dialog !== null) ?? waiting[0] ?? notes.toSorted((a, b) => b.note.since - a.note.since)[0];
-    return pick?.note ?? null;
+    const own = shown === null ? undefined : waiting.find((entry) => entry.held.ask?.id === shown);
+    if (own !== undefined) return own.note;
+    const first = waiting[0];
+    if (first !== undefined) return { ...first.note, adopted: false };
+    return notes.toSorted((a, b) => b.note.since - a.note.since)[0]?.note ?? null;
   }
 
   private noteNow(held: Held): HoldNote | null {

@@ -2418,7 +2418,10 @@ export function startServer(opts: {
       // A hook-held permission (M56 spec 12) carries its note: the tool, the input shown, the state.
       // The input is a command line, so it takes the mirror's mask like the ask's labels do. A program
       // pane (M56 spec 14) takes its asks from its driver, so it never carries a hold.
-      const note = surface === undefined || from.driver !== undefined ? null : (from.hold?.(wire.paneId) ?? null);
+      // The note pairs with the ask this very Surface carries, which the shadow poll cached: a read in
+      // between (a prepare, an answer's look) may have published another, and the two must name one request.
+      const shownAsk = surface !== undefined && typeof surface.modal === "object" ? surface.modal.ask.id : null;
+      const note = surface === undefined || from.driver !== undefined ? null : (from.hold?.(wire.paneId, shownAsk) ?? null);
       // The option labels are screen text too. The hash stays: the hold card's tap carries it.
       const withHold = note === null ? mentioned : { ...mentioned, hold: cfg.redact ? { ...note, input: redactText(note.input), options: note.options.map(redactText) } : note };
       if (from.send === undefined && from.driver === undefined) return withHold;

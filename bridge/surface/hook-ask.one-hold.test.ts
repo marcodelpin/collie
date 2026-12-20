@@ -342,6 +342,111 @@ describe("S1: with two undecided holds of one family on the pane, no hold owns t
   });
 });
 
+describe("S2: the ask and the hold note of one snapshot name the same request", () => {
+  /**
+   * The snapshot's pairing: the Surface carries the ask its shadow poll cached, and the note is asked
+   * for that ask. A note that says adopted names the very ask the Surface carries, and a Surface that
+   * carries a waiting hold's ask comes with that hold's note.
+   */
+  function snapshot(r: R, cached: Ask | null) {
+    const note = r.holds.note(PANE, cached?.id ?? null);
+    if (note?.state === "held" && note.adopted) expect(note.askId).toBe(cached?.id ?? "no ask");
+    const owner = cached === null ? undefined : r.holds.holdsOn(PANE).find((held) => held.state === "held" && held.ask?.id === cached.id);
+    if (owner !== undefined) expect(note?.askId).toBe(cached!.id);
+    return note;
+  }
+
+  test("the shadow cached one hold's ask, then a prepare read adopted another family's dialog: the note stays with the cached ask", () => {
+    const r = rig(SUB_ONE);
+    r.open({ tool: "Write", ...sub("agent-2"), input: writeInput(WRITE_BODY) });
+    r.open(subTouch("agent-1", "sub-one.txt"));
+    const cached = r.poll()!;
+    expect(cached.channel).toBe("hook");
+    // A prepare read between two shadow polls: the screen now shows the Write, which its hold adopts.
+    r.pane.screen = WRITE_SUB;
+    expect(r.poll()?.channel).toBe("hook");
+    expect(snapshot(r, cached)).toMatchObject({ askId: cached.id, adopted: true, tool: "Bash" });
+  });
+
+  test("the shadow cached a keys ask before the hook connected, then a prepare read adopted: the note is not adopted, so its hold card shows", async () => {
+    const r = rig(SUB_ONE);
+    const cached = r.poll()!;
+    expect(cached.channel).toBe("keys");
+    const one = r.open(subTouch("agent-1", "sub-one.txt"));
+    expect(r.poll()?.channel).toBe("hook");
+    const note = snapshot(r, cached)!;
+    expect(note).toMatchObject({ state: "held", adopted: false, input: `touch ${CWD}/sub-one.txt` });
+    // The cached screen card was voided when the hold opened: its tap sends nothing.
+    expect((await r.answer(cached, "1")).receipt?.outcome).toBe("refused");
+    expect(r.pane.keysSeen).toEqual([]);
+    r.pane.beforeRead = (pane) => {
+      if (one.replies.length > 0) pane.screen = decided("Bash(touch sub-one.txt)");
+    };
+    expect((await r.answer(holdAskOfNote(note), "1", { via: "hold-card" })).receipt).toMatchObject({ outcome: "sent", decision: "allow" });
+    expect(one.replies).toEqual(["allow"]);
+  });
+
+  test("the shadow cached a hold's adopted ask, a second hold of its family arrived on a prepare read: the cached card is refused and the note is not adopted", async () => {
+    const r = rig(SUB_ONE);
+    const one = r.open(subTouch("agent-1", "sub-one.txt"));
+    const cached = r.poll()!;
+    const two = r.open(subTouch("agent-2", "sub-two.txt"));
+    r.pane.screen = SUB_TWO;
+    expect(r.poll()?.channel).toBe("keys");
+    expect(snapshot(r, cached)).toMatchObject({ state: "held", adopted: false });
+    expect((await r.answer(cached, "1")).receipt?.outcome).toBe("refused");
+    expect(one.replies).toEqual([]);
+    expect(two.replies).toEqual([]);
+  });
+
+  test("a Write just answered, then a Bash permission inside the sent window: the Bash hold owns the screen, never the Write's id", async () => {
+    const r = rig(WRITE);
+    const write = r.open({ tool: "Write", input: writeInput(WRITE_BODY), cwd: CWD });
+    const writeAsk = r.poll()!;
+    expect(writeAsk.channel).toBe("hook");
+    r.pane.beforeRead = (pane) => {
+      if (write.replies.length > 0) pane.screen = decided("Write(docs/lab-notes.md)");
+    };
+    expect((await r.answer(writeAsk, "1")).receipt).toMatchObject({ outcome: "sent", decision: "allow" });
+    r.pane.beforeRead = null;
+    const bash = r.open(subTouch("agent-1", "sub-one.txt"));
+    r.pane.screen = SUB_ONE;
+    const ask = r.poll()!;
+    expect(ask.channel).toBe("hook");
+    expect(ask.id).not.toBe(writeAsk.id);
+    expect(snapshot(r, ask)).toMatchObject({ askId: ask.id, adopted: true, tool: "Bash" });
+    r.pane.beforeRead = (pane) => {
+      if (bash.replies.length > 0) pane.screen = decided("Bash(touch sub-one.txt)");
+    };
+    expect((await r.answer(ask, "1")).receipt).toMatchObject({ outcome: "sent", decision: "allow" });
+    expect(bash.replies).toEqual(["allow"]);
+  });
+
+  test("a Write just answered, then a Bash permission no hook holds inside the sent window: the screen is a keys ask", () => {
+    const r = rig(WRITE);
+    const write = r.open({ tool: "Write", input: writeInput(WRITE_BODY), cwd: CWD });
+    const writeAsk = r.poll()!;
+    r.holds.holdsOn(PANE)[0]!.state = "answering";
+    expect(r.holds.decide(r.holds.holdsOn(PANE)[0]!, "allow")).toBe(true);
+    expect(write.replies).toEqual(["allow"]);
+    r.pane.screen = BASH;
+    const ask = r.poll()!;
+    expect(ask.channel).toBe("keys");
+    expect(ask.id).not.toBe(writeAsk.id);
+  });
+
+  test("the sent window still shields the closing dialog of the hold just answered", () => {
+    const r = rig(WRITE);
+    r.open({ tool: "Write", input: writeInput(WRITE_BODY), cwd: CWD });
+    const writeAsk = r.poll()!;
+    const held = r.holds.holdsOn(PANE)[0]!;
+    held.state = "answering";
+    expect(r.holds.decide(held, "allow")).toBe(true);
+    // The dialog is still on the screen for a moment: it is never a keys ask.
+    expect(r.poll()?.id).toBe(writeAsk.id);
+  });
+});
+
 describe("a single held permission behaves as before", () => {
   async function keeps(screen: string, over: Partial<HoldRequest>, after: string, reads = 3): Promise<void> {
     const r = rig(screen);

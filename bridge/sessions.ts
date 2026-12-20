@@ -144,8 +144,11 @@ export interface SessionParts {
    * yet (a new conversation, no prompt edge since). True only then; the pane's `noPromptYet` on the wire.
    */
   noPromptYet?: (paneId: string) => boolean;
-  /** Set with `asks` when the bridge takes holds (M56 spec 12): the pane's hold note for the phone. */
-  hold?: (paneId: string) => HoldNote | null;
+  /**
+   * Set with `asks` when the bridge takes holds (M56 spec 12): the pane's hold note for the phone, paired
+   * with `askId`, the ask the snapshot's Surface carries (null: none). Left out, the last read's ask.
+   */
+  hold?: (paneId: string, askId?: string | null) => HoldNote | null;
 }
 
 /** A fully-built, running session runtime: its parts plus its identity in the registry. */

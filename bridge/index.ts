@@ -2588,7 +2588,7 @@ const makeSession: SessionFactory = (name, endpoint, isPrimary) => {
           return word === "live" && holdBook?.live(paneId) === true ? "holds" : word;
         }
       : undefined;
-  const hold = holdBook === undefined ? undefined : (paneId: string) => holdBook.note(paneId);
+  const hold = holdBook === undefined ? undefined : (paneId: string, askId?: string | null) => holdBook.note(paneId, askId);
 
   engine.start();
   poker.start();
