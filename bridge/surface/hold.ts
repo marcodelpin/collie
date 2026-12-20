@@ -172,6 +172,20 @@ function holdKey(paneId: string, agent: string | null): string {
   return `${paneId}\u0000${agent ?? "-"}`;
 }
 
+/**
+ * The family of a tool: the tools whose dialogs one may be taken for the other. Every tool that writes
+ * a body (profile `inputDetails` body) is one family, since a dialog of one file can stand for a write
+ * or an edit of it; any other tool is its own family.
+ */
+function familyOf(profile: HoldProfile, tool: string): string {
+  return (profile.inputDetails[tool]?.body.length ?? 0) > 0 ? "\u0000body" : tool;
+}
+
+/** Whether a hold has had no decision yet: it waits, or a tap on it is running. */
+function undecided(held: Held): boolean {
+  return held.state === "held" || held.state === "answering";
+}
+
 /** The note state of a closed hold's outcome. */
 function noteStateOf(outcome: HoldOutcome): HoldState {
   return outcome === "phone" ? "sent" : outcome;
@@ -284,6 +298,8 @@ export class HoldBook {
   claim(paneId: string, generation: string, dialog: LiftedDialog | null): Ask | null {
     const live = this.holdsOn(paneId).filter((held) => this.isLive(held));
     if (live.length === 0) return null;
+    // A second undecided hold of the same family ends an adoption: from now on the screen is answered by keys.
+    for (const held of live) if (held.state === "held" && held.dialog !== null && !this.sole(held)) this.unadopt(held, generation);
     const permission = dialog !== null && dialog.blockKind === "prompt-select" && dialog.kind === "permission" ? dialog : null;
     const adopter = this.adopterOf(live, permission);
     let owner: Ask | null = null;
@@ -298,15 +314,39 @@ export class HoldBook {
   }
 
   /**
+   * Whether the hold is the one undecided hold of its tool family on its pane. Only such a hold may own
+   * the dialog on the screen. With two or more, the screen cannot say which request a dialog is: it can
+   * hide whitespace, wrap or clip the input, and leave out an edit's scope. So none owns it then, the
+   * dialog is a keys ask bound to the rows the screen shows, and each request is answered from its own
+   * hold card, which shows the hook's exact input.
+   */
+  sole(held: Held): boolean {
+    const family = familyOf(held.profile, held.request.tool);
+    return !this.holdsOn(held.paneId).some((other) => other !== held && undecided(other) && familyOf(other.profile, other.request.tool) === family);
+  }
+
+  /**
+   * The hold gives up the dialog it adopted: a fresh id with the profile's options, answered only from
+   * its hold card. Every id minted before is refused from then on, so no card drawn while it owned the
+   * dialog can decide for it. A hold whose tap was running waits again.
+   */
+  unadopt(held: Held, generation: string): void {
+    if (held.dialog === null || !undecided(held)) return;
+    held.state = "held";
+    this.mint(held, generation, null);
+    this.line(held, "unadopted");
+  }
+
+  /**
    * The one hold that may adopt the permission dialog on the screen, or null. A hold may adopt it when
-   * it waits with no dialog and the dialog shows its own tool, agent mark and input. No hold adopts a
-   * dialog another hold has already, and none adopts when two or more could: a wrong owner would turn
-   * a tap on the dialog's card into a decision for another request.
+   * it waits with no dialog, it is the one undecided hold of its family on the pane ({@link sole}), and
+   * the dialog shows its own tool, agent mark and input. No hold adopts a dialog another hold has
+   * already: a wrong owner would turn a tap on the dialog's card into a decision for another request.
    */
   private adopterOf(live: readonly Held[], permission: LiftedDialog | null): Held | null {
     if (permission === null) return null;
     if (live.some((held) => held.dialog !== null && sameDialog(held.dialog, permission))) return null;
-    const fits = live.filter((held) => held.state === "held" && held.dialog === null && dialogShowsRequest(permission.region, held.request, held.profile));
+    const fits = live.filter((held) => held.state === "held" && held.dialog === null && this.sole(held) && dialogShowsRequest(permission.region, held.request, held.profile));
     return fits.length === 1 ? (fits[0] ?? null) : null;
   }
 

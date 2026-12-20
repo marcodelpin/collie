@@ -649,6 +649,16 @@ export class AskAnswerer {
           holds.end(held, "desk");
           return this.holdReply(answer, target, held, "refused", "ask_desk", state, {});
         }
+        // The last read before the decision. Another undecided request of the same family waits on the
+        // pane now: the screen cannot say which one this dialog is. Nothing is decided, the adoption
+        // ends, and each request waits on its own hold card.
+        if (!holds.sole(held)) {
+          holds.unadopt(held, held.generation);
+          return this.holdReply(answer, target, held, "refused", "ask_changed", state, {
+            ask: await this.look(target, held.generation),
+            detail: "Another request waits beside this one. Collie did not use your tap. Answer each from its own card.",
+          });
+        }
         state.marks.readBack = check;
       }
       if (!holds.decide(held, decision)) {

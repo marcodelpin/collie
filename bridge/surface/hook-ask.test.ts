@@ -812,15 +812,24 @@ describe("adoption needs the tool, the agent mark and the whole input line", () 
     expectNoKey(r);
   });
 
-  test("two subagents with the same command but another type: only the type the mark names adopts", () => {
+  test("two subagents with the same command but another type: neither adopts, the screen is a keys ask (collie-dbb)", () => {
     const r = rig(SUB_DIALOG);
     r.open({ agent: "agent-3", agentType: "Explore", input: SUB_COMMAND, at: 1 });
     r.open({ agent: "agent-4", agentType: "general-purpose", input: SUB_COMMAND, at: 2 });
-    r.poll();
+    expect(r.poll()?.channel).toBe("keys");
     expect(r.holds.holdsOn(PANE).map((held) => [held.request.agentType, held.dialog !== null])).toEqual([
       ["Explore", false],
-      ["general-purpose", true],
+      ["general-purpose", false],
     ]);
+  });
+
+  test("one subagent's request: only the type the mark names adopts", () => {
+    const other = rig(SUB_DIALOG);
+    other.open({ agent: "agent-3", agentType: "Explore", input: SUB_COMMAND });
+    expect(other.poll()?.channel).toBe("keys");
+    const named = rig(SUB_DIALOG);
+    named.open({ agent: "agent-4", agentType: "general-purpose", input: SUB_COMMAND });
+    expect(named.poll()?.channel).toBe("hook");
   });
 
   test("a two-line command whose dialog shows only the first line is not adopted", () => {
@@ -923,13 +932,13 @@ describe("holds by pane and agent", () => {
     expect(r.counted).toEqual(["phone", "desk"]);
   });
 
-  test("a main hold and a subagent hold side by side: the main one adopts the dialog, the subagent one waits on its card", () => {
+  test("a main Bash hold and a subagent Bash hold side by side: neither adopts the dialog, each waits on its card (collie-dbb)", () => {
     const r = rig(BASH);
     r.open({ agent: "agent-1", input: "touch a.txt" });
     r.open();
     const ask = r.poll()!;
-    expect(ask.channel).toBe("hook");
-    expect(r.holds.note(PANE)).toMatchObject({ adopted: true, input: "mkfifo fixture-fifo" });
+    expect(ask.channel).toBe("keys");
+    expect(r.holds.note(PANE)).toMatchObject({ adopted: false, input: "touch a.txt" });
     expect(r.holds.holdsOn(PANE)).toHaveLength(2);
   });
 });
