@@ -53,6 +53,12 @@ describe("the keys of a question that is one of several", () => {
     for (const keys of keysOf(form(header, question, footer))) expect(keys).toHaveLength(1);
   });
 
+  it("a footer a narrow pane cut inside a word, under a rule that hides the tabs", () => {
+    const cut = [HINTS.slice(0, 27), HINTS.slice(27, 54), HINTS.slice(54)];
+    expect(cut[0]).toMatch(/to sw$/);
+    for (const keys of keysOf(form("Ask  Color   Submit", ["\u2500".repeat(20), "Which color?"], cut)) ?? []) expect(keys).toHaveLength(1);
+  });
+
   it("the first question keeps its card", () => {
     expect(keysOf(form(mark("Ask  Color   Size   Day   Submit", "Color"), ["Which color?"], [HINTS]))).toEqual([["1"], ["2"]]);
   });
@@ -60,6 +66,13 @@ describe("the keys of a question that is one of several", () => {
   it("the same read without colours: no card, since another tab may ask the same", () => {
     const cards = cardsOf(form("Ask  Color \u2714   Size \u2714   Day   Submit", ["For the trip:", "\u2500".repeat(20), "Which day?"], WRAPPED));
     expect(cards.flatMap(keyLists)).toEqual([]);
+  });
+
+  it("words in the answer or in a description do not make one question several", () => {
+    const single = form("Ask \u00b7 Color", ["Which color?"], ["\u2191/\u2193 to navigate \u00b7 enter to select \u00b7 esc to cancel"]);
+    const typed = single.replace("3. Type something else", "3. Blue, and use\n       \u2190/\u2192 to switch tabs");
+    const described = single.replace("       Warm", "       \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\n       Ask  before applying this color");
+    for (const text of [typed, described]) expect(keysOf(text)?.slice(0, 2)).toEqual([["1", "Enter"], ["2", "Enter"]]);
   });
 
   it("a single question keeps its digit and Enter", () => {

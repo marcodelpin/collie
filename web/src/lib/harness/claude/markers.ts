@@ -254,12 +254,18 @@ export const ASK_FORM_HEADER = /^Ask · \S/;
 // `Submit` (`Ask  Color   Size   Submit`), and its footer offers `\u2190/\u2192 to switch`. A digit answers the question
 // and the form goes to the next one at once. Either sign is enough: a rule inside the question hides the tabs, and
 // with the pointer on the text row the footer drops the hint.
-export const ASK_TABS_HEADER = /^Ask {2,}\S/;
-const ASK_SWITCH_HINT = /\u2190\/\u2192 to switch/u;
+export const ASK_TABS_HEADER = /^Ask {2,}\S.* {2,}\S/;
+/** The hint with its spaces taken out: a narrow pane cuts the footer inside a word. */
+const ASK_SWITCH_HINT = /\u2190\/\u2192toswitch/u;
 
-/** Whether the ask form whose last option is on row `last` and whose footer ends on row `fi` holds several questions. */
+/**
+ * Whether the ask form whose last option is on row `last` and whose footer ends on row `fi` holds several questions.
+ * The footer is the block under the last blank row: an answer typed into the last option may say anything.
+ */
 export function hasSeveralQuestions(texts: string[], last: number, fi: number): boolean {
-  if (ASK_SWITCH_HINT.test(texts.slice(last + 1, fi + 1).map((t) => t.trim()).join(" "))) return true;
+  let top = fi;
+  while (top > last + 1 && !isBlank(texts[top - 1]!)) top--;
+  if (ASK_SWITCH_HINT.test(texts.slice(top, fi + 1).join("").replace(/\s/g, ""))) return true;
   return askHeaderAbove(texts, last, ASK_FORM_ROWS, ASK_TABS_HEADER) >= 0;
 }
 
