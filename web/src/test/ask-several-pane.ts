@@ -147,6 +147,12 @@ export class SeveralPane {
     this.caret = 0;
   }
 
+  /** Whether the rows a key was bound to are on the screen now, as the bridge checks before it sends. */
+  shows(rows: string): boolean {
+    const plain = (text: string) => text.split("\n").map((row) => row.trimEnd()).join("\n");
+    return plain(this.draw(false)).includes(plain(rows));
+  }
+
   press(key: string): void {
     this.keys.push(key);
     if (this.outcome === "open") this.apply(key);

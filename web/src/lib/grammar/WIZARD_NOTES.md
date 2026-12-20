@@ -37,6 +37,28 @@ Enter to select · Tab/Arrow keys to navigate · Esc to cancel
   chip and no ←/→** — that stays prompt-select territory (T2). The wizard grammar requires ≥2
   question chips AND the Submit chip.
 
+## The tabbed form (Claude Code 2.1.353)
+
+The same dialog with a row of tabs in place of the stepper (`claude--v2-1-353-ask-several-*.txt`, captured
+2026-12-20; the tab row is read by `harness/claude/ask-tabs.ts`):
+
+```
+  Ask  Color ✔   Size   Day   Submit
+```
+
+- A check follows the label of an answered question. Reverse video alone marks the current tab, so a plain read
+  has no current tab, and two questions with the same words differ in colour only. The current tab is part of what
+  the phone compares and of the ask id (`WizardModel.askText`). The bridge's own check of the rows cannot see it.
+- Pick one: the digit answers and goes to the next tab. **No key may follow it**: an Enter answers the next question.
+- Pick many: the digit toggles, `Enter` on `Next` goes on. The tab gains its check with the first ticked box.
+- `Left` and `Right` switch tabs, off the text row.
+- The `Submit` tab lists `<label>:  <answer>` and has `1. Submit answers` and `2. Cancel`. Unlike the older review it
+  has the footer of a question (`enter to select`), so the two rows tell it apart.
+- A tab row that a narrow pane cut or wrapped is not read as steps. It still means several questions: the pick-one
+  card stays, with the digit alone, and any other screen gets the unread-dialog card (ADR 0053).
+
+How the review shows a question with no answer was not captured.
+
 ## Navigation model (all verified live)
 
 | Key | Effect |

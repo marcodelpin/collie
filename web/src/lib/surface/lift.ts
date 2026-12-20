@@ -107,7 +107,7 @@ function lifted(block: Block): Lifted | null {
     case "wizard": {
       const m = dialogModelOf(block, "wizard")!;
       const labels = m.phase === "question" ? m.options.map((o) => o.label) : m.answers.map((a) => a.answer);
-      return { kind: "question", blockKind: "wizard", labels, signature: DIALOG_CONTRACT.wizard.signature(m), region: DIALOG_CONTRACT.wizard.region(m), hashText: DIALOG_CONTRACT.wizard.signature(m) };
+      return { kind: "question", blockKind: "wizard", labels, signature: DIALOG_CONTRACT.wizard.signature(m), region: DIALOG_CONTRACT.wizard.region(m), hashText: (m.phase === "question" ? m.askText : undefined) ?? DIALOG_CONTRACT.wizard.signature(m) };
     }
     case "preview-select": {
       const m = dialogModelOf(block, "preview-select")!;

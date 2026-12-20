@@ -502,10 +502,11 @@ export interface AskFormRow {
 /**
  * The ask form whose rows end above row `end` (its footer's first row): its header row, and its menu rows as
  * the trailing 1,2,...,m run in the number column, or null without the header. The header is the first row
- * under the NEAREST rule, so a newer panel's top border is never crossed into an old question.
+ * under the NEAREST rule, so a newer panel's top border is never crossed into an old question. With `head` as
+ * ASK_TABS_HEADER it reads one tab of a form with several questions, which has the same layout.
  */
-export function askFormAbove(texts: string[], end: number): { header: number; rows: AskFormRow[] } | null {
-  const header = askHeaderAbove(texts, end, ASK_FORM_ROWS);
+export function askFormAbove(texts: string[], end: number, head: RegExp = ASK_FORM_HEADER): { header: number; rows: AskFormRow[] } | null {
+  const header = askHeaderAbove(texts, end, ASK_FORM_ROWS, head);
   if (header < 0) return null;
   const column = texts[header]!.search(/\S/) + ASK_NUMBER_INDENT;
   const rows: AskFormRow[] = [];

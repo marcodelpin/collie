@@ -90,6 +90,12 @@ export type WizardModel =
        * harness that types into no field; `wizardsSameIdentity` then falls back to `wizardsEqual`.
        */
       coreSignature?: string;
+      /**
+       * What the ask id is made of, when `signature` alone does not say which step it is: two questions of one
+       * form can have the same words, and then only a colour on the header tells them apart. Never looked for in
+       * the pane. Absent: the ask id is made of `signature`.
+       */
+      askText?: string;
       signature: string;
     }
   | {

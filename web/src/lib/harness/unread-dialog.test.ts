@@ -278,15 +278,8 @@ const CARD_FIXTURES = {
       // README: 2.1.333's `/tasks` sheet at 82 columns (issue 879). Its key row now wraps onto a second row
       // ending `Esc to close`, so the menu grammar declines; the card and its Escape close the sheet.
       "claude--v2-1-333-tasks-sheet--w82.txt",
-      // A form with several questions on 2.1.353: the screens no reader takes yet (ask-several.test.ts).
-      "claude--v2-1-353-ask-several-many-open--w120.txt",
-      "claude--v2-1-353-ask-several-many-ticked--w120.txt",
-      "claude--v2-1-353-ask-several-many-on-field--w120.txt",
-      "claude--v2-1-353-ask-several-many-on-next--w120.txt",
-      "claude--v2-1-353-ask-several-last--w120.txt",
+      // The last question of a 2.1.353 form with the pointer on its text row: no reader takes it yet.
       "claude--v2-1-353-ask-several-last-on-field--w120.txt",
-      "claude--v2-1-353-ask-several-review--w120.txt",
-      "claude--v2-1-353-ask-several-third-of-three--w120.txt",
       // README: 2.1.333's agent view opened from the agents panel (issue 879), with the focus in the agent's box
       // and with the panel's pointer on `◯ main`. Escape is no way back here: in the agent's box it stops the
       // agent (`esc to stop`). Down, then Enter on `◯ main`, returns to the main session.
