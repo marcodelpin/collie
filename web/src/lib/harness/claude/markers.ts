@@ -250,11 +250,24 @@ export function isMultiStepHeader(text: string): boolean {
 // plain read keeps the words only. Tested on the trimmed row.
 export const ASK_FORM_HEADER = /^Ask · \S/;
 
+// ONE CALL WITH SEVERAL QUESTIONS (Claude Code 2.1.353). Its form is headed by a tab for each question and then
+// `Submit` (`Ask  Color   Size   Submit`), and its footer offers `\u2190/\u2192 to switch`. A digit answers the question
+// and the form goes to the next one at once. Either sign is enough: a rule inside the question hides the tabs, and
+// with the pointer on the text row the footer drops the hint.
+const ASK_TABS_HEADER = /^Ask {2,}\S/;
+const ASK_SWITCH_HINT = /\u2190\/\u2192 to switch/u;
+
+/** Whether the ask form whose last option is on row `last` and whose footer ends on row `fi` holds several questions. */
+export function hasSeveralQuestions(texts: string[], last: number, fi: number): boolean {
+  if (ASK_SWITCH_HINT.test(texts.slice(last + 1, fi + 1).map((t) => t.trim()).join(" "))) return true;
+  return askHeaderAbove(texts, last, ASK_FORM_ROWS, ASK_TABS_HEADER) >= 0;
+}
+
 /**
  * The ask form's header row (ASK_FORM_HEADER) above `row`: the first non-blank row under the nearest rule, which
  * must sit within `window` rows. Its line index, or -1. Shared by the pick-one and the pick-many reader.
  */
-export function askHeaderAbove(texts: string[], row: number, window: number): number {
+export function askHeaderAbove(texts: string[], row: number, window: number, header: RegExp = ASK_FORM_HEADER): number {
   let rule = -1;
   for (let i = row - 1; i >= 0 && i >= row - window; i--) {
     if (isRuleRow(texts, i)) {
@@ -265,7 +278,7 @@ export function askHeaderAbove(texts: string[], row: number, window: number): nu
   if (rule < 0) return -1;
   for (let i = rule + 1; i < row; i++) {
     if (isBlank(texts[i]!)) continue;
-    return ASK_FORM_HEADER.test(texts[i]!.trim()) ? i : -1;
+    return header.test(texts[i]!.trim()) ? i : -1;
   }
   return -1;
 }
