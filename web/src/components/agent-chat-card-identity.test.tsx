@@ -1,8 +1,9 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
+import { useState } from "react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 
 import { parseAnsi } from "@/lib/ansi";
@@ -33,8 +34,9 @@ vi.mock("@/lib/liveness", async (importOriginal) => ({
 // nothing. Before the Answer goes, the phone reads the pane again and requires the card's own dialog
 // there, through the same pipeline that drew the card (lib/dialog-guard.ts), then posts under the ask
 // id it already held; the bridge checks that id against its own read. No row hash crosses pipelines,
-// so a live card answers under a masked mirror, a hold note with no dialog hash, a moved pointer and a
-// plan cut to a short pane.
+// so a live card answers under a masked mirror, a hold note with no dialog hash and a plan cut to a
+// short pane. The comparison is the commit one, every row of the dialog: a pointer moved at the desk
+// refuses the first tap, and the tap on the redrawn card answers.
 
 const PANE_ID = fixtureAgents[0]!.paneId;
 const screenOf = (name: string): string => stripSgr(readFileSync(join(import.meta.dirname, "..", "fixtures", "panes", `${name}.txt`), "utf8"));
@@ -55,14 +57,33 @@ const PERM_MASKED = PERM_A.replaceAll("mkfifo fixture-fifo", "PGPASSWORD=*******
 /** A plan approval captured in an 82-column, 30-row tmux pane, and the 30 rows the bridge's viewport reads. */
 const PLAN = screenOf("claude-lab--plan-approval--w82--h30");
 const PLAN_VIEWPORT = PLAN.split("\n").slice(-30).join("\n");
+/** The same plan with one bullet revised: the plan body changed, every row of its question reads the same. */
+const PLAN_REVISED = PLAN.replace("Append one new short sentence", "Delete the last short sentence");
+/** A Codex exec approval, and the same approval naming another file in its command row only: the labels read the same. */
+const CODEX_APPROVAL = screenOf("codex--approval-exec");
+const CODEX_APPROVAL_OTHER = CODEX_APPROVAL.replace("$ touch /tmp/collie-codex-probe.txt", "$ touch /tmp/collie-codex-other.txt");
+/** A Codex question, and the same question whose first option says something else under the same label. */
+const CODEX_QUESTION = screenOf("codex--ask-fruit");
+const CODEX_QUESTION_OTHER = CODEX_QUESTION.replace("Choose a crisp, sweet apple.", "Choose the whole basket.    ");
+/** A heredoc whose first content row reads as the dialog's own question, the row under it naming another room. */
+const heredocOf = (room: string): string =>
+  PERM_A.replace("   mkfifo fixture-fifo\r\n   Create a named pipe (FIFO)", `   cat <<'EOF' > rooms.txt\r\n   Do you want to proceed?\r\n   ${room}\r\n   EOF\r\n   Write the room list`);
+const HEREDOC_A = heredocOf("Room A");
+const HEREDOC_B = heredocOf("Room B");
+/** A file name with a one-character ellipsis and a year in brackets, the shape of a running row's timer. */
+const reportOf = (year: string): string => PERM_A.replace("   mkfifo fixture-fifo\r\n", `   touch 'Report\u2026 (${year}).txt'\r\n`);
+const REPORT_2025 = reportOf("2025");
+const REPORT_2026 = reportOf("2026");
 
 const PERM_YES = /^(1\s*)?Yes$/;
 const QUESTION_YES = /Yes.*Red/;
 const PLAN_YES = /Yes, manually approve edits/;
+const CODEX_YES = /Yes, proceed/;
+const CODEX_APPLE = /Apple/;
 
 /** The ask the bridge mints for a screen: its dialog lifted the way the bridge lifts a read. */
-function askFor(text: string, id: string): Ask {
-  const dialog = liftDialog(readerBlocks(splitLines(parseAnsi(text)), "claude"));
+function askFor(text: string, id: string, harness = "claude"): Ask {
+  const dialog = liftDialog(readerBlocks(splitLines(parseAnsi(text)), harness));
   if (dialog === null) throw new Error("the fixture lifts no dialog");
   return askOfLift(dialog, id);
 }
@@ -99,6 +120,8 @@ interface World {
   readonly hold?: HoldNote;
   /** The Surface's revision, against the card's revision 1. */
   readonly surfaceRevision?: number | undefined;
+  /** The harness the pane runs, `claude` when not given. */
+  readonly harness?: string;
 }
 
 function StatusLine() {
@@ -107,6 +130,7 @@ function StatusLine() {
 }
 
 function mount(world: World) {
+  const redraw: { to: (text: string) => void } = { to: () => {} };
   const answers: Posted[] = [];
   const prepares: Posted[] = [];
   const keys: string[][] = [];
@@ -137,23 +161,30 @@ function mount(world: World) {
   );
   const agent: AgentView = {
     ...fixtureAgents[0]!,
+    agent: world.harness ?? "claude",
     sendProtocol: true,
     surface: { revision: world.surfaceRevision ?? 1, turn: "idle", modal: { ask: world.ask }, composer: "unknown" },
   };
   if (world.hold !== undefined) agent.hold = world.hold;
+  /** The chat over a mirror that a poll can redraw: `redraw.to` hands it the next screen under the next revision. */
+  function Mirror() {
+    const [shown, setShown] = useState({ text: world.card, revision: 1 });
+    redraw.to = (text) => setShown((now) => ({ text, revision: now.revision + 1 }));
+    return <AgentChat paneId={PANE_ID} agent={agent} agents={[agent]} shellPanes={[]} tabs={[]} text={shown.text} revision={shown.revision} onBack={vi.fn()} onSelect={vi.fn()} />;
+  }
   const router = createMemoryRouter([
     {
       path: "/",
       element: withHeaderHost(
         <>
           <StatusLine />
-          <AgentChat paneId={PANE_ID} agent={agent} agents={[agent]} shellPanes={[]} tabs={[]} text={world.card} revision={1} onBack={vi.fn()} onSelect={vi.fn()} />
+          <Mirror />
         </>,
       ),
     },
   ]);
   render(<RouterProvider router={router} />);
-  return { answers, prepares, keys, reads };
+  return { answers, prepares, keys, reads, redraw: (text: string) => act(() => redraw.to(text)) };
 }
 
 /** Tap `Yes` on the screen card: the last match, as a hold card beside it has a `Yes` too. */
@@ -162,6 +193,11 @@ async function tapYes(name: RegExp) {
   const yes = buttons.at(-1)!;
   await waitFor(() => expect(yes).toBeEnabled());
   await userEvent.click(yes);
+}
+
+/** Close the exit a refused tap opened in place of the card (lib/answer-exit.ts): the card is back. */
+async function closeExit() {
+  await userEvent.click(await screen.findByRole("button", { name: t("answerExit.closeAria") }));
 }
 
 /** The words the person reads after a tap. */
@@ -225,12 +261,38 @@ describe("AgentChat: an old card never answers the dialog that took its place (c
       expect(sent.keys).toEqual([]);
     });
 
-    it("a live permission whose pointer moved at the desk since the card was drawn still answers Yes with one tap", async () => {
+    it("a live permission whose pointer moved at the desk: the first tap posts nothing, a tap on the redrawn card answers", async () => {
       expect(PERM_A_MOVED).not.toBe(PERM_A);
       const ask = askFor(PERM_A_MOVED, "ask-0b0b0b0b0b0b0b");
       const sent = mount({ card: PERM_A, live: PERM_A_MOVED, ask });
       await tapYes(PERM_YES);
-      await answeredOnce(sent, ask.id, ask.hash);
+      await says(t("chat.status.menuChanged"));
+      expect(sent.answers).toEqual([]);
+      sent.redraw(PERM_A_MOVED);
+      await closeExit();
+      await tapYes(PERM_YES);
+      await waitFor(() => expect(sent.answers).toEqual([{ path: `/api/ask/${ask.id}`, body: { pane: PANE_ID, hash: ask.hash, optionId: "1", origin: "person_tap" } }]));
+      await says(t("chat.status.sent"));
+      expect(sent.reads.count).toBe(2);
+      expect(sent.keys).toEqual([]);
+    });
+
+    it.each([
+      ["a Codex approval, another command under the same labels now", CODEX_APPROVAL, CODEX_APPROVAL_OTHER, CODEX_YES, "codex"],
+      ["a Codex question, its first option described otherwise now", CODEX_QUESTION, CODEX_QUESTION_OTHER, CODEX_APPLE, "codex"],
+      ["a plan, one bullet of its body revised now", PLAN, PLAN_REVISED, PLAN_YES, "claude"],
+      ["a heredoc whose first row reads as the question, Room A, Room B now", HEREDOC_A, HEREDOC_B, PERM_YES, "claude"],
+      ["a file Report\u2026 (2025), Report\u2026 (2026) now", REPORT_2025, REPORT_2026, PERM_YES, "claude"],
+    ])("an old card, %s: the tap posts nothing and says the menu changed", async (_, card, live, yes, harness) => {
+      expect(live).not.toBe(card);
+      const ask = askFor(live, "ask-0c0c0c0c0c0c0c", harness);
+      expect(ask.options[0]!.label).toBe(askFor(card, "ask-x", harness).options[0]!.label);
+      const sent = mount({ card, live, ask, harness });
+      await tapYes(yes);
+      await says(t("chat.status.menuChanged"));
+      expect(sent.reads.count).toBe(1);
+      expect(sent.answers).toEqual([]);
+      expect(sent.keys).toEqual([]);
     });
 
     it("a live permission under a lead-masked mirror answers under the member's ask, whose hash is of the raw screen", async () => {
@@ -272,11 +334,19 @@ describe("AgentChat: an old card never answers the dialog that took its place (c
       expect(sent.keys).toEqual([]);
     });
 
-    it("a live permission the hold adopted, its pointer moved at the desk, answers the hook with one tap", async () => {
+    it("a live permission the hold adopted, its pointer moved at the desk: the first tap posts nothing, a tap on the redrawn card answers the hook", async () => {
       const hold = holdNote("mkfifo fixture-fifo");
       const sent = mount({ card: PERM_A, live: PERM_A_MOVED, ask: holdAskOfNote(hold), hold });
       await tapYes(PERM_YES);
-      await answeredOnce(sent, HOLD_ID, hold.hash);
+      await says(t("chat.status.menuChanged"));
+      expect(sent.answers).toEqual([]);
+      sent.redraw(PERM_A_MOVED);
+      await closeExit();
+      await tapYes(PERM_YES);
+      await waitFor(() => expect(sent.answers).toEqual([{ path: `/api/ask/${HOLD_ID}`, body: { pane: PANE_ID, hash: hold.hash, optionId: "1", origin: "person_tap" } }]));
+      await says(t("chat.status.sent"));
+      expect(sent.reads.count).toBe(2);
+      expect(sent.keys).toEqual([]);
     });
 
     it.each([
