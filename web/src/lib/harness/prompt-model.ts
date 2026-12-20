@@ -403,25 +403,6 @@ export function promptSubjectRows(m: PromptModel): string {
 }
 
 /**
- * "Same subject, same labels": the comparison for a tap that goes out as one Answer to the bridge's ask.
- * The bridge walks the pointer itself and reads it back before it commits, so where the pointer stood
- * when the card was drawn says nothing about which choice the tap means; a moved pointer is the same
- * dialog. What does say it: the identity ({@link promptsSameIdentity}: family, question, the rows from
- * the question down with the pointer blanked, the labels) and the rows ABOVE the question
- * ({@link promptSubjectRows}: the command, the file, the diff). Another permission with the same rows
- * from the question down differs in those. The feedback row's focus and text still count: text in it
- * means someone at the terminal is typing into this very dialog (collie-tq9).
- */
-export function promptsSameSubject(a: PromptModel, b: PromptModel): boolean {
-  return (
-    promptsSameIdentity(a, b) &&
-    promptSubjectRows(a) === promptSubjectRows(b) &&
-    a.feedback?.focused === b.feedback?.focused &&
-    a.feedback?.text === b.feedback?.text
-  );
-}
-
-/**
  * A key for the dialog a card answers: its family, question, identity rows and subject rows. Two
  * derivations of the same dialog have the same key whatever row the pointer is on; another dialog with
  * the same labels (another command to approve) has another key. A card keys its option buttons by it,

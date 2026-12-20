@@ -102,9 +102,7 @@ export function dialogDetector<K extends DialogKind>(
 }
 
 /** Which comparison a step needs: `commits` for a keystroke that acts, `identity` for one whose own
- *  effect is the change it would otherwise be blamed for (an arrow, a pointer walk, a note flow). A
- *  caller that sends no key of its own may hand its own comparator instead (agent-chat.tsx: a tap that
- *  goes out as one Answer to the bridge's ask compares the subject and the labels, not the pointer). */
+ *  effect is the change it would otherwise be blamed for (an arrow, a pointer walk, a note flow). */
 export type Compare = "commits" | "identity";
 
 /**
@@ -114,14 +112,14 @@ export type Compare = "commits" | "identity";
  */
 export async function guardDialog<K extends DialogKind>(
   target: DialogTarget<K>,
-  compare: Compare | ((a: DialogModels[K], b: DialogModels[K]) => boolean) = "commits",
+  compare: Compare = "commits",
 ): Promise<GuardOutcome> {
   const contract = DIALOG_CONTRACT[target.kind];
   return entryGuard(
     target,
     target.model,
     dialogDetector(target.kind, target.agent),
-    typeof compare === "function" ? compare : contract[compare],
+    contract[compare],
     contract.region,
     contract.styled,
     contract.columns,
