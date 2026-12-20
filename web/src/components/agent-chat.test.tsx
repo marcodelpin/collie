@@ -898,13 +898,18 @@ const MENU_TEXT = [
   "",
   " Esc to cancel · Tab to amend",
 ].join("\n");
+/**
+ * The hash the bridge mints for MENU_TEXT. A prompt tap goes out only under an ask of the card's own
+ * dialog (collie-tq9), so an ask of this card carries it.
+ */
+const MENU_HASH = liftDialog(readerBlocks(splitLines(parseAnsi(MENU_TEXT)), "claude"))!.hash;
 
 // The Surface the bridge folds MENU_TEXT into (M56 spec 06): a modal ask. The composer reads this,
 // not the mirror's blocks, for its Send slot and placeholder.
 const MENU_ASK: Surface = {
   revision: 2,
   turn: "idle",
-  modal: { ask: { id: "ask-create", kind: "permission", options: [{ id: "1", label: "Yes" }, { id: "2", label: "No" }], channel: "keys", hash: "0c4e11" } },
+  modal: { ask: { id: "ask-create", kind: "permission", options: [{ id: "1", label: "Yes" }, { id: "2", label: "No" }], channel: "keys", hash: MENU_HASH } },
   composer: "unknown",
 };
 const MENU_AGENT: AgentView = { ...fixtureAgents[0]!, surface: MENU_ASK };
@@ -939,8 +944,9 @@ const WIZARD_TEXT = [
 // M56 spec 08: a tap on a dialog card answers the pane's ask by its single-use id. The card keeps its
 // look; the tap posts one Answer with the ask's hash, and the phone sends no key of its own.
 describe("AgentChat: a dialog tap answers the pane's ask", () => {
-  const ASK_A: Ask = { id: "ask-0a0a0a0a0a0a0a", kind: "permission", options: [{ id: "1", label: "Yes" }, { id: "2", label: "No" }], channel: "keys", hash: "0c4e11" };
-  const ASK_B: Ask = { id: "ask-0b0b0b0b0b0b0b", kind: "permission", options: [{ id: "1", label: "Yes" }, { id: "2", label: "No" }], channel: "keys", hash: "5d6e77" };
+  const ASK_A: Ask = { id: "ask-0a0a0a0a0a0a0a", kind: "permission", options: [{ id: "1", label: "Yes" }, { id: "2", label: "No" }], channel: "keys", hash: MENU_HASH };
+  // The same dialog under a new id: the ask a refusal hands back for the screen the card still shows.
+  const ASK_B: Ask = { id: "ask-0b0b0b0b0b0b0b", kind: "permission", options: [{ id: "1", label: "Yes" }, { id: "2", label: "No" }], channel: "keys", hash: MENU_HASH };
   const withAsk = (ask: Ask): AgentView => ({ ...fixtureAgents[0]!, surface: { revision: 0, turn: "idle", modal: { ask }, composer: "unknown" } });
   type Posted = { readonly id: string; readonly body: JsonValue };
 
@@ -971,7 +977,7 @@ describe("AgentChat: a dialog tap answers the pane's ask", () => {
     renderChat({ text: MENU_TEXT, agent: withAsk(ASK_A) });
     await user.click(await screen.findByRole("button", { name: "Yes" }));
     await waitFor(() => expect(posted).toHaveLength(1));
-    expect(posted[0]).toEqual({ id: ASK_A.id, body: { pane: fixtureAgents[0]!.paneId, hash: "0c4e11", optionId: "1", origin: "person_tap" } });
+    expect(posted[0]).toEqual({ id: ASK_A.id, body: { pane: fixtureAgents[0]!.paneId, hash: MENU_HASH, optionId: "1", origin: "person_tap" } });
     expect(mockSubmit).not.toHaveBeenCalled();
   });
 
@@ -988,7 +994,7 @@ describe("AgentChat: a dialog tap answers the pane's ask", () => {
     await user.click(screen.getByRole("button", { name: "No" }));
     await waitFor(() => expect(posted).toHaveLength(2));
     expect(posted.map((p) => p.id)).toEqual([ASK_A.id, ASK_B.id]);
-    expect(posted[1]!.body).toMatchObject({ hash: "5d6e77", optionId: "2" });
+    expect(posted[1]!.body).toMatchObject({ hash: MENU_HASH, optionId: "2" });
     expect(mockSubmit).not.toHaveBeenCalled();
   });
 

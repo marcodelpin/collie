@@ -1836,7 +1836,15 @@ export function AgentChat({
           return false;
         }
         const tap = { card: "prompt-select", index: prompt.options.indexOf(action.option), label: action.option.label } as const;
-        if (askOptionFor(paneAsk, tap) !== null) return settleAskTap(paneAsk.id, await answerAsk({ paneId, scope, ask: paneAsk, tap }), dialogExitKey("prompt-select", prompt));
+        if (askOptionFor(paneAsk, tap) !== null) {
+          // A row and a label name no dialog: an old card `1. Yes` matches the `1. Yes` of the dialog that took
+          // its place (collie-tq9). A keys ask carries the hash of the dialog it was lifted from, so the answer
+          // carries the card's own hash, as a menu tap's does, and goes out only under an ask with it: the
+          // Surface's, or the ask of one fresh read. Else nothing is posted and the card says the dialog changed.
+          const seen = paneAsk.channel === "hook" ? undefined : cardHashOf(blocks, prompt);
+          const result = await answerAsk(seen === undefined ? { paneId, scope, ask: paneAsk, tap } : { paneId, scope, ask: paneAsk, tap, seen });
+          return settleAskTap(paneAsk.id, result, dialogExitKey("prompt-select", prompt));
+        }
         // A hook-held ask (M56 spec 12) never falls back to keys: a key would answer the held dialog
         // behind the hook's back. The card and the ask disagree, so nothing is sent.
         if (paneAsk.channel === "hook") {
@@ -1886,7 +1894,7 @@ export function AgentChat({
       // what someone just thumb-typed. Option taps ignore it.
       return result.status === "sent";
     },
-    [refuseWrite, paneId, scope, requestedLines, shown.revision, agent?.agent, revalidator, showAfterSend, asksAnswered, paneAsk, settleAskTap, agent?.hold, noticeUntilRefreshed, raiseExit],
+    [refuseWrite, paneId, scope, requestedLines, shown.revision, agent?.agent, revalidator, showAfterSend, asksAnswered, paneAsk, settleAskTap, agent?.hold, noticeUntilRefreshed, raiseExit, blocks],
   );
 
   // Tap a wizard control (an option digit, step navigation, or the review step's submit/cancel).
