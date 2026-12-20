@@ -23,6 +23,12 @@ Running a crew? Update the lead first; members follow on their own. Details:
 
 ## [Unreleased]
 
+## [1.32.7] - 2026-12-20
+
+### Fixed
+
+- **A tap answers one question, not two.** When Claude Code 2.1.353 asks several questions at once, the number of a choice answers the question and the form moves on by itself. Collie also sent Enter after the number, and that Enter picked the first choice of the next question, which you had not seen yet. Collie now sends the number alone on these forms. The next question then shows its own card. A later question that fits on one line, a question with several choices to tick and the last page have no card yet: answer them in Keys with the number only, and press Enter only on Submit answers. Look at the answers Claude shows before you send them. Nothing to turn on. ([a8bc092](https://github.com/marcodelpin/collie/commit/a8bc092), [4f3ad88](https://github.com/marcodelpin/collie/commit/4f3ad88))
+
 ## [1.32.6] - 2026-12-20
 
 ### Fixed
