@@ -541,7 +541,8 @@ const ASK_OVERFLOW_ROW = overflowRow === undefined ? null : new RegExp(overflowR
 const ASK_FIELD_FOOTER = /\benter to submit\b/i;
 const CHECKBOX_ROW = /^\[.\]/u;
 
-/** The footer of a pick-one ask form whose free-text row has the pointer, as the rows it fills, or null. */
+/** The footer of a pick-one ask form whose free-text row has the pointer, as the rows it fills, or null. One question
+ *  among several (ASK_TABS_HEADER) has the same row and the same footer. */
 function askFieldFooter(texts: string[]): { startLine: number; lastRow: string } | null {
   // Cheap first: this runs for every candidate row of every screen.
   let end = texts.length - 1;
@@ -549,7 +550,7 @@ function askFieldFooter(texts: string[]): { startLine: number; lastRow: string }
   if (!texts.slice(Math.max(0, end - MAX_FOOTER_ROWS + 1), end + 1).some((t) => /\bsubmit\b/i.test(t))) return null;
   const footer = readKeyHintFooter(texts);
   if (footer === null || !ASK_FIELD_FOOTER.test(footer.text)) return null;
-  const form = askFormAbove(texts, footer.startLine);
+  const form = askFormAbove(texts, footer.startLine) ?? askFormAbove(texts, footer.startLine, ASK_TABS_HEADER);
   if (form === null || form.rows.length < 2) return null;
   const field = form.rows.at(-1)!;
   const choices = form.rows.slice(0, -1);

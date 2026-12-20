@@ -58,6 +58,8 @@ what follows applies the 2.1.299 table above to this form and still needs a walk
 
 ## Wizard (several questions)
 
+The table is the older form's. The tabbed form of 2.1.353 goes onto the row with arrows only; see WIZARD_NOTES.md.
+
 | From | Key | Result |
 |---|---|---|
 | field empty | the field's digit | focuses it. Does **not** advance (an option's digit selects AND advances) |

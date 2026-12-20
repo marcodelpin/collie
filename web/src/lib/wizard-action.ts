@@ -11,7 +11,7 @@
 // The typed answer (ADR 0113) is the shared recipe (lib/answer-field.ts) plus one bound `Enter`,
 // which answers the step and advances it; the next poll renders the next step.
 
-import { fillAnswerField, type FieldAccess } from "./answer-field";
+import { fillAnswerField, leaveAnswerField, sendBoundTo, type FieldAccess } from "./answer-field";
 import { type WizardModel } from "./blocks";
 import { sendBoundKeys, sendGuardedKeys } from "./dialog-guard";
 import { DIALOG_CONTRACT } from "./harness/dialog-contract";
@@ -47,9 +47,20 @@ interface WizardArgs {
  * instead of choosing or stepping. This is NOT a duplicate of the card's lock: the race guard verifies
  * SAMENESS, and a model captured while focused compares equal to a fresh screen that is still focused,
  * so the key would go out. The card's lock is UX; this is the invariant. Don't remove it as redundant.
+ *
+ * A field that Collie moves over with arrows (`byArrows`) is left first: `Up` until a read shows the pointer on
+ * another row of the same question, then `keys` bound to THAT read, so a pointer that went back makes the bridge
+ * refuse. What the field holds stays in it.
  */
-export async function submitWizardKeys(args: WizardArgs & { keys: string[] }): Promise<PromptActionResult> {
-  if (args.wizard.phase === "question" && args.wizard.field?.focused) return { status: "changed" };
+export async function submitWizardKeys(args: WizardArgs & { keys: string[]; sleep?: Sleep }): Promise<PromptActionResult> {
+  const field = args.wizard.phase === "question" ? args.wizard.field : undefined;
+  if (field?.focused) {
+    if (!field.byArrows) return { status: "changed" };
+    const target = { ...args, kind: "wizard" as const, model: args.wizard };
+    const left = await leaveAnswerField(target, wizardFieldAccess(args.wizard), field.lines ?? 1);
+    if (!left.ok) return left.result;
+    return sendBoundTo(target, args.keys, left.proof);
+  }
   return sendGuardedKeys({ ...args, kind: "wizard", model: args.wizard }, args.keys);
 }
 
@@ -62,7 +73,7 @@ function wizardFieldAccess(tapped: WizardModel): FieldAccess<"wizard"> {
       return { key, focused, text, pointer };
     },
     sameDialog: (m) => wizardsSameIdentity(m, tapped),
-    digitFocuses: true,
+    digitFocuses: !(tapped.phase === "question" && tapped.field?.byArrows),
   };
 }
 

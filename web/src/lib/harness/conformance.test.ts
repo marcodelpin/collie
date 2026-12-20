@@ -256,8 +256,6 @@ const NEUTRAL = new Set([
   "claude--v2-1-336-at-ends-on-form-spaced-space--w120.txt",
   "claude--v2-1-336-at-start--w120.txt",
   "claude--v2-1-336-at-start-space--w120.txt",
-  // The last question of such a form with the pointer on its text row: the unread-dialog card stands in.
-  "claude--v2-1-353-ask-several-last-on-field--w120.txt",
 ]);
 
 const allClaudeFixtures = readdirSync(PANES_DIR)
@@ -296,6 +294,11 @@ const ASK_FORM_ENTER =
 // (claude--v2-1-353-ask-several-many-on-next--w120.txt). Not one of a to h.
 const ASK_SEVERAL_ENTER =
   "the 2.1.353 tabbed form's footer names Enter only with the pointer on the field or Next, and the walk's Enter goes out only there (harness/claude/multi-select.ts); not one of a to h";
+// On the same form the footer drops its arrows to switch while the pointer is on the text row. The card's
+// Back and Next leave that row with Up first and send Left or Right only after a read shows the pointer on
+// an option, where the footer prints them (claude--v2-1-353-ask-several-last--w120.txt). Not one of a to h.
+const ASK_SEVERAL_ARROWS =
+  "the 2.1.353 tabbed form's footer drops Left and Right while the pointer is on the text row, and the card sends them only after Up has left it (wizard-action.ts); not one of a to h";
 const UNPRINTED_KEY_FINDINGS = {
   "claude--v2325-first-run-theme--w40.txt": FIRST_RUN_THEME_ENTER,
   "claude--v2325-first-run-theme--w61.txt": FIRST_RUN_THEME_ENTER,
@@ -304,6 +307,7 @@ const UNPRINTED_KEY_FINDINGS = {
   "claude--v2-1-339-select-multi-toggled--w120.txt": ASK_FORM_ENTER,
   "claude--v2-1-353-ask-several-many-open--w120.txt": ASK_SEVERAL_ENTER,
   "claude--v2-1-353-ask-several-many-ticked--w120.txt": ASK_SEVERAL_ENTER,
+  "claude--v2-1-353-ask-several-last-on-field--w120.txt": ASK_SEVERAL_ARROWS,
 } satisfies Readonly<Record<string, string>>;
 
 describeAdapterConformance(claudeAdapter, {
