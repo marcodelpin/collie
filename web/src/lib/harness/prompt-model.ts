@@ -118,7 +118,7 @@ export interface PromptFeedback {
   /** Set on `answer` rows only: where the pointer stands, which the walk onto a filled field reads.
    *  Not part of the dialog's identity (`identityDiff`): the walk moves it on purpose. */
   pointer?: AnswerFieldPointer;
-  /** Set on an `answer` row whose text wrapped: how many screen rows it fills. `Up` from inside it crosses
+  /** Set on an `answer` row whose text wrapped: how many screen rows it fills, blank ones too. `Up` from inside it crosses
    *  them one at a time before the pointer leaves the row. */
   lines?: number;
 }

@@ -7,7 +7,7 @@
 //      text at once (ASK_FIELD_NOTES hazard 1). A filled field is reached by a walk of `Up`/`Down`,
 //      one arrow per verified read, bound to that read.
 //   3. CLEAR it, only when it holds exactly what the person saw: rounds of `ctrl+u ctrl+k` (each clears
-//      one visual line), re-read after each, capped.
+//      one visual line), re-read after each, capped. Each read must show the same words with some gone.
 //   4. TYPE through the reply path, and wait until the field reads exactly our text.
 //
 // Every step refuses on drift and sends nothing after the refusal. Nothing here commits: the caller
@@ -201,7 +201,10 @@ export async function leaveAnswerField<K extends DialogKind>(
       if (sent.status !== "sent") return notSent(sent, "bridge");
       const polled = await pollDialog(left > 1 ? { ...target, attempts: CARET_READS } : target, (m) => {
         const field = access.fieldOf(m);
-        return access.sameDialog(m) && field !== null && (field.text !== seen.text || field.pointer === "above" || field.pointer === "below");
+        // The field must have lost the keyboard on this very read: a half-drawn screen can show the pointer on an
+        // option and still on the field, and a digit sent then is typed into the text.
+        const left = field !== null && !field.focused && (field.pointer === "above" || field.pointer === "below");
+        return access.sameDialog(m) && field !== null && (field.text !== seen.text || left);
       });
       if (polled.status === "drifted") return refuse("leave: drift");
       if (polled.status === "timeout") continue;
@@ -268,7 +271,21 @@ async function walkToField<K extends DialogKind>(
   return fail(t("promptAction.answer.fieldNotReached"));
 }
 
-/** Step 3: empty a focused field, a round of `ctrl+u ctrl+k` per read, until a read shows it empty. */
+/**
+ * Whether `after` is `before` with one run of it taken out, which is all a clearing round does. White space
+ * is not compared: the rows re-wrap when some go, and the reader joins them with one space.
+ */
+function isShortened(before: string, after: string): boolean {
+  const was = before.replace(/\s+/gu, "");
+  const is = after.replace(/\s+/gu, "");
+  if (is.length >= was.length) return false;
+  let head = 0;
+  while (head < is.length && is[head] === was[head]) head++;
+  return was.endsWith(is.slice(head));
+}
+
+/** Step 3: empty a focused field, a round of `ctrl+u ctrl+k` per read, until a read shows it empty. Words
+ *  that were not there before are someone else's, so the next round is not sent. */
 async function clearField<K extends DialogKind>(
   target: Target<K>,
   access: FieldAccess<K>,
@@ -286,6 +303,7 @@ async function clearField<K extends DialogKind>(
     });
     if (polled.status === "drifted") return refuse("clear: drift");
     if (polled.status === "timeout") return fail(t("promptAction.answer.notCleared"));
+    if (!isShortened(before, access.fieldOf(polled.model)?.text ?? "")) return refuse("clear: text");
     current = polled.model;
   }
   return access.fieldOf(current)?.text === "" ? { ok: true, proof: current } : fail(t("promptAction.answer.notCleared"));

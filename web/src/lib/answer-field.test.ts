@@ -185,9 +185,11 @@ describe("fillAnswerField — one rule per test", () => {
   });
 
   it("5. a field that never empties within the cap: an error, and nothing typed", async () => {
-    const tapped = ask(3, "Teal");
+    const held = "Teal".repeat(15);
+    const tapped = ask(3, held);
     let n = 0;
-    mockFetchPane.mockImplementation(async () => pane(n++ < 2 ? tapped : ask(3, `left ${n}`)));
+    // Each round takes one character off, so every read is a shorter piece of the same words.
+    mockFetchPane.mockImplementation(async () => pane(n++ < 2 ? tapped : ask(3, held.slice(0, held.length - n))));
     const res = await fill(tapped);
     expect(res).toEqual({ ok: false, result: { status: "error", error: t("promptAction.answer.notCleared") } });
     expect(keys()).toEqual(Array.from({ length: MAX_CLEAR_ROUNDS }, () => CLEAR));
