@@ -23,6 +23,16 @@ Running a crew? Update the lead first; members follow on their own. Details:
 
 ## [Unreleased]
 
+## [1.32.8] - 2026-12-20
+
+### Added
+
+- **Every page of a Claude Code form with several questions has its card.** On Claude Code 2.1.353 a question that fits on one line, a question with several choices to tick and the last page with your answers now show their own cards, with Next, Back, Submit and a field for your own answer. The cards appear only when Collie can read the whole form for certain: all the question names in one row, the current one highlighted and the key hints on one line. On any other screen nothing changes, and you answer in Keys. Three cases to know: if two questions with ticks have the same text and the same choices, a tap just after you change question can tick the other one; an own answer that breaks across two lines in the middle of a word is written but not sent; a tap on a tick while the pointer stands on Next does nothing. Look at the last page before you submit. Nothing to turn on. ([f5d84dd](https://github.com/marcodelpin/collie/commit/f5d84dd), [e0283be](https://github.com/marcodelpin/collie/commit/e0283be), [3f9b562](https://github.com/marcodelpin/collie/commit/3f9b562))
+
+### Fixed
+
+- **A tap on an old card no longer answers the question that took its place.** If the pane had moved on from the question or permission on your phone, a choice with the same number and words could answer the next one. Collie now reads the screen again before it sends, and sends nothing when the question changed: you see "Menu changed, refreshing". A button you are pressing no longer changes its meaning when the card redraws. The first tap is also refused when somebody moves the pointer at the desk, and taps can be refused in a row while something on the screen keeps changing, for example the seconds in the list of `/resume`: wait a moment or use Keys. Still read a permission before you tap Yes: a change of a single digit after a bullet, or a change high up in a long plan, can go unnoticed. Nothing to turn on. ([0c95316](https://github.com/marcodelpin/collie/commit/0c95316), [e9a788f](https://github.com/marcodelpin/collie/commit/e9a788f), [5d05408](https://github.com/marcodelpin/collie/commit/5d05408))
+
 ## [1.32.7] - 2026-12-20
 
 ### Fixed
