@@ -241,6 +241,7 @@ describe("writing the free-text answer", () => {
 
   it.each([
     ["once it is empty", ["old words"], ["Wait until Friday"]],
+    ["in fewer words than it held", ["a long sentence of old words"], ["Wait"]],
     ["after what is left", ["old words", "more words"], ["old words, wait until Friday"]],
   ])("the desk types new words into the field %s: they are not cleared, nothing is sent", async (_, held, typed) => {
     pane.rows = [...held];

@@ -225,6 +225,11 @@ describe("a newer panel under an old question", () => {
     expect(kindsOf(text)).toEqual(["menu"]);
   });
 
+  it("a panel whose footer says `enter to select` does not bring the old question back", () => {
+    const text = [stripSgr(real("field-typed")).trimEnd(), RULE, "  Pick a file", "", "  notes.txt", "", "  enter to select \u00b7 esc to cancel"].join("\n");
+    expect(detect(text)).toBeNull();
+  });
+
   it("the captured /effort panel with that footer reads as it does alone", () => {
     const effort = stripSgr(pane("menu-effort-slider")).trimEnd().split("\n");
     const top = effort.findLastIndex((row) => /^\s*\u2594{20,}/u.test(row));
