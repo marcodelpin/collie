@@ -142,7 +142,7 @@ function notSent(result: ActionResult, why: string): Failure {
 }
 
 /** Send `keys` bound to the region of `m`, the read that showed the state the keys are aimed at. */
-function sendBoundTo<K extends DialogKind>(target: Target<K>, keys: string[], m: DialogModels[K]): Promise<ActionResult> {
+export function sendBoundTo<K extends DialogKind>(target: Target<K>, keys: string[], m: DialogModels[K]): Promise<ActionResult> {
   const contract = DIALOG_CONTRACT[target.kind];
   return sendBoundKeys(target, keys, contract.region(m), contract.styled?.(m), contract.columns?.(m), undefined, contract.parts?.(m));
 }
@@ -171,6 +171,45 @@ export async function fillAnswerField<K extends DialogKind>(
     const cleared = await clearField(target, access, reached.proof);
     if (!cleared.ok) return cleared;
     return await typeAnswer(target, access, clean);
+  } catch (e) {
+    return fail(describeThrownError(e));
+  }
+}
+
+/** Reads after an `Up` that may only have moved the caret: the screen shows no difference to wait for. */
+const CARET_READS = 2;
+
+/**
+ * Take the pointer OFF a focused field, so that a digit answers again: while the pointer is on the field a digit
+ * is typed into it (ASK_FIELD_NOTES.md). Entry guard, then `Up`, which is never typed, until a fresh read
+ * shows the pointer on another row with the field still holding `seen.text`. A text that wrapped takes one
+ * `Up` for each of its `lines`, because `Up` moves the caret through them first. Hands back the read that
+ * shows the pointer elsewhere; the caller binds its key to it. Sends no digit itself.
+ */
+export async function leaveAnswerField<K extends DialogKind>(
+  target: Target<K>,
+  access: FieldAccess<K>,
+  lines: number,
+): Promise<FillOutcome<K>> {
+  const seen = access.fieldOf(target.model);
+  if (seen === null || !seen.focused) return refuse("entry");
+  try {
+    const guarded = await guardDialog(target);
+    if (!guarded.ok) return notSent(guarded.result, "entry");
+    for (let left = Math.min(lines, MAX_ANSWER_WRAP + 1); left > 0; left--) {
+      const sent = await sendBoundKeys(target, ["Up"], guarded.region, guarded.styled, guarded.columns, undefined, guarded.parts);
+      if (sent.status !== "sent") return notSent(sent, "bridge");
+      const polled = await pollDialog(left > 1 ? { ...target, attempts: CARET_READS } : target, (m) => {
+        const field = access.fieldOf(m);
+        return access.sameDialog(m) && field !== null && (field.text !== seen.text || field.pointer === "above" || field.pointer === "below");
+      });
+      if (polled.status === "drifted") return refuse("leave: drift");
+      if (polled.status === "timeout") continue;
+      // Someone at the desk is typing: the field is theirs, and so is the pointer.
+      if (access.fieldOf(polled.model)?.text !== seen.text) return refuse("leave: text");
+      return { ok: true, proof: polled.model };
+    }
+    return refuse("leave: still on the field");
   } catch (e) {
     return fail(describeThrownError(e));
   }

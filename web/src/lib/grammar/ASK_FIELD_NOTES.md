@@ -42,6 +42,20 @@ Enter to select · ↑/↓ to navigate · ctrl+g to edit in Notepad · Esc to ca
 The value re-flows on word boundaries, its continuation lines indented five columns under the label,
 like the plan row.
 
+### The ask form (2.1.339 and later)
+
+From 2.1.339 a pick-one question opens with an `Ask` header row, its field is the last row (`5. Type
+something else`), and nothing sits under it: no rule, no `Chat about this`. On 2.1.35x the footer says
+`enter to submit`, then `ctrl+g to edit in Vim`, while the pointer is on the field, and `enter to select`
+otherwise. Read off one real screen on 2026-12-20 (pointer on the empty field). **No key was sent to it**:
+what follows applies the 2.1.299 table above to this form and still needs a walk on a live pane.
+
+- The field is found by position, the last row, once its placeholder is gone.
+- A choice picked while the pointer is on the field: `Up` until a read shows the pointer on another row
+  (one `Up` for each display row of a wrapped value), then the option's digit and `Enter`, bound to that
+  read. A digit is never sent while the pointer is on the field (`leaveAnswerField`, `lib/answer-field.ts`).
+- An answer written while the pointer is on the field: the clear rounds if it holds text, the paste, `Enter`.
+
 ## Wizard (several questions)
 
 | From | Key | Result |

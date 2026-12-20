@@ -23,6 +23,11 @@ Running a crew? Update the lead first; members follow on their own. Details:
 
 ## [Unreleased]
 
+### Fixed
+
+- **A Claude Code question keeps its card while its free-text row is selected.** When the pointer in the terminal stood on the last row of a question, "Type something else", the phone showed a menu with Submit, Edit in Vim and Cancel: the choices were gone and there was no place to write an answer. The card now stays, and you can write and send your own answer from it.
+- **You can pick a choice while the terminal is on the free-text row.** The choices on the card used to be locked there, because a number pressed on that row is typed as text. Collie now moves off the row first, checks that it left, and only then picks your choice. Words already typed on the row stay there, and they no longer show up as one more choice.
+
 ## [1.32.5] - 2026-12-17
 
 ### Fixed

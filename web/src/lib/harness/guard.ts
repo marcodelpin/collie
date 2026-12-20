@@ -180,6 +180,8 @@ export async function pollUntil<M>(
     scope?: Scope;
     /** Test seam for the poll pacing. */
     sleep?: Sleep;
+    /** Fewer reads than {@link POLL_ATTEMPTS}, for a step whose effect the screen may not show. */
+    attempts?: number;
   },
   tapped: M,
   detect: Detect<M>,
@@ -188,7 +190,7 @@ export async function pollUntil<M>(
 ): Promise<PollOutcome<M>> {
   const sleep = args.sleep ?? defaultSleep;
   let sawDialog = false;
-  for (let attempt = 0; attempt < POLL_ATTEMPTS; attempt++) {
+  for (let attempt = 0; attempt < (args.attempts ?? POLL_ATTEMPTS); attempt++) {
     await sleep(POLL_DELAY_MS);
     let fresh;
     try {

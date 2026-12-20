@@ -329,6 +329,7 @@ function feedbackCopyFor(purpose: PromptFeedbackPurpose): FeedbackCopy {
 //     and no button on this dialog can fire (issue #95: they used to render as ordinary buttons and
 //     silently type into the desktop user's sentence). Everything locks behind a banner; polling
 //     clears it the moment the pointer moves off. Same treatment as PreviewSelectBlock's note field.
+//     AskUserQuestion's answer field is the exception: its options stay live there.
 //   * TEXT ALREADY IN THE BOX — the options answer normally, but Collie will not type: re-entering a
 //     non-empty field puts the caret at position 0, so our words would be prepended to theirs. The
 //     affordance is replaced by a read-only card showing what is in there.
@@ -348,16 +349,16 @@ export function PromptSelectBlock({ prompt, lines, onAction, disabled, paneId, s
   const editor = useAnswerEditor();
   const feedback = prompt.feedback;
   const asked = { question: prompt.question, step: "" };
-  const terminalFocused = feedback?.focused ?? false;
-  const locked = Boolean(disabled) || offline || sending !== null || terminalFocused;
   const isAnswer = feedback?.purpose === "answer";
-  // The answer recipe reaches a focused field itself, so the terminal's focus locks the options only.
-  const answerLocked = Boolean(disabled) || offline || sending !== null;
+  // A focused answer field locks nothing: the answer recipe types into it where it is, and an option's tap
+  // moves the pointer off it before its digit (lib/prompt-action.ts `pickOffField`).
+  const terminalFocused = !isAnswer && (feedback?.focused ?? false);
+  const locked = Boolean(disabled) || offline || sending !== null || terminalFocused;
   const feedbackCopy = feedback ? feedbackCopyFor(feedback.purpose ?? "plan-change") : null;
   const subject = subjectParts(prompt.subject);
 
   async function press(id: string, action: PromptBlockAction): Promise<boolean> {
-    if (action.kind === "feedback" && isAnswer ? answerLocked : locked) return false;
+    if (locked) return false;
     setSending(id);
     try {
       // A handler that returns nothing is taken at its word (the presentational tests inject one);
@@ -373,7 +374,7 @@ export function PromptSelectBlock({ prompt, lines, onAction, disabled, paneId, s
     // The editor closes only on a send that actually landed. A refused one (the guard saw the dialog
     // move) would otherwise throw away up to FEEDBACK_MAX_LENGTH characters someone thumb-typed on a
     // phone — the longest text this app ever asks anyone to type — with no way to get them back.
-    await editor.send(feedback, asked, (text) => press("feedback", { kind: "feedback", text }), isAnswer ? answerLocked : locked);
+    await editor.send(feedback, asked, (text) => press("feedback", { kind: "feedback", text }), locked);
   }
 
   const busyIcon = (
@@ -445,10 +446,10 @@ export function PromptSelectBlock({ prompt, lines, onAction, disabled, paneId, s
           anySending={sending !== null}
           editor={editor}
           onSend={() => void sendFeedback()}
-          locked={answerLocked}
+          locked={locked}
           busyIcon={busyIcon}
           showTyped
-          showFocused
+          showFocused={false}
         />
       ) : feedback && feedbackCopy && sending === "feedback" ? (
         <div className="flex items-center gap-2 rounded-lg border border-border/70 bg-muted/30 px-3 py-2 text-xs text-muted-foreground">

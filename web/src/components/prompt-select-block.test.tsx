@@ -908,13 +908,14 @@ describe("PromptSelectBlock — AskUserQuestion's answer field", () => {
     expect(onAction).toHaveBeenCalledWith({ kind: "feedback", text: "Teal, like the sea" });
   });
 
-  it("focused and empty: the banner AND the offer, with the options locked", async () => {
+  it("focused and empty: no banner, the options live and the offer open", async () => {
     const model = fixtureModel("claude--v2299-ask-field-single-focused-empty.txt");
     const onAction = vi.fn();
     const user = userEvent.setup();
     render(<PromptSelectBlock prompt={model} onAction={onAction} />);
-    expect(screen.getByText(/The answer field has the keyboard in the terminal/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Red/ })).toBeDisabled();
+    expect(screen.queryByText(/The answer field has the keyboard in the terminal/)).toBeNull();
+    await user.click(screen.getByRole("button", { name: /Red/ }));
+    expect(onAction).toHaveBeenLastCalledWith({ kind: "option", option: model.options[0] });
     await user.click(screen.getByRole("button", { name: OFFER }));
     await user.type(screen.getByRole("textbox", { name: "Answer text" }), "Navy");
     await user.click(screen.getByRole("button", { name: "Send answer" }));

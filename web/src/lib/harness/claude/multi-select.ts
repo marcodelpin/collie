@@ -25,7 +25,7 @@
 import type { StyledLine } from "../../blocks";
 import type { AnswerFieldPointer } from "../prompt-model";
 import {
-  ASK_FORM_HEADER,
+  askHeaderAbove,
   classifyFooter,
   selectFooterStart,
   isBlank,
@@ -134,28 +134,9 @@ function findCheckboxStepper(
   return null;
 }
 
-/** The ask form's `Ask · <header>` row above the first option at `firstOpt`: the first non-blank row
- *  under the dialog's top rule, which must be found within the scan window. Its line index, or -1. */
-function findAskHeader(texts: string[], firstOpt: number): number {
-  const floor = firstOpt - REVIEW_SCAN_WINDOW;
-  let rule = -1;
-  for (let i = firstOpt - 1; i >= 0 && i >= floor; i--) {
-    if (isRuleRow(texts, i)) {
-      rule = i;
-      break;
-    }
-  }
-  if (rule < 0) return -1;
-  for (let i = rule + 1; i < firstOpt; i++) {
-    if (isBlank(texts[i]!)) continue;
-    return ASK_FORM_HEADER.test(texts[i]!.trim()) ? i : -1;
-  }
-  return -1;
-}
-
-/** findAskHeader in findCheckboxStepper's shape: a standalone question, so no steps. */
+/** askHeaderAbove in findCheckboxStepper's shape: a standalone question, so no steps. */
 function askFormAnchor(texts: string[], firstOpt: number): { index: number; steps: WizardStepChip[] | null } | null {
-  const index = findAskHeader(texts, firstOpt);
+  const index = askHeaderAbove(texts, firstOpt, REVIEW_SCAN_WINDOW);
   return index < 0 ? null : { index, steps: null };
 }
 
