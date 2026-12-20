@@ -28,19 +28,22 @@ class AskPane {
   /** Reads that show no pointer at all: a redraw caught half way. */
   blankReads = 0;
   question = "Where should the job run first?";
+  header = "Target";
+  /** Reads that still paint the pointer on the field beside the one on an option: another half redraw. */
+  doubleReads = 0;
 
   text(): string {
-    const row = (n: number, label: string) => `  ${this.pointer === n ? "\u276f" : " "} ${n}. ${label}`;
     const on = this.pointer === FIELD;
+    const row = (n: number, label: string) => `  ${this.pointer === n || (n === FIELD && this.doubleReads > 0) ? "\u276f" : " "} ${n}. ${label}`;
     return [
       "\u25cf One question before I go on.",
       "\u2500".repeat(80),
-      "  Ask \u00b7 Target",
+      `  Ask \u00b7 ${this.header}`,
       "",
       `  ${this.question}`,
       ...OPTIONS.flatMap((label, i) => [row(i + 1, label), `       About ${label}`]),
       row(FIELD, this.rows[0] ?? "Type something else"),
-      ...this.rows.slice(1).map((r) => `       ${r}`),
+      ...this.rows.slice(1).map((r) => (r === "" ? "" : `       ${r}`)),
       "",
       on ? "  \u2191/\u2193 to navigate \u00b7 enter to submit \u00b7 ctrl+g to edit in Vim \u00b7 esc to cancel" : "  \u2191/\u2193 to navigate \u00b7 enter to select \u00b7 esc to cancel",
     ].join("\n");
@@ -80,7 +83,9 @@ beforeEach(() => {
   vi.mocked(fetchPane).mockReset().mockImplementation(async () => {
     const blank = pane.blankReads > 0;
     if (blank) pane.blankReads--;
-    return { paneId: "w1:p1", text: blank ? pane.text().replace("\u276f", " ") : pane.text(), truncated: false, revision: 5 };
+    const text = blank ? pane.text().replace("\u276f", " ") : pane.text();
+    if (pane.doubleReads > 0) pane.doubleReads--;
+    return { paneId: "w1:p1", text, truncated: false, revision: 5 };
   });
   vi.mocked(sendReply).mockReset().mockImplementation(async (_pane, text) => {
     if (pane.pointer === FIELD) pane.rows = [text];
@@ -138,6 +143,51 @@ describe("picking an option while the pointer is on the free-text row", () => {
     expect(pane.keys).toEqual(["Up", "2", "Enter"]);
   });
 
+  it("a read with the pointer on an option AND on the field is not proof: no digit on that read", async () => {
+    pane.rows = ["draft"];
+    pane.desk = (key) => {
+      if (key === "Up") pane.doubleReads = 2;
+    };
+    const prompt = model();
+    const reads = vi.mocked(fetchPane).mock.calls.length;
+    expect(await submitPromptOption({ ...base, prompt, option: prompt.options[1]! })).toEqual({ status: "sent" });
+    expect(pane.keys).toEqual(["Up", "2", "Enter"]);
+    // The entry guard's read, the two half redraws, then the read that shows the field without the pointer.
+    expect(vi.mocked(fetchPane).mock.calls.length - reads).toBe(4);
+  });
+
+  it("the field keeps the pointer beside an option's: no digit and no Enter at all", async () => {
+    pane.rows = ["draft"];
+    pane.desk = (key) => {
+      if (key === "Up") pane.doubleReads = 999;
+    };
+    const prompt = model();
+    expect((await submitPromptOption({ ...base, prompt, option: prompt.options[1]! })).status).toBe("changed");
+    expect(pane.keys).toEqual(["Up"]);
+  });
+
+  it("the same question under another `Ask` header takes its place: no digit goes out", async () => {
+    pane.desk = () => {
+      pane.header = "Production";
+    };
+    const prompt = model();
+    expect((await submitPromptOption({ ...base, prompt, option: prompt.options[1]! })).status).toBe("changed");
+    expect(pane.keys).toEqual(["Up"]);
+    expect(pane.answered).toBeNull();
+  });
+
+  it.each([
+    ["between its rows", ["first", "", "third"]],
+    ["at its end", ["first", "", ""]],
+  ])("blank rows of the answer %s count: an Up for each", async (_, rows) => {
+    pane.rows = [...rows];
+    pane.caret = 2;
+    const prompt = model();
+    expect(await submitPromptOption({ ...base, prompt, option: prompt.options[0]! })).toEqual({ status: "sent" });
+    expect(pane.keys).toEqual(["Up", "Up", "Up", "1", "Enter"]);
+    expect(pane.rows).toEqual(rows);
+  });
+
   it("the desk types while the pointer leaves: no digit goes out", async () => {
     pane.rows = ["half"];
     pane.desk = () => {
@@ -177,6 +227,32 @@ describe("writing the free-text answer", () => {
     expect(await submitPromptFeedback({ ...base, prompt: model(), text: "Ask me on Monday" })).toEqual({ status: "sent" });
     expect(pane.keys).toEqual(["ctrl+u", "ctrl+k", "Enter"]);
     expect(pane.answered).toBe("Ask me on Monday");
+  });
+
+  it("a text of three rows: a round for each, whichever row the caret is on", async () => {
+    for (const caret of [0, 1, 2]) {
+      pane = new AskPane();
+      pane.rows = ["old words here", "more old words", "the last old words"];
+      pane.caret = caret;
+      expect(await submitPromptFeedback({ ...base, prompt: model(), text: "Ask me on Monday" }), `caret ${caret}`).toEqual({ status: "sent" });
+      expect(pane.answered).toBe("Ask me on Monday");
+    }
+  });
+
+  it.each([
+    ["once it is empty", ["old words"], ["Wait until Friday"]],
+    ["after what is left", ["old words", "more words"], ["old words, wait until Friday"]],
+  ])("the desk types new words into the field %s: they are not cleared, nothing is sent", async (_, held, typed) => {
+    pane.rows = [...held];
+    pane.caret = held.length - 1;
+    pane.desk = (key) => {
+      if (key === "ctrl+k") pane.rows = [...typed];
+    };
+    expect((await submitPromptFeedback({ ...base, prompt: model(), text: "Monday" })).status).toBe("changed");
+    expect(pane.keys).toEqual(["ctrl+u", "ctrl+k"]);
+    expect(pane.rows).toEqual(typed);
+    expect(sendReply).not.toHaveBeenCalled();
+    expect(pane.answered).toBeNull();
   });
 
   it("pointer on an option, field empty: the field's digit, the text, one Enter", async () => {

@@ -32,6 +32,7 @@ Running a crew? Update the lead first; members follow on their own. Details:
 - **A Claude Code question keeps its card while its free-text row is selected.** When the pointer in the terminal stood on the last row of a question, "Type something else", the phone showed a menu with Submit, Edit in Vim and Cancel: the choices were gone and there was no place to write an answer. The card now stays, and you can write and send your own answer from it.
 - **You can pick a choice while the terminal is on the free-text row.** The choices on the card used to be locked there, because a number pressed on that row is typed as text. Collie now moves off the row first, checks that it left, and only then picks your choice. Words already typed on the row stay there, and they no longer show up as one more choice.
 - **Your own words on a question's free-text row can say anything.** An answer that began like a numbered choice, a ticked box or one of Claude Code's own phrases could hide the card or turn into a choice. The card now tells the row by its place on the screen. A question written without a question mark gets its card too.
+- **Collie stops when the free-text row is not what it expected.** Picking a choice or replacing the text takes several steps in the terminal. Collie now goes on only when the screen shows that the row was really left, that the question is still the same one, and that nobody typed new words into the row in the meantime.
 
 ## [1.33.1] - 2026-12-17
 
