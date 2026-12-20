@@ -43,6 +43,8 @@ jobs:
         with:
           fetch-depth: 0
       - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
       - name: Which parts changed
         id: paths
         env:
@@ -66,6 +68,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
 
       # The MANDATORY invariant: the three version files + the newest CHANGELOG heading must agree.
       - name: Version consistency
@@ -124,6 +128,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
       - name: Install (web)
         run: cd web && bun install --frozen-lockfile
       # Without a frozen path changed, only the `logic` and `dom` projects run: the `rig` project is the
@@ -143,6 +149,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
       - name: Install (root)
         run: bun install --frozen-lockfile
       - name: Crew drill
@@ -192,6 +200,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
       - name: Install (root)
         run: bun install --frozen-lockfile
       - name: Install (example)
@@ -249,6 +259,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
 
       - name: Install (web)
         run: cd web && bun install --frozen-lockfile
@@ -321,6 +333,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
 
       - name: Install (web)
         run: cd web && bun install --frozen-lockfile
@@ -384,6 +398,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
       - name: Count the quarantined files
         id: files
         run: echo "count=$(git ls-files '*.quarantine.test.*' | wc -l)" >> "${GITHUB_OUTPUT}"
