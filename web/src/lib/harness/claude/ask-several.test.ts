@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import { parseAnsi } from "../../ansi";
 import { splitLines, type Block, type StyledLine } from "../../blocks";
 import { buildBlocks } from "../index";
+import { wizardsEqual, wizardsSameIdentity } from "../wizard-model";
 import { liftDialog } from "../../surface/lift";
 import { stripSgr } from "../../surface/plain";
 import { SeveralPane } from "../../../test/ask-several-pane";
@@ -48,6 +49,13 @@ describe("a form with several questions: no tap reaches a question the card did 
     for (const text of [raw("first"), stripSgr(raw("first"))]) expect(liftDialog(blocksOf(text))?.region).toContain("Which color?");
   });
 
+  it("a first question whose tab row was cut binds a tap to its own rows, on a plain read too", () => {
+    const text = stripSgr(raw("first")).replace(/ {3}Day .*/, " \u2026");
+    expect(text).toContain("Ask  Color   Size \u2026");
+    expect(kindsOf(text)).toEqual(["prompt-select"]);
+    expect(liftDialog(blocksOf(text))?.region).toContain("Which color?");
+  });
+
   it("the same question alone in its call still takes the digit and Enter", () => {
     const one = raw("first").replace(/Ask .*Submit/, "Ask\u001b[0m \u00b7 Color");
     expect(one).toContain("\u00b7 Color");
@@ -63,6 +71,13 @@ describe("a form with several questions: no tap reaches a question the card did 
       if (block.kind === "wizard") expect(block.wizard.phase).toBe("review");
       for (const keys of keyLists(block)) expect(keys).toHaveLength(1);
     }
+  });
+
+  it("the review under a tab row that was cut: Cancel is still a button", () => {
+    const text = stripSgr(raw("review")).replace(/ {2}Ask {2}Color .*/, "  Ask  Color   Size \u2026").replace(/Friday(?=\s*\n\s*\n)/, "Why not Friday?");
+    const cards = blocksOf(text).filter((b) => b.kind === "prompt-select");
+    expect(cards.flatMap(keyLists)).toEqual([["1"], ["2"]]);
+    for (const card of cards) expect(card.kind === "prompt-select" && card.prompt.feedback).toBeUndefined();
   });
 
   it.each(STATES)("%s: never a menu, whose Cancel ends every question and whose Enter answers one", (state) => {
@@ -195,5 +210,63 @@ describe("the cards of a form with several questions", () => {
     const text = raw("first").replace(" Size ", "\u001b[7m Size \u001b[0m");
     expect(blocksOf(text).some((b) => b.kind === "wizard")).toBe(false);
     for (const keys of blocksOf(text).flatMap(keyLists)) expect(keys).toHaveLength(1);
+  });
+});
+
+describe("the text row of a pick-one question among several", () => {
+  const form = (...text: string[]) => {
+    const pane = new SeveralPane([
+      { header: "Color", question: "Which color?", options: ["Red", "Green"] },
+      { header: "Day", question: "Which day?", options: ["Monday", "Friday"] },
+    ]);
+    pane.held[0]!.text = text;
+    return pane;
+  };
+  const fieldOf = (text: string) => {
+    const w = wizardOf(text);
+    if (w.phase !== "question") throw new Error("not a question");
+    return w.field;
+  };
+
+  it("is a field with its place, never an option, and is reached with arrows alone", () => {
+    expect(fieldOf(raw("first"))).toEqual({ key: "3", focused: false, text: "", chosen: false, pointer: "above", lines: 1, byArrows: true });
+    expect(fieldOf(raw("last"))).toMatchObject({ focused: false, pointer: "above" });
+  });
+
+  it("keeps the card while the pointer is on it, on a captured screen and on a plain read", () => {
+    for (const text of [raw("last-on-field"), stripSgr(raw("last-on-field"))]) {
+      const w = wizardOf(text);
+      expect(w).toMatchObject({ phase: "question", question: "Which day?", options: [{ keys: ["1"] }, { keys: ["2"] }] });
+      expect(fieldOf(text)).toMatchObject({ focused: true, pointer: "on", text: "" });
+    }
+    expect(wizardsSameIdentity(wizardOf(raw("last")), wizardOf(raw("last-on-field")))).toBe(true);
+    expect(wizardsEqual(wizardOf(raw("last")), wizardOf(raw("last-on-field")))).toBe(false);
+  });
+
+  it.each([
+    [["Teal"]],
+    [["Blue or", "green"]],
+    [["1. Red"]],
+    [["[x] Ready", "2. Cancel"]],
+    [["Chat about this"]],
+    [["Submit answers"]],
+    [["\u2610 one \u2610 two", "Next"]],
+  ])("holds whatever was typed, %j, with the pointer on it and off it", (text) => {
+    const pane = form(...text);
+    for (const pointer of [1, pane.field]) {
+      pane.pointer = pointer;
+      const w = wizardOf(pane.draw());
+      expect(w.phase === "question" && w.options.map((o) => o.label)).toEqual(["Red", "Green"]);
+      expect(fieldOf(pane.draw())).toMatchObject({ text: text.join(" "), lines: text.length, focused: pointer === pane.field });
+    }
+  });
+
+  it("what is typed is not another dialog; another tab is", () => {
+    const empty = wizardOf(form().draw());
+    const pane = form("Blue or", "green");
+    pane.pointer = pane.field;
+    expect(wizardsSameIdentity(empty, wizardOf(pane.draw()))).toBe(true);
+    pane.tab = 1;
+    expect(wizardsSameIdentity(empty, wizardOf(pane.draw()))).toBe(false);
   });
 });

@@ -193,10 +193,9 @@ function detectTabbedForm(lines: StyledLine[], texts: string[], fi: number): Wiz
   if (form === null || form.rows.length < 2) return null;
   const tabs = parseAskTabs(lines[form.header]!);
   if (tabs === null) return null;
-  const signature = texts.slice(form.header, fi + 1).join("\n");
   const [first, second] = form.rows;
   const review = form.rows.length === 2 && first!.label === "Submit answers" && second!.label === "Cancel";
-  const model = review ? tabbedReview(texts, form, tabs, signature) : tabbedQuestion(texts, form, tabs, footerAt, signature);
+  const model = review ? tabbedReview(texts, form, tabs, fi) : tabbedQuestion(texts, form, tabs, footerAt, fi);
   return model === null ? null : { model, startLine: form.header };
 }
 
@@ -206,14 +205,26 @@ interface TabbedForm {
 }
 
 /** A pick-one question of the tabbed form. Its last row is the text row, whatever it says, and never an option. */
-function tabbedQuestion(texts: string[], form: TabbedForm, tabs: AskTabs, footerAt: number, signature: string): WizardModel | null {
+function tabbedQuestion(texts: string[], form: TabbedForm, tabs: AskTabs, footerAt: number, fi: number): WizardModel | null {
+  const signature = texts.slice(form.header, fi + 1).join("\n");
   const choices = form.rows.slice(0, -1);
   // Checkboxes are the pick-many question: there a digit toggles, and the multi-select reader has it.
   if (tabs.submitCurrent || choices.some((row) => checkboxState(row.label) !== null)) return null;
   const question = questionBetween(texts, form.header, form.rows[0]!.index);
   if (question === "") return null;
   const options = choices.map((row, r) => optionOf(texts, row, form.rows[r + 1]?.index ?? footerAt));
-  return { phase: "question", steps: tabs.chips, question, options, askText: askTextOf(signature, tabs), signature };
+  const fieldLines = new Set<number>();
+  const field = readField(texts, form.rows, choices.length, footerAt, fieldLines, true);
+  return {
+    phase: "question",
+    steps: tabs.chips,
+    question,
+    options,
+    field: { ...field, lines: fieldLines.size, byArrows: true },
+    coreSignature: `${askTabsIdentity(tabs.chips)}\n${coreRegionSignature(texts, form.header + 1, fi, fieldLines, footerAt)}`,
+    askText: askTextOf(signature, tabs),
+    signature,
+  };
 }
 
 /** The rows above the footer are what a tap binds to; which tab they stand under is in their colour alone. */
@@ -223,7 +234,7 @@ const askTextOf = (signature: string, tabs: AskTabs): string => `${signature}\n$
  * The `Submit` tab: one `<label>:  <answer>` row for each question, in the order of the tabs, then the two buttons.
  * A checked tab with no row of its own is a layout we do not know, and a review that hides an answer is not shown.
  */
-function tabbedReview(texts: string[], form: TabbedForm, tabs: AskTabs, signature: string): WizardModel | null {
+function tabbedReview(texts: string[], form: TabbedForm, tabs: AskTabs, fi: number): WizardModel | null {
   const { chips } = tabs;
   if (chips.some((chip) => chip.current)) return null;
   const column = texts[form.header]!.search(/\S/);
@@ -246,7 +257,7 @@ function tabbedReview(texts: string[], form: TabbedForm, tabs: AskTabs, signatur
     steps: chips,
     answers: chips.flatMap((chip, k) => (rows[k] === "" ? [] : [{ question: chip.label, answer: rows[k]! }])),
     incomplete: warned || chips.some((chip) => !chip.answered),
-    signature,
+    signature: texts.slice(form.header, fi + 1).join("\n"),
   };
 }
 
@@ -377,7 +388,8 @@ function readRows(texts: string[], menu: readonly OptionRow[], footerAt: number)
  * The answer field at `menu[fieldAt]`, recording its row and its wrapped lines in `lines`. The value is
  * the label plus every line it wrapped onto (up to a rule or the next row), rejoined with one space,
  * without the trailing ` ✔` of a revisited step (two spaces before it while the caret cell shows);
- * the placeholder reads as `""`.
+ * the placeholder reads as `""`. With `lastRow` nothing but its own text stands under the field, down to `end`, so
+ * a wrapped line that reads like a menu row is text too.
  */
 function readField(
   texts: string[],
@@ -385,14 +397,19 @@ function readField(
   fieldAt: number,
   end: number,
   lines: Set<number>,
+  lastRow = false,
 ): WizardAnswerField {
   const row = menu[fieldAt]!;
   const parts = [row.label];
   lines.add(row.index);
   for (let i = row.index + 1; i < end; i++) {
     const t = texts[i]!;
-    if (isRuleRow(texts, i) || parseOptionRow(t) !== null) break;
-    if (isBlank(t)) continue;
+    if (!lastRow && (isRuleRow(texts, i) || parseOptionRow(t) !== null)) break;
+    if (isBlank(t)) {
+      // A blank line of the text is a row of it. The last one above the footer is the form's own.
+      if (lastRow && i < end - 1) lines.add(i);
+      continue;
+    }
     parts.push(t.trim());
     lines.add(i);
   }
