@@ -24,7 +24,7 @@
 
 import type { StyledLine } from "../../blocks";
 import type { AnswerFieldPointer } from "../prompt-model";
-import { askTabsIdentity, parseAskTabs } from "./ask-tabs";
+import { askTabsIdentity, knowsCurrentTab, parseAskTabs } from "./ask-tabs";
 import {
   ASK_TABS_HEADER,
   askHeaderAbove,
@@ -145,7 +145,8 @@ function askFormAnchor(lines: StyledLine[], texts: string[], firstOpt: number): 
   if (index >= 0) return { index, steps: null };
   const tabsAt = askHeaderAbove(texts, firstOpt, REVIEW_SCAN_WINDOW, ASK_TABS_HEADER);
   const tabs = tabsAt < 0 ? null : parseAskTabs(lines[tabsAt]!);
-  return tabs === null || tabs.submitCurrent ? null : { index: tabsAt, steps: tabs.chips };
+  // A read that does not say which tab is current cannot tell two questions with the same words apart.
+  return tabs === null || tabs.submitCurrent || !knowsCurrentTab(tabs) ? null : { index: tabsAt, steps: tabs.chips };
 }
 
 /** Scan upward from `start` down to `floor` for the single-question stepper, stopping at a horizontal

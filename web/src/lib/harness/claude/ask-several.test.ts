@@ -39,25 +39,33 @@ describe("a form with several questions: no tap reaches a question the card did 
     }
   });
 
-  it("the first question keeps its card, and each option is its digit alone", () => {
-    for (const text of [raw("first"), stripSgr(raw("first"))]) {
-      expect(blocksOf(text).flatMap(keyLists)).toEqual([["1"], ["2"]]);
-    }
+  it("the first question keeps its card, and each option is its digit alone; a plain read has none (collie-4as)", () => {
+    expect(blocksOf(raw("first")).flatMap(keyLists)).toEqual([["1"], ["2"]]);
+    expect(blocksOf(stripSgr(raw("first"))).flatMap(keyLists)).toEqual([]);
   });
 
-  it("the first question binds a tap to its own rows, on a plain read too", () => {
-    for (const text of [raw("first"), stripSgr(raw("first"))]) expect(liftDialog(blocksOf(text))?.region).toContain("Which color?");
+  it("the first question binds a tap to its own rows", () => {
+    expect(liftDialog(blocksOf(raw("first")))?.region).toContain("Which color?");
   });
 
-  it("a first question whose tab row was cut binds a tap to its own rows, on a plain read too", () => {
-    const text = stripSgr(raw("first")).replace(/ {3}Day .*/, " \u2026");
-    expect(text).toContain("Ask  Color   Size \u2026");
+  it("a first question whose tab row was cut binds a tap to its own rows and to the tab row", () => {
+    const text = raw("first").replace(/ {3}Day .*/, " \u2026");
+    expect(stripSgr(text)).toContain("Ask  Color   Size \u2026");
     expect(kindsOf(text)).toEqual(["prompt-select"]);
     expect(liftDialog(blocksOf(text))?.region).toContain("Which color?");
+    const card = blocksOf(text).find((b) => b.kind === "prompt-select");
+    if (card?.kind !== "prompt-select") throw new Error("no pick-one card");
+    expect(card.prompt.bindRegion).toMatch(/^ {2}Ask {2}Color {3}Size \u2026\n[\s\S]*Which color\?/);
+    expect(card.prompt.askRegion).toContain("current tab: Color");
+  });
+
+  it("the same, read without colours: no card, since the current tab is unknown", () => {
+    const text = stripSgr(raw("first")).replace(/ {3}Day .*/, " \u2026");
+    expect(kindsOf(text)).not.toContain("prompt-select");
   });
 
   it("the same question alone in its call still takes the digit and Enter", () => {
-    const one = raw("first").replace(/Ask .*Submit/, "Ask\u001b[0m \u00b7 Color");
+    const one = raw("first").replace(/Ask .*Submit/, "Ask\u001b[0m \u00b7 Color").replace("\u2190/\u2192 to switch \u00b7 ", "");
     expect(one).toContain("\u00b7 Color");
     expect(blocksOf(one).flatMap(keyLists)).toEqual([["1", "Enter"], ["2", "Enter"]]);
   });
@@ -163,15 +171,13 @@ describe("the cards of a form with several questions", () => {
     expect(review.phase === "review" && (review.submitKeys ?? review.cancelKeys)).toBeUndefined();
   });
 
-  it("a read with no styling has the same cards, with no current tab", () => {
-    for (const state of ["first", "last", "third-of-three", "review"] as const) {
-      const [styled, plain] = [wizardOf(raw(state)), wizardOf(stripSgr(raw(state)))];
-      expect(plain.phase).toBe(styled.phase);
-      expect(plain.signature).toBe(styled.signature);
-      expect(plain.steps.some((s) => s.current)).toBe(false);
-    }
-    for (const state of ["many-open", "many-ticked", "many-on-field", "many-on-next"] as const) {
-      expect(multiOf(stripSgr(raw(state))).options).toEqual(multiOf(raw(state)).options);
+  it("a read with no styling keeps the review's card and offers none for a question (collie-4as)", () => {
+    const plain = wizardOf(stripSgr(raw("review")));
+    expect(plain.phase).toBe("review");
+    expect(plain.signature).toBe(wizardOf(raw("review")).signature);
+    for (const state of ["first", "last", "third-of-three", "many-open", "many-ticked", "many-on-field", "many-on-next"] as const) {
+      expect(kindsOf(stripSgr(raw(state)))).not.toContain("wizard");
+      expect(kindsOf(stripSgr(raw(state)))).not.toContain("multi-select");
     }
   });
 
@@ -233,8 +239,8 @@ describe("the text row of a pick-one question among several", () => {
     expect(fieldOf(raw("last"))).toMatchObject({ focused: false, pointer: "above" });
   });
 
-  it("keeps the card while the pointer is on it, on a captured screen and on a plain read", () => {
-    for (const text of [raw("last-on-field"), stripSgr(raw("last-on-field"))]) {
+  it("keeps the card while the pointer is on it", () => {
+    for (const text of [raw("last-on-field")]) {
       const w = wizardOf(text);
       expect(w).toMatchObject({ phase: "question", question: "Which day?", options: [{ keys: ["1"] }, { keys: ["2"] }] });
       expect(fieldOf(text)).toMatchObject({ focused: true, pointer: "on", text: "" });

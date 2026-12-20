@@ -150,7 +150,11 @@ export function UnreadDialogBlock({ cancel, lines, onAction, disabled, wrap, onR
     if (step === "Enter") {
       // "armed" and "dwell" both send nothing; only a second tap after the dwell presses Enter.
       if (enterArm.tap(identity) !== "fire") return;
-      void onPadKeys([step]);
+      // A dialog whose own rows the adapter told (a form with several questions, collie-4as) takes Enter the way it
+      // takes its declared key: guarded and bound to those rows, as the menu this card stands in for bound it. A
+      // question that changed under the arm refuses instead of answering what nobody saw.
+      if (cancel?.bindRegion !== undefined) void onAction("Enter");
+      else void onPadKeys([step]);
       return;
     }
     disarmEnter();

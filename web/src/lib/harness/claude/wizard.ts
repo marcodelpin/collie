@@ -16,7 +16,7 @@
 // marked only by a background highlight, not by a distinct glyph.
 
 import type { StyledLine } from "../../blocks";
-import { askTabsIdentity, parseAskTabs, type AskTabs } from "./ask-tabs";
+import { askTabsIdentity, knowsCurrentTab, parseAskTabs, type AskTabs } from "./ask-tabs";
 import {
   ASK_TABS_HEADER,
   askFormAbove,
@@ -210,6 +210,8 @@ function tabbedQuestion(texts: string[], form: TabbedForm, tabs: AskTabs, footer
   const choices = form.rows.slice(0, -1);
   // Checkboxes are the pick-many question: there a digit toggles, and the multi-select reader has it.
   if (tabs.submitCurrent || choices.some((row) => checkboxState(row.label) !== null)) return null;
+  // A read that does not say which tab is current cannot tell two questions with the same words apart.
+  if (!knowsCurrentTab(tabs)) return null;
   const question = questionBetween(texts, form.header, form.rows[0]!.index);
   if (question === "") return null;
   const options = choices.map((row, r) => optionOf(texts, row, form.rows[r + 1]?.index ?? footerAt));
