@@ -23,6 +23,12 @@ Running a crew? Update the lead first; members follow on their own. Details:
 
 ## [Unreleased]
 
+## [1.32.9] - 2026-12-21
+
+### Fixed
+
+- **Messages go out again while Claude Code shows a Heads up over its new-task hint.** After a long session Claude Code prints "new task? /clear to save ... tokens" on the right, between the Heads up notice and the message box. Collie did not know that line there, took the notice for an open menu and refused every message from the phone. Collie now reads the notice with that line under it, alone or before "Update installed", shows the notice's card and sends your message on one tap. Nothing to turn on. ([6972365](https://github.com/marcodelpin/collie/commit/6972365))
+
 ## [1.32.8] - 2026-12-20
 
 ### Added
