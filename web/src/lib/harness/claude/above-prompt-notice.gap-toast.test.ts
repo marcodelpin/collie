@@ -86,6 +86,23 @@ describe("the glyph-less Heads up notice over Claude Code's update toast", () =>
     expect(claudeBuildBlocks(screen).some(blockOwnsKeyboard)).toBe(false);
   });
 
+  // Claude Code's context hint stands in the same place (live on thor-dev, 2.1.353, 2026-12-21: weld took
+  // no send at all while the Heads up showed over it, collie-c1m). Each of its shapes reads as the notice.
+  it("reads the notice over Claude Code's context hint, alone or before the update toast", () => {
+    const hints = [
+      "new task? /clear to save 822.7k tokens",
+      "new task? /clear to save 95k tokens",
+      "new task? /clear to save 1.2m tokens",
+      `new task? /clear to save 822.7k tokens \u00b7 ${UPDATE}`,
+    ];
+    for (const hint of hints) {
+      const read = readOf(withGapRows([KEYS, toast(hint)]));
+      expect(read.modal, hint).toBe("none");
+      expect(read.cardCount, hint).toBe(1);
+      expect(read.card?.actions.map((action) => action.keys[0]), hint).toEqual(["1", "2", "0"]);
+    }
+  });
+
   it("reads a blank row in the toast's place as the notice too, as before", () => {
     expect(readOf(withGapRows([KEYS, ""])).cardCount).toBe(1);
   });
@@ -98,6 +115,11 @@ describe("the glyph-less Heads up notice over Claude Code's update toast", () =>
       ["the toast on the row over the key row", [toast(UPDATE), KEYS, ""]],
       ["two toast rows", [KEYS, toast(UPDATE), toast(UPDATE)]],
       ["the toast off the right margin", [KEYS, toast(UPDATE, -3)]],
+      ["the context field, which only a starred notice stands over", [KEYS, toast("4% until auto-compact")]],
+      ["the context hint left-aligned", [KEYS, "  new task? /clear to save 822.7k tokens"]],
+      ["the context hint off the right margin", [KEYS, toast("new task? /clear to save 822.7k tokens", -3)]],
+      ["the context hint with another tail", [KEYS, toast("new task? /clear to save 822.7k tokens or more")]],
+      ["the context hint and the toast on two rows", [KEYS, toast("new task? /clear to save 822.7k tokens"), toast(UPDATE)]],
     ];
     for (const [label, rows] of replays) {
       const read = readOf(withGapRows(rows));
