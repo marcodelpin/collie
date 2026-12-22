@@ -23,6 +23,8 @@ Running a crew? Update the lead first; members follow on their own. Details:
 
 ## [Unreleased]
 
+## [1.33.3] - 2026-12-22
+
 ### Added
 
 - **Every page of a Claude Code form with several questions has its card.** On Claude Code 2.1.353 a question that fits on one line, a question with several choices to tick and the last page with your answers now show their own cards, with Next, Back, Submit and a field for your own answer. The cards appear only when Collie can read the whole form for certain: all the question names in one row, the current one highlighted and the key hints on one line. On any other screen nothing changes, and you answer in Keys. Three cases to know: if two questions with ticks have the same text and the same choices, a tap just after you change question can tick the other one; an own answer that breaks across two lines in the middle of a word is written but not sent; a tap on a tick while the pointer stands on Next does nothing. Look at the last page before you submit. Nothing to turn on. ([f5d84dd](https://github.com/marcodelpin/collie/commit/f5d84dd), [e0283be](https://github.com/marcodelpin/collie/commit/e0283be), [3f9b562](https://github.com/marcodelpin/collie/commit/3f9b562))
