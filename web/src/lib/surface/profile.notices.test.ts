@@ -57,6 +57,7 @@ describe("the notice heads of a profile (idle.notices)", () => {
         gapToasts: [
           "^(?:new task\\? \\/clear to save \\d{1,3}(?:\\.\\d)?[km]? tokens \u00b7 )?\u2714 Update installed \u00b7 (?:Restart to (?:update|apply)|\\/restart to apply)$",
           "^new task\\? \\/clear to save \\d{1,3}(?:\\.\\d)?[km]? tokens$",
+          "^(?:new task\\? \\/clear to save \\d{1,3}(?:\\.\\d)?[km]? tokens \u00b7 )?(?:\u25ce \\/[a-z][a-z0-9:_-]+(?: [a-z][a-z0-9\u2026-]+(?: \\(<?\\d+[a-z](?: ?\\d+[a-z])*\\))?| \\(<?\\d+[a-z](?: ?\\d+[a-z])*\\)))(?: \u00b7 new task\\? \\/clear to save \\d{1,3}(?:\\.\\d)?[km]? tokens)?(?: \u00b7 \u2714 Update installed \u00b7 (?:Restart to (?:update|apply)|\\/restart to apply))?$",
         ],
       },
       { head: "^[\u25cf\u23fa] How is Claude doing this session\\? \\(optional\\)$" },
@@ -99,9 +100,11 @@ describe("the notice heads of a profile (idle.notices)", () => {
   it("accepts `gapToasts` beside a `keyRow`: a list of patterns, each compiling and none matching a blank row", () => {
     // The whole toast in its three printed wordings, never a prefix (codex collie-a99gc-r1, claude.json:114).
     // And Claude Code's context hint, alone or before the toast (collie-c1m, live on 2.1.353).
+    // And the status pill of 2.1.346, alone or joined with either (upstream issue 927).
     expect(parseProfile(rawClaude()).idle.notices?.[1]?.gapToasts).toEqual([
           "^(?:new task\\? \\/clear to save \\d{1,3}(?:\\.\\d)?[km]? tokens \u00b7 )?\u2714 Update installed \u00b7 (?:Restart to (?:update|apply)|\\/restart to apply)$",
           "^new task\\? \\/clear to save \\d{1,3}(?:\\.\\d)?[km]? tokens$",
+          "^(?:new task\\? \\/clear to save \\d{1,3}(?:\\.\\d)?[km]? tokens \u00b7 )?(?:\u25ce \\/[a-z][a-z0-9:_-]+(?: [a-z][a-z0-9\u2026-]+(?: \\(<?\\d+[a-z](?: ?\\d+[a-z])*\\))?| \\(<?\\d+[a-z](?: ?\\d+[a-z])*\\)))(?: \u00b7 new task\\? \\/clear to save \\d{1,3}(?:\\.\\d)?[km]? tokens)?(?: \u00b7 \u2714 Update installed \u00b7 (?:Restart to (?:update|apply)|\\/restart to apply))?$",
         ]);
     expect(parseProfile(change(rawClaude(), ["idle", "notices", 1, "gapToasts"], undefined)).idle.notices?.[1]?.gapToasts).toBeUndefined();
     for (const bad of ["no list", [], ["[unclosed"], ["^\\s*$"], [""], [1], null]) {

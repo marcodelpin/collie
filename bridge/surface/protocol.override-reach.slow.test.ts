@@ -58,13 +58,16 @@ describe("2. the harm cases: an override never answers a question (M102 spec 12)
   // typed and wrapped, and off a wrapped row) is guarded: 286 pass, 495 are guarded. The same day, 790: its ask
   // form with several questions (each tab, the text row, Next and the review) is guarded: 286 pass, 504 are guarded.
   // Again the same day, 806: sixteen live captures of such a form are guarded: 286 pass, 520 are guarded.
+  // 2026-12-21, 798: pi 1.10.0 pi-open-tui dialogs (3: /model selector, /settings, /open-tui settings overlay, #957)
+  // and omp 19.7.0 /switch captures (20, #936) pass on their frame with no key: 309 pass, 489 are guarded.
+  // 2026-12-22, 829: both sets together (our 31 of 2.1.35x, upstream's 23 of pi and omp): 309 pass, 520 are guarded.
   // The walk is split by harness: one test per harness and foreground, each over its own share of the corpus
   // (the biggest, Claude's, is 288 screens). On GitHub's Windows runner the whole walk took 12 s, and once
   // 130 s (2026-11-30, nightly run 46436828006), past bun's limit; a share of a few seconds names the harness
   // that was slow and keeps one stall from costing a whole walk. Every fixture keeps the same checks, and the
   // tally below pins each share: a new capture changes its harness's numbers, and a new harness fails the
-  // coverage test until it gets a row. Measured 2026-12-20 with 806 dialogs, the same for every foreground.
-  // [passed, guarded] per harness; the sum is 286 and 520.
+  // coverage test until it gets a row. Measured 2026-12-22 with 829 dialogs, the same for every foreground.
+  // [passed, guarded] per harness; the sum is 309 and 520.
   const TALLY = {
     agy: [1, 13],
     claude: [8, 280],
@@ -75,8 +78,8 @@ describe("2. the harm cases: an override never answers a question (M102 spec 12)
     kiro: [64, 10],
     muse: [28, 4],
     opencode: [9, 48],
-    omp: [50, 87],
-    pi: [100, 24],
+    omp: [70, 87],
+    pi: [103, 24],
   } as const satisfies Record<string, readonly [passed: number, guarded: number]>;
 
   test("the blind road's shares cover every dialog of the corpus, each harness once", () => {
@@ -84,8 +87,8 @@ describe("2. the harm cases: an override never answers a question (M102 spec 12)
     for (const [, label] of dialogs) counted.set(label.harness, (counted.get(label.harness) ?? 0) + 1);
     const expected = new Map(Object.entries(TALLY).map(([harness, [passed, guarded]]) => [harness, passed + guarded]));
     expect(counted).toEqual(expected);
-    expect(dialogs.length).toBe(806);
-    expect(Object.values(TALLY).reduce((sum, [passed]) => sum + passed, 0)).toBe(286);
+    expect(dialogs.length).toBe(829);
+    expect(Object.values(TALLY).reduce((sum, [passed]) => sum + passed, 0)).toBe(309);
     expect(Object.values(TALLY).reduce((sum, [, guarded]) => sum + guarded, 0)).toBe(520);
   });
 

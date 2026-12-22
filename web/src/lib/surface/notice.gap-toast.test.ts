@@ -64,6 +64,22 @@ describe("the glyph-less Heads up head over Claude Code's update toast", () => {
     }
   });
 
+  // Upstream issue 927 (Claude Code 2.1.346): the status pill, alone or joined with the hint and the toast.
+  it("reads the right-aligned status pill, alone or joined, and no other tail", () => {
+    const pill = "\u25ce /rc (9m)";
+    const hint = "new task? /clear to save 2k tokens";
+    const read = [pill, "\u25ce /loop active (9m)", "\u25ce /rc connecting\u2026", `${hint} \u00b7 ${pill}`, `${pill} \u00b7 ${hint}`];
+    for (const text of read) {
+      const notice = noticeOf(screen([TIP, KEYS, toast(text)]));
+      expect(notice?.gapToast, text).toBe(true);
+      expect(noticeCueRows(notice!), text).toEqual({ first: notice!.last, last: notice!.end });
+    }
+    for (const text of ["\u25ce /loop", "\u25ce /loop active (y/n)", `${pill} \u00b7 run the build`, `${pill} \u00b7 1: Yes`, `${pill} \u00b7 ${pill}`]) {
+      expect(noticeOf(screen([TIP, KEYS, toast(text)])), text).toBeNull();
+    }
+    for (const shift of [-1, 1]) expect(noticeOf(screen([TIP, KEYS, toast(pill, shift)])), String(shift)).toBeNull();
+  });
+
   it("keeps the blank gap row as before: only the key row leaves the cue reads", () => {
     const notice = noticeOf(screen([TIP, KEYS, ""]));
     expect(notice?.gapToast).toBeUndefined();
