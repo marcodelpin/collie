@@ -51,6 +51,9 @@ describe("a question left by a killed agent, the shell's prompt over its rows", 
   for (const [what, prompts] of [
     ["one prompt", [PROMPT]],
     ["two prompts, the person pressed Enter once", [PROMPT, PROMPT]],
+    ["a folder that ends in a digit", ["user@host:~/proj2$"]],
+    ["the default prompt of zsh", ["user@host project %"]],
+    ["a root prompt", ["root@host:/srv#"]],
   ] as const) {
     test(`${what}: the text and Enter go in`, async () => {
       const { answer, screen } = await sendOn(screenOf(...prompts), running("-bash"));
@@ -88,6 +91,24 @@ describe("a question left by a killed agent, the shell's prompt over its rows", 
   test("an agent's own empty box is no shell prompt: refused", async () => {
     refused(await sendOn(screenOf("\u276f"), running("bash")));
   });
+
+  // The independent review of 2026-12-23: rows that are no prompt, prompts of other shapes, and a shell that asks.
+  for (const [what, rows] of [
+    ["an address in the output", [`${PROMPT} . ./setup.sh`, "Author: Name Surname <name@example.com>", "Continue? [y/N]"]],
+    ["a usage row", [`${PROMPT} . ./setup.sh`, "Usage: setup [options] <file>", "Continue? [y/N]"]],
+    ["a word that ends in a prompt sign", [`${PROMPT} . ./setup.sh`, "Project language: C#", "Continue? [y/N]"]],
+    ["a folder that ends in a digit", [PROMPT, "user@host:~/proj2$ . ./setup.sh", "Continue? [y/N]"]],
+    ["a sign after a space", [PROMPT, "user@mac proj % . ./setup.sh", "Continue? [y/N]"]],
+    ["a two-row prompt", [PROMPT, "\u2514\u2500$ . ./setup.sh", "Continue? [y/N]"]],
+    ["a completion that asks", [PROMPT, "Display all 3000 possibilities? (y or n)", ...LEFT]],
+    ["a key binding that asks", [PROMPT, "Continue? [y/N]", ...LEFT]],
+    ["a password over the leftover rows", [PROMPT, "Password:", ...LEFT]],
+    ["a password under an address", [`${PROMPT} . ./s.sh`, "Author: N <name@example.com>", "Password:", ...LEFT]],
+  ] as const) {
+    test(`${what}: refused`, async () => {
+      refused(await sendOn(rows.join("\n"), running("bash")));
+    });
+  }
 
   test("a prompt an agent quoted in its own text is no shell prompt: refused", async () => {
     refused(await sendOn(screenOf(`\u25cf Run it at ${PROMPT}`), running("bash")));

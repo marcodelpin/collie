@@ -476,22 +476,29 @@ function liveCue(rows: readonly FrameRow[], surface: Surface, texts: readonly st
   return (askOf(surface.modal) !== null || cues.strength === "strong") && !promptAfter(texts, cueFrom);
 }
 
-/** A shell prompt that names a user, a host or a path. A sign alone on its row is none (an agent's own empty box shows the same), nor is a row that opens with an agent's bullet. */
-const NAMED_PROMPT = /^[\p{L}\p{N}~/([].*[\p{L}_~/\])\\][$#%>]$/u;
+/** An empty shell prompt by its shape: `user@host...`, `host:path`, a path or a drive, then the sign that ends the row. Prose, an address or `C#` is none. */
+const NAMED_PROMPT = /^(?:\([^)]*\)\s*)?(?:\[?[\w.-]+@[\w.-]+[:\s].*|[\w.-]+:[~/]\S*|[~/]\S*|(?:PS )?[A-Za-z]:[\\/].*?)\s?[$#%>]$/u;
 /** A row with text after a prompt sign, of any prompt: a command typed there, with or without a space. */
-const TYPED_PROMPT = /^(?:\S.*?[\p{L}_~/\])\\])?[$#%>\u276f\u279c\u03bb]\s*\S/u;
+const TYPED_PROMPT = /^(?:\S.*?)?[$#%>\u276f\u279c\u03bb]\s*\S/u;
+/** The row of keys an agent's dialog ends with ("enter to select", "esc to cancel"). */
+const DIALOG_KEYS = /\b(?:enter|esc|escape) to \w/iu;
+/** What a shell or its completion asks by itself. */
+const SHELL_ASKS = /\by\/n\b|\by or n\b|\byes\/no\b|password|passphrase/iu;
 
 /**
- * Whether the shell waits at its own empty prompt while a dead agent's rows still stand under it (2026-12-23).
- * A program killed in the middle of a question never clears its rows, and the shell draws its prompt where the
- * cursor stood, over them. What a shell asks by itself (`read`, `select`) stands under the command that ran it,
- * so a prompt row with text after it, under the empty one, says the shell may be busy: no proof.
+ * Whether the shell waits at its own empty prompt while a dead agent's question still stands under it
+ * (2026-12-23). A program killed in the middle of a question never clears its rows, and the shell draws its
+ * prompt where the cursor stood, over them, so the screen still ends with the dialog's own row of keys. No
+ * proof, so false: rows that end in anything else, a row with text after a prompt sign under the prompt (the
+ * command there may ask), and a row that asks what a shell asks.
  */
 function promptOverLeftover(texts: readonly string[]): boolean {
   const at = texts.findLastIndex((text) => NAMED_PROMPT.test(text));
   if (at < 0) return false;
   const under = texts.slice(at + 1).filter((text) => text.trim().length > 0);
-  return under.length > 0 && !under.some((text) => TYPED_PROMPT.test(text));
+  const last = under.at(-1);
+  if (last === undefined || !DIALOG_KEYS.test(last)) return false;
+  return !under.some((text) => TYPED_PROMPT.test(text) || SHELL_ASKS.test(text));
 }
 
 /**

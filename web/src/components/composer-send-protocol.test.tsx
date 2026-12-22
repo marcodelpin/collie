@@ -167,6 +167,48 @@ describe("Composer on the Send Protocol (M56 specs 05 and 06)", () => {
     expect(screen.getByTestId("send-offer-modal")).toHaveTextContent("Replace");
   });
 
+  // 2026-12-23: a note taken over from the terminal went out twice, the draft and its copy.
+  it("a text the box already holds is submitted as it stands, once, with no offer and no copy", async () => {
+    const user = userEvent.setup();
+    const { sends } = bridge([
+      { body: { receipt: receipt("refused", "draft_present"), offers: ["append", "replace", "cancel"], rowsHash: "h1", draftText: "a note  of two rows" } },
+      { body: { receipt: receipt("sent"), offers: [] } },
+    ]);
+    renderComposer();
+    await user.type(screen.getByPlaceholderText(/type a reply/i), "a note of two rows");
+    await user.click(screen.getByRole("button", { name: "Send" }));
+    await waitFor(() => expect(sends).toHaveLength(2));
+    expect(sends[1]).toMatchObject({ text: "a note of two rows", mode: "submit", rowsHash: "h1" });
+    expect(sends[1]!.id).not.toBe(sends[0]!.id);
+    await waitFor(() => expect(screen.getByPlaceholderText(/type a reply/i)).toHaveValue(""));
+    expect(screen.queryByTestId("send-offer-modal")).toBeNull();
+    expect(sends).toHaveLength(2);
+  });
+
+  it("a submit of the same text that is refused keeps the text and does not try again", async () => {
+    const user = userEvent.setup();
+    const refused = { body: { receipt: receipt("refused", "draft_present"), offers: ["append", "replace", "cancel"], rowsHash: "h1", draftText: "same words" } };
+    const { sends } = bridge([refused, { body: { receipt: receipt("refused", "stale_surface"), offers: ["submit", "discard", "keys"], rowsHash: "h2" } }]);
+    renderComposer();
+    await user.type(screen.getByPlaceholderText(/type a reply/i), "same words");
+    await user.click(screen.getByRole("button", { name: "Send" }));
+    await screen.findByRole("button", { name: "Submit" });
+    expect(sends.map((s) => s.mode)).toEqual(["send", "submit"]);
+    expect(screen.getByPlaceholderText(/type a reply/i)).toHaveValue("same words");
+  });
+
+  it("the draft with words after it offers Replace and not Add, so the draft does not go out twice", async () => {
+    const user = userEvent.setup();
+    const { sends } = bridge([{ body: { receipt: receipt("refused", "draft_present"), offers: ["append", "replace", "cancel"], rowsHash: "h1", draftText: "a note" } }]);
+    renderComposer();
+    await user.type(screen.getByPlaceholderText(/type a reply/i), "a note and more");
+    await user.click(screen.getByRole("button", { name: "Send" }));
+    const sheet = await screen.findByTestId("send-offer-modal");
+    expect(sheet).toHaveTextContent("Replace");
+    expect(sheet).not.toHaveTextContent("Add to it");
+    expect(sends).toHaveLength(1);
+  });
+
   it("a slash command onto a draft offers Replace and Cancel only, says so, and Replace sends it as a replace", async () => {
     const user = userEvent.setup();
     const { sends } = bridge([
