@@ -1,0 +1,89 @@
+// An agent killed while its question was open (2026-12-23). The question's rows stay on screen and the shell
+// draws its prompt over the first of them, so the last rows still read as a live dialog. The person's send from
+// the phone goes on as a shell send when the live foreground read names the shell and the shell's own empty
+// prompt stands over the leftover rows. Everything else is refused as before.
+
+import { describe, expect, test } from "bun:test";
+import type { SendAnswer } from "../../web/src/lib/surface/send.ts";
+import { createPaneForeground, sharedForegroundRead } from "../pane-binary.ts";
+import { NO_PROFILE, rig, ScreenPane, useScratchDir, type RigOptions } from "./protocol.override-reach.rig.ts";
+
+useScratchDir();
+
+const PROMPT = "user@host:~/project$";
+const LINE = "cas -c";
+/** The rows of the question the shell never cleared; the last one is the dialog's own key row. */
+const LEFT = [
+  "       Check the old zones first. The robot does not move.",
+  "    3. Disk space",
+  "       Read only: nothing is deleted.",
+  "    4. Both",
+  "    5. Type something else",
+  "",
+  "  \u2191/\u2193 to navigate \u00b7 enter to select \u00b7 esc to cancel",
+];
+const TOP = ["\u25cf Nothing else to do.", "", "\u2500".repeat(100), "  Ask \u00b7 Next", "", "  What now?", "  Killedlose the session (Recommended)"];
+const screenOf = (...middle: readonly string[]): string => [...TOP, ...middle, ...LEFT].join("\n");
+
+const running = (argv: string): RigOptions => ({
+  foregroundRead: createPaneForeground(sharedForegroundRead(() => Promise.resolve({ ok: true, value: [{ argv: [argv], pid: 4242 }] }))!),
+  foregroundLive: true,
+});
+
+async function sendOn(
+  text: string,
+  options: RigOptions,
+  over: Parameters<ReturnType<typeof rig>["send"]>[1] = { fromPhone: true },
+): Promise<{ answer: SendAnswer; screen: ScreenPane }> {
+  const screen = new ScreenPane(text);
+  const answer = await rig(screen, { harness: NO_PROFILE, ...options }).send(LINE, over);
+  return { answer, screen };
+}
+
+function refused({ answer, screen }: { answer: SendAnswer; screen: ScreenPane }): void {
+  expect(answer.receipt).toMatchObject({ outcome: "refused", keys: [] });
+  expect(screen.writes).toEqual([]);
+  expect(screen.keys).toEqual([]);
+}
+
+describe("a question left by a killed agent, the shell's prompt over its rows", () => {
+  for (const [what, prompts] of [
+    ["one prompt", [PROMPT]],
+    ["two prompts, the person pressed Enter once", [PROMPT, PROMPT]],
+  ] as const) {
+    test(`${what}: the text and Enter go in`, async () => {
+      const { answer, screen } = await sendOn(screenOf(...prompts), running("-bash"));
+      expect(answer.receipt).toMatchObject({ outcome: "sent", keys: ["Enter"], foreground: "shell" });
+      expect(screen.writes.map((w) => w.text)).toEqual([LINE]);
+      expect(screen.keys).toEqual(["Enter"]);
+    });
+  }
+
+  test("a program in the foreground: refused", async () => {
+    refused(await sendOn(screenOf(PROMPT), running("claude")));
+  });
+
+  test("a foreground read that may trail: refused", async () => {
+    refused(await sendOn(screenOf(PROMPT), { ...running("bash"), foregroundLive: false }));
+  });
+
+  test("no prompt on the screen, so the question may be the shell's own: refused", async () => {
+    refused(await sendOn(screenOf(), running("bash")));
+  });
+
+  test("a command typed at the last prompt, so the shell may ask by itself: refused", async () => {
+    refused(await sendOn(screenOf(PROMPT, `${PROMPT} . ./setup.sh`), running("bash")));
+  });
+
+  test("an agent's own empty box is no shell prompt: refused", async () => {
+    refused(await sendOn(screenOf("\u276f"), running("bash")));
+  });
+
+  test("a prompt an agent quoted in its own text is no shell prompt: refused", async () => {
+    refused(await sendOn(screenOf(`\u25cf Run it at ${PROMPT}`), running("bash")));
+  });
+
+  test("a send that is not the person's own from the phone: refused", async () => {
+    refused(await sendOn(screenOf(PROMPT), running("bash"), {}));
+  });
+});

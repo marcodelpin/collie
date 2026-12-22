@@ -94,7 +94,8 @@
 // the person's own from the paired device (`fromPhone`, the route's word), and the multiplexer's LIVE
 // foreground read (`SendDeps.foregroundLive`, an opt-in: Herdr; the Herdr core's snapshot may trail) names
 // the pane's shell (`paneForegroundOf`, the menu sign's own `shell`), the send goes on as a shell send;
-// its receipt says `foreground: "shell"`. Every other caller (WalkyTalky, a hook, the CLI, a held
+// its receipt says `foreground: "shell"`. The same proof lets a dead agent's open question pass when the
+// shell's own empty prompt stands over its rows (`promptOverLeftover`, 2026-12-23). Every other caller (WalkyTalky, a hook, the CLI, a held
 // release) never reads the proof and is refused as before: its text is prose for an agent, not a shell
 // line (counsel, 2026-12-04). After the text is typed the foreground is read once more, fresh, right
 // before Enter: anything but the shell there (a program, unknown, a throw) presses no Enter and ends
@@ -475,16 +476,39 @@ function liveCue(rows: readonly FrameRow[], surface: Surface, texts: readonly st
   return (askOf(surface.modal) !== null || cues.strength === "strong") && !promptAfter(texts, cueFrom);
 }
 
+/** A shell prompt that names a user, a host or a path. A sign alone on its row is none (an agent's own empty box shows the same), nor is a row that opens with an agent's bullet. */
+const NAMED_PROMPT = /^[\p{L}\p{N}~/([].*[\p{L}_~/\])\\][$#%>]$/u;
+/** The same prompt with text after it: a command typed there. */
+const TYPED_PROMPT = /^\S.*?[\p{L}_~/\])\\][$#%>]\s+\S/u;
+
+/**
+ * Whether the shell waits at its own empty prompt while a dead agent's rows still stand under it (2026-12-23).
+ * A program killed in the middle of a question never clears its rows, and the shell draws its prompt where the
+ * cursor stood, over them. What a shell asks by itself (`read`, `select`) stands under the command that ran it,
+ * so a prompt row with text after it, under the empty one, says the shell may be busy: no proof.
+ */
+function promptOverLeftover(texts: readonly string[]): boolean {
+  const at = texts.findLastIndex((text) => NAMED_PROMPT.test(text));
+  if (at < 0) return false;
+  const under = texts.slice(at + 1).filter((text) => text.trim().length > 0);
+  return under.length > 0 && !under.some((text) => TYPED_PROMPT.test(text));
+}
+
 /**
  * Whether a blind road sign may be what a dead program left, when the pane's shell stands in the foreground
  * (2026-12-04): only an agent's input box or footer (`frame`, `footer`), with no live cue and no anchored
  * menu sign on the rows. A shell can ask by itself, with itself in the foreground (its `read` builtin, a
  * `select` list, a continuation line), and that is what a cue or a menu sign there would be: those still
  * refuse, as does a `cue` sign. The foreground half is the caller's ({@link SendProtocol} `deadAgentRows`).
+ *
+ * One screen passes with any sign (2026-12-23): the shell's own empty prompt with the leftover rows under it
+ * ({@link promptOverLeftover}). An agent killed while its question was open leaves the question's rows, and the
+ * shell draws its prompt over the first of them.
  */
 export function leftByDeadAgent(road: "frame" | "cue" | "footer", rows: readonly FrameRow[], surface: Surface): boolean {
-  if (road !== "frame" && road !== "footer") return false;
   const texts = rows.map((row) => rowText(row).trimEnd());
+  if (promptOverLeftover(texts)) return true;
+  if (road !== "frame" && road !== "footer") return false;
   if (liveCue(rows, surface, texts)) return false;
   return menuSign(texts, null, { anchor: ANCHOR_ROWS }) === null;
 }

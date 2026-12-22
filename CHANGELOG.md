@@ -23,6 +23,13 @@ Running a crew? Update the lead first; members follow on their own. Details:
 
 ## [Unreleased]
 
+### Fixed
+
+- **A session killed while it asked a question takes your command again.** When an agent dies in the middle of
+  a question, its answers stay on the screen above and below the shell prompt, and Collie read them as a live
+  question and refused every line you sent. It now sees the empty prompt with the shell in front, so a line
+  such as the one that reopens the session runs from the phone.
+
 ## [1.33.3] - 2026-12-22
 
 ### Added

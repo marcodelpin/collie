@@ -83,8 +83,11 @@ describe("the dead frame: the shapes the blind road reads", () => {
   test("a cue sign, or a shell asking by itself on the dead box's prompt row, is no dead agent's", () => {
     const asks = read(deadFrame("Continue? [y/N] "));
     expect(leftByDeadAgent("frame", asks.rows, asks.surface)).toBe(false);
+    expect(leftByDeadAgent("cue", asks.rows, asks.surface)).toBe(false);
+    // With the shell's own empty prompt over the leftover rows a cue sign passes (2026-12-23,
+    // protocol.dead-agent-question.test.ts).
     const dead = read(DEAD);
-    expect(leftByDeadAgent("cue", dead.rows, dead.surface)).toBe(false);
+    expect(leftByDeadAgent("cue", dead.rows, dead.surface)).toBe(true);
   });
 });
 
