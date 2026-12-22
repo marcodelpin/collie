@@ -197,16 +197,36 @@ describe("Composer on the Send Protocol (M56 specs 05 and 06)", () => {
     expect(screen.getByPlaceholderText(/type a reply/i)).toHaveValue("same words");
   });
 
-  it("the draft with words after it offers Replace and not Add, so the draft does not go out twice", async () => {
+  // The independent review of 2026-12-23: the box empties at the tap, so the next message may already be there.
+  it("words typed while the first request runs stay in the box when the same text is submitted", async () => {
     const user = userEvent.setup();
-    const { sends } = bridge([{ body: { receipt: receipt("refused", "draft_present"), offers: ["append", "replace", "cancel"], rowsHash: "h1", draftText: "a note" } }]);
+    let answerFirst: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      answerFirst = resolve;
+    });
+    const modes: string[] = [];
+    server.use(
+      http.post(/\/api\/send$/, async ({ request }) => {
+        // SAFETY: the composer under test is the only poster, and it sends a SendRequestBody, whose fields Posted names.
+        const body = (await request.json()) as Posted;
+        modes.push(body.mode);
+        if (body.mode === "submit") return HttpResponse.json({ receipt: receipt("sent"), offers: [] });
+        await held;
+        return HttpResponse.json({ receipt: receipt("refused", "draft_present"), offers: ["append", "replace", "cancel"], rowsHash: "h1", draftText: "a note" });
+      }),
+    );
     renderComposer();
-    await user.type(screen.getByPlaceholderText(/type a reply/i), "a note and more");
+    const box = screen.getByPlaceholderText(/type a reply/i);
+    await user.type(box, "a note");
     await user.click(screen.getByRole("button", { name: "Send" }));
-    const sheet = await screen.findByTestId("send-offer-modal");
-    expect(sheet).toHaveTextContent("Replace");
-    expect(sheet).not.toHaveTextContent("Add to it");
-    expect(sends).toHaveLength(1);
+    await waitFor(() => expect(box).toHaveValue(""));
+    await user.type(box, "my next message");
+    answerFirst();
+    await waitFor(() => expect(modes).toEqual(["send", "submit"]));
+    await waitFor(() => expect(loadDraft(undefined, "w1:p1")).toBe("my next message"));
+    expect(box).toHaveValue("my next message");
+    expect(screen.queryByText(/put back/i)).toBeNull();
+    expect(screen.queryByTestId("send-offer-modal")).toBeNull();
   });
 
   it("a slash command onto a draft offers Replace and Cancel only, says so, and Replace sends it as a replace", async () => {

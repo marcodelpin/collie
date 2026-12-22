@@ -1,27 +1,32 @@
 // Whether the text a send carries is the draft the agent's box already holds (2026-12-23). Take over copies the
 // terminal's draft to the phone and leaves the box as it is, so the send that follows meets its own words there.
-// The box is read as one line, its rows joined by a space, so white space says nothing: only the other
-// characters are compared, all of them and in order.
+// Only the bridge's own read of the box decides: it is the read the refusal's rows hash covers. That read joins
+// the box's rows with a space, also inside a word that wrapped, so white space counts, unless the text is the one
+// Take over copied from those same rows.
 
 import type { SendReply } from "@/lib/send-protocol";
 
 type DraftRead = Pick<SendReply, "draftText" | "draftCut">;
 
+const words = (text: string): string => text.trim().replace(/\s+/gu, " ");
 const bare = (text: string): string => text.replace(/\s+/gu, "");
 
-/**
- * Whether `text` is the whole draft. The bridge's own read decides; where it could not read the box whole it
- * sends no text, and `takenOver` (what Take over copied, while the terminal still shows it) stands in.
- */
-export function isSameDraft(text: string, reply: DraftRead, takenOver: string | null = null): boolean {
-  if (reply.draftCut === true) return false;
-  const draft = bare(reply.draftText ?? takenOver ?? "");
-  return draft.length > 0 && draft === bare(text);
+/** The whole draft of the box as the bridge read it, or null: a cut or missing read proves nothing. */
+function wholeDraft(reply: DraftRead): string | null {
+  return reply.draftCut === true || reply.draftText === undefined || bare(reply.draftText) === "" ? null : reply.draftText;
 }
 
-/** Whether `text` starts with the whole draft and goes on: the draft, edited on the phone. */
-export function startsWithDraft(text: string, reply: DraftRead): boolean {
-  if (reply.draftCut === true || reply.draftText === undefined) return false;
-  const draft = bare(reply.draftText);
-  return draft.length > 0 && bare(text).startsWith(draft);
+/** Whether `text` is the whole draft in the box. `takenOver`: what Take over last copied, or null. */
+export function isSameDraft(text: string, reply: DraftRead, takenOver: string | null): boolean {
+  const draft = wholeDraft(reply);
+  if (draft === null) return false;
+  if (words(text) === words(draft)) return true;
+  return takenOver !== null && words(text) === words(takenOver) && bare(text) === bare(draft);
+}
+
+/** Whether `text` is what Take over copied with more after it, while the box still holds the original. */
+export function continuesTakenOver(text: string, reply: DraftRead, takenOver: string | null): boolean {
+  const draft = wholeDraft(reply);
+  if (draft === null || takenOver === null || bare(draft) !== bare(takenOver)) return false;
+  return words(text).startsWith(words(takenOver));
 }

@@ -477,19 +477,21 @@ function liveCue(rows: readonly FrameRow[], surface: Surface, texts: readonly st
 }
 
 /** An empty shell prompt by its shape: `user@host...`, `host:path`, a path or a drive, then the sign that ends the row. Prose, an address or `C#` is none. */
-const NAMED_PROMPT = /^(?:\([^)]*\)\s*)?(?:\[?[\w.-]+@[\w.-]+[:\s].*|[\w.-]+:[~/]\S*|[~/]\S*|(?:PS )?[A-Za-z]:[\\/].*?)\s?[$#%>]$/u;
+const NAMED_PROMPT = /^(?:\([^)]*\)\s*)?(?:\[?[\w.-]+@[\w.-]+(?::[~/]\S*|\s[^\s<>@]+)|[\w.-]+:[~/]\S*|[~/]\S*|(?:PS )?[A-Za-z]:[\\/].*?)\s?[$#%>]$/u;
 /** A row with text after a prompt sign, of any prompt: a command typed there, with or without a space. */
-const TYPED_PROMPT = /^(?:\S.*?)?[$#%>\u276f\u279c\u03bb]\s*\S/u;
+const TYPED_PROMPT = /^(?:(?:\S.*?)?[$#%>\u00bb\u203a\u276f\u279c\u03bb]\s*|\s+[$%]\s+)\S/u;
 /** The row of keys an agent's dialog ends with ("enter to select", "esc to cancel"). */
 const DIALOG_KEYS = /\b(?:enter|esc|escape) to \w/iu;
-/** What a shell or its completion asks by itself. */
-const SHELL_ASKS = /\by\/n\b|\by or n\b|\byes\/no\b|password|passphrase/iu;
+/** A numbered answer of an agent's question. */
+const DIALOG_OPTION = /^\s*(?:\u276f\s*)?\d+\. \S/u;
+/** What a shell or its completion asks by itself, or a row that ends in a colon and waits. */
+const SHELL_ASKS = /\by\/n\b|\by or n\b|\byes\/no\b|password|passphrase|--more--|do you wish|possibilities|^\S.*:\s*$/iu;
 
 /**
  * Whether the shell waits at its own empty prompt while a dead agent's question still stands under it
  * (2026-12-23). A program killed in the middle of a question never clears its rows, and the shell draws its
- * prompt where the cursor stood, over them, so the screen still ends with the dialog's own row of keys. No
- * proof, so false: rows that end in anything else, a row with text after a prompt sign under the prompt (the
+ * prompt where the cursor stood, over them, so numbered answers and the dialog's own row of keys still
+ * stand there. No proof, so false: any other rows, a row with text after a prompt sign under the prompt (the
  * command there may ask), and a row that asks what a shell asks.
  */
 function promptOverLeftover(texts: readonly string[]): boolean {
@@ -497,7 +499,7 @@ function promptOverLeftover(texts: readonly string[]): boolean {
   if (at < 0) return false;
   const under = texts.slice(at + 1).filter((text) => text.trim().length > 0);
   const last = under.at(-1);
-  if (last === undefined || !DIALOG_KEYS.test(last)) return false;
+  if (last === undefined || !DIALOG_KEYS.test(last) || !under.some((text) => DIALOG_OPTION.test(text))) return false;
   return !under.some((text) => TYPED_PROMPT.test(text) || SHELL_ASKS.test(text));
 }
 
