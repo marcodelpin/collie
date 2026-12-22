@@ -23,13 +23,6 @@ Running a crew? Update the lead first; members follow on their own. Details:
 
 ## [Unreleased]
 
-### Fixed
-
-- **A session killed while it asked a question takes your command again.** When an agent dies in the middle of
-  a question, its answers stay on the screen above and below the shell prompt, and Collie read them as a live
-  question and refused every line you sent. It now sees the empty prompt with the shell in front, so a line
-  such as the one that reopens the session runs from the phone.
-
 ## [1.33.3] - 2026-12-22
 
 ### Added
@@ -46,6 +39,10 @@ Running a crew? Update the lead first; members follow on their own. Details:
 - **Sends go through again while Claude Code shows a Heads up tip.** Claude Code sometimes shows a short tip above the message box, with numbered buttons to learn more or dismiss it. From version 2.1.340 on it draws that tip without its star sign, so Collie took the row of buttons for an open menu, held every message from the phone behind the two-tap manual Send, and showed no card. Collie now knows the tip by its exact row of buttons (Learn more, Knew this already, Dismiss) right above the message box. A message goes on one tap again, and the tip shows as a card with its buttons, also while Claude Code prints "Update installed" beside it. Anything else on the screen that looks like a menu still holds messages back as before. Nothing to turn on. ([eaad1ce](https://github.com/marcodelpin/collie/commit/eaad1ce), [bc8aff7](https://github.com/marcodelpin/collie/commit/bc8aff7), [0ead507](https://github.com/marcodelpin/collie/commit/0ead507), [68f93e1](https://github.com/marcodelpin/collie/commit/68f93e1), [35be39d](https://github.com/marcodelpin/collie/commit/35be39d), [57c2a31](https://github.com/marcodelpin/collie/commit/57c2a31))
 - **Learn more on a Heads up tip opens a card with its own buttons.** Claude Code answers Learn more with a longer explanation and three new buttons: Understood, Chat in main session and Dismiss. On the tip without the star, the phone now shows them as a card, so you can go on to Chat in main session with a tap. An explanation longer than seven rows still shows no card. Nothing to turn on. ([4f635b9](https://github.com/marcodelpin/collie/commit/4f635b9))
 - **The Heads up card checks for other menus and questions first.** Its buttons send a number, and other menus of Claude Code take the same numbers. Collie no longer shows the card under Claude Code's own numbered suggestions, or when it cannot read the message box for certain. A tap on the card is refused when Claude Code has just asked a question that the terminal has not drawn yet. Two cases remain: a menu that appears in the very moment of your tap can still get the number, and a message box that holds only spaces gets the number typed into it, not sent. Nothing to turn on. ([cd9980a](https://github.com/marcodelpin/collie/commit/cd9980a), [a9021d6](https://github.com/marcodelpin/collie/commit/a9021d6), [0ff6a24](https://github.com/marcodelpin/collie/commit/0ff6a24), [bb2c8f8](https://github.com/marcodelpin/collie/commit/bb2c8f8), [666e424](https://github.com/marcodelpin/collie/commit/666e424))
+- **A session killed while it asked a question takes your command again.** When an agent dies in the middle of
+  a question, its answers stay on the screen above and below the shell prompt, and Collie read them as a live
+  question and refused every line you sent. It now sees the empty prompt with the shell in front, so a line
+  such as the one that reopens the session runs from the phone.
 
 ## [1.33.2] - 2026-12-21
 
