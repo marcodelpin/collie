@@ -478,8 +478,8 @@ function liveCue(rows: readonly FrameRow[], surface: Surface, texts: readonly st
 
 /** A shell prompt that names a user, a host or a path. A sign alone on its row is none (an agent's own empty box shows the same), nor is a row that opens with an agent's bullet. */
 const NAMED_PROMPT = /^[\p{L}\p{N}~/([].*[\p{L}_~/\])\\][$#%>]$/u;
-/** The same prompt with text after it: a command typed there. */
-const TYPED_PROMPT = /^\S.*?[\p{L}_~/\])\\][$#%>]\s+\S/u;
+/** A row with text after a prompt sign, of any prompt: a command typed there, with or without a space. */
+const TYPED_PROMPT = /^(?:\S.*?[\p{L}_~/\])\\])?[$#%>\u276f\u279c\u03bb]\s*\S/u;
 
 /**
  * Whether the shell waits at its own empty prompt while a dead agent's rows still stand under it (2026-12-23).

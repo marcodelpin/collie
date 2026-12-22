@@ -1,3 +1,4 @@
+// covers: bridge/surface/protocol.ts
 // An agent killed while its question was open (2026-12-23). The question's rows stay on screen and the shell
 // draws its prompt over the first of them, so the last rows still read as a live dialog. The person's send from
 // the phone goes on as a shell send when the live foreground read names the shell and the shell's own empty
@@ -71,9 +72,18 @@ describe("a question left by a killed agent, the shell's prompt over its rows", 
     refused(await sendOn(screenOf(), running("bash")));
   });
 
-  test("a command typed at the last prompt, so the shell may ask by itself: refused", async () => {
-    refused(await sendOn(screenOf(PROMPT, `${PROMPT} . ./setup.sh`), running("bash")));
-  });
+  // The shell may ask by itself under the command that ran it: that is no leftover.
+  for (const [what, empty, typed] of [
+    ["with a space", PROMPT, `${PROMPT} . ./setup.sh`],
+    ["with no space", PROMPT, `${PROMPT}./setup.sh`],
+    ["at a prompt sign alone", PROMPT, "\u276f . ./setup.sh"],
+    ["at a drive prompt", "C:/work>", "C:/work>setup.bat"],
+  ] as const) {
+    test(`a command typed at the last prompt, ${what}: refused`, async () => {
+      refused(await sendOn(screenOf(empty, typed), running("bash")));
+      refused(await sendOn([empty, typed, "Continue? [y/N]"].join("\n"), running("bash")));
+    });
+  }
 
   test("an agent's own empty box is no shell prompt: refused", async () => {
     refused(await sendOn(screenOf("\u276f"), running("bash")));
