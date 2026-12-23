@@ -20,8 +20,8 @@ function fieldsOf(opener: string): string[] {
 
 describe("every pane field is classified for a client", () => {
   test("each field of AgentView and of the wire's extras has a row, and no row names a field that is gone", () => {
-    const wire = [...fieldsOf("export interface AgentView {"), ...fieldsOf("export type PaneWire = Omit<AgentView, \"agentSession\" | \"sessionAgent\"> & {")].filter(
-      (field) => field !== "agentSession" && field !== "sessionAgent",
+    const wire = [...fieldsOf("export interface AgentView {"), ...fieldsOf("export type PaneWire = Omit<AgentView, \"agentSession\" | \"sessionAgent\" | \"pendingWork\"> & {")].filter(
+      (field) => field !== "agentSession" && field !== "sessionAgent" && field !== "pendingWork",
     );
     expect(Object.keys(PANE_REACH).toSorted()).toEqual([...new Set(wire)].toSorted());
   });
