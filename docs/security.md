@@ -65,7 +65,9 @@ asks the same right when it reads your home folder or above it.
 
 On a crew lead, your phone also gets the command list of a member's pane. The member reads its own disk, by its
 own device rule, and sends the name, one line of description and a rank per command, never a file's
-content. A client token does not get a member's list, an owner token included.
+content. The lead passes at most 1000 commands of 200 characters a text, and those fields only. A program
+of yours on the lead's [local door](local-door.md) can read the same list, as it can read a member's
+screens. A client token does not get a member's list, an owner token included.
 
 To order the command list by use, the bridge reads Claude Code's `.claude.json` (in the config folder and
 in your home). That file holds account data, so the bridge takes the `skillUsage` key alone, keeps names,

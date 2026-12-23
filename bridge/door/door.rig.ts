@@ -9,6 +9,7 @@ import { ActivityLedger } from "../activity.ts";
 import { HOST } from "../host.ts";
 import { AuditLog } from "../audit.ts";
 import { loadConfig } from "../config.ts";
+import type { CrewLead } from "../crew/lead.ts";
 import { asJsonString, parseJsonObject } from "../../web/src/lib/json.ts";
 import type { JsonValue } from "../json.ts";
 import { declareCapabilities } from "../mux/capabilities.ts";
@@ -23,7 +24,9 @@ import type { AgentView } from "../types.ts";
 import type { UpdateMonitor } from "../update.ts";
 import type { TricksSurface } from "../tricks/service.ts";
 import { DoorSocket, doorSocketPath, type DoorHandler } from "./listener.ts";
+import { markDoor, runAsDoor, type DoorCaller } from "./mark.ts";
 import { loadPeerReader } from "./peer.ts";
+import { DOOR_HOST } from "./routes.ts";
 
 /** A part with exactly the named methods. */
 export function plainPart<T>(impl: Partial<T>): T {
@@ -48,10 +51,11 @@ export interface Rig {
 }
 
 /**
- * The real front door with the door wired; `lead` adds a crew router, so `?host=` names a member. `tricks` hands
- * the server a tricks surface (absent: none).
+ * The real front door with the door's handler and no socket yet; `lead` adds a crew router, so `?host=` names a
+ * member. `tricks` hands the server a tricks surface (absent: none), and `crewLead` the lead that resolves and
+ * dials a member.
  */
-export async function rig(lead: boolean, tricks?: TricksSurface): Promise<Rig> {
+export async function frontDoor(lead: boolean, tricks?: TricksSurface, crewLead?: CrewLead) {
   const stateDir = mkdtempSync(join(tmpdir(), "collie-door-review-"));
   const pressed: string[][] = [];
   const typed: string[] = [];
@@ -103,14 +107,35 @@ export async function rig(lead: boolean, tricks?: TricksSurface): Promise<Rig> {
     pairing,
     tricks,
     // A lead's crew router; the door's `?host=` rule needs only that one exists. It answers nothing here.
+    crewLead,
     crewRouter: lead ? () => () => Promise.resolve(null) : undefined,
   });
+  /** One request as the socket hands it over: marked with its caller, on the door's own handler. */
+  const ask = (path: string, init: RequestInit = {}): Promise<Response> => {
+    if (handler === null) throw new Error("the front door gave no door handler");
+    const answer = handler;
+    const caller: DoorCaller = { label: "test", pid: process.pid, uid: process.getuid?.() ?? 0, startTime: 1, exe: null, argv0: null };
+    const request = new Request(`http://${DOOR_HOST}${path}`, { ...init, headers: { ...init.headers, host: DOOR_HOST } });
+    markDoor(request, caller);
+    return runAsDoor(caller, () => answer(request));
+  };
+  const stop = () => {
+    void server.stop(true);
+    rmSync(stateDir, { recursive: true, force: true });
+  };
+  return { stateDir, server, phone, pressed, typed, handler: () => handler, ask, stop };
+}
+
+/** {@link frontDoor} with the door open on its socket. */
+export async function rig(lead: boolean, tricks?: TricksSurface): Promise<Rig> {
+  const front = await frontDoor(lead, tricks);
+  const { stateDir, server, phone, pressed, typed } = front;
   const sock = doorSocketPath(stateDir);
   const door = new DoorSocket({
     socketPath: sock,
     platform: HOST.platform,
     loadReader: () => loadPeerReader(),
-    handler: () => handler,
+    handler: front.handler,
     place: () => Promise.resolve({ kind: "outside" }),
     startTimeOf: () => Promise.resolve(1),
     audit: () => undefined,
@@ -125,8 +150,7 @@ export async function rig(lead: boolean, tricks?: TricksSurface): Promise<Rig> {
     typed,
     stop: async () => {
       await door.stop();
-      void server.stop(true);
-      rmSync(stateDir, { recursive: true, force: true });
+      front.stop();
     },
   };
 }
