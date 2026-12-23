@@ -23,16 +23,12 @@ Running a crew? Update the lead first; members follow on their own. Details:
 
 ## [Unreleased]
 
-### Fixed
-
-- **Claude Code commands run by their other name too.** Claude Code gives some commands two names and lists them as one, such as `/changelog (release-notes)`. Collie took the listed name for another command and left your text in the box without sending it. Either name now runs from the phone.
-- **A Claude Code list that fills a tall terminal has its buttons.** The version picker of `/release-notes` takes the whole screen, and on a terminal of more than about 60 rows Collie did not see where it began, so the phone showed no buttons for it.
-
 ## [1.33.3] - 2026-12-22
 
 ### Added
 
 - **Every page of a Claude Code form with several questions has its card.** On Claude Code 2.1.353 a question that fits on one line, a question with several choices to tick and the last page with your answers now show their own cards, with Next, Back, Submit and a field for your own answer. The cards appear only when Collie can read the whole form for certain: all the question names in one row, the current one highlighted and the key hints on one line. On any other screen nothing changes, and you answer in Keys. Three cases to know: if two questions with ticks have the same text and the same choices, a tap just after you change question can tick the other one; an own answer that breaks across two lines in the middle of a word is written but not sent; a tap on a tick while the pointer stands on Next does nothing. Look at the last page before you submit. Nothing to turn on. ([f5d84dd](https://github.com/marcodelpin/collie/commit/f5d84dd), [e0283be](https://github.com/marcodelpin/collie/commit/e0283be), [3f9b562](https://github.com/marcodelpin/collie/commit/3f9b562))
+- **A session shows when it needs a restart to update Claude Code.** Claude Code updates itself on the machine, but a session that is already open keeps the old version until you restart it. Its row now says Restart, and its own page says which version a restart brings, for example Restart for 2.1.357. It is only information: Collie sends no notification and restarts nothing. It works for a native install of Claude Code on Linux, on every machine of a crew that runs this version; anywhere else no mark shows.
 
 ### Fixed
 
@@ -46,6 +42,8 @@ Running a crew? Update the lead first; members follow on their own. Details:
 - **The Heads up card checks for other menus and questions first.** Its buttons send a number, and other menus of Claude Code take the same numbers. Collie no longer shows the card under Claude Code's own numbered suggestions, or when it cannot read the message box for certain. A tap on the card is refused when Claude Code has just asked a question that the terminal has not drawn yet. Two cases remain: a menu that appears in the very moment of your tap can still get the number, and a message box that holds only spaces gets the number typed into it, not sent. Nothing to turn on. ([cd9980a](https://github.com/marcodelpin/collie/commit/cd9980a), [a9021d6](https://github.com/marcodelpin/collie/commit/a9021d6), [0ff6a24](https://github.com/marcodelpin/collie/commit/0ff6a24), [bb2c8f8](https://github.com/marcodelpin/collie/commit/bb2c8f8), [666e424](https://github.com/marcodelpin/collie/commit/666e424))
 - **A session killed while it asked a question takes your command again.** When an agent dies in the middle of a question on Herdr, its answers stay on the screen around the shell prompt, and Collie read them as a live question and refused every line you sent. When the usual kind of prompt stands empty over what is left of the numbered answers, a line such as the one that reopens the session now runs from the phone.
 - **A note you take over from the terminal is sent once.** Take over copies the text that waits in the agent's box to your phone, and the box keeps its own copy. Sending it then asked what to do with the draft, and Add to it sent the same note twice. Collie now sees that the two are the same and sends the one in the box. If you added words after it, it offers Replace and no longer Add to it.
+- **Claude Code commands run by their other name too.** Claude Code gives some commands two names and lists them as one, such as `/changelog (release-notes)`. Collie took the listed name for another command and left your text in the box without sending it. Either name now runs from the phone.
+- **A Claude Code list that fills a tall terminal has its buttons.** The version picker of `/release-notes` takes the whole screen, and on a terminal of more than about 60 rows Collie did not see where it began, so the phone showed no buttons for it.
 
 ## [1.33.2] - 2026-12-21
 

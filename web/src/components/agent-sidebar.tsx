@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 
 import { FOCUS_RING } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { AgentUpdateBadge } from "@/components/agent-update-mark";
 import { CacheChip } from "@/components/cache-chip";
 import { HostChip } from "@/components/host-chip";
 import { PaneOrderToggle } from "@/components/pane-order-toggle";
@@ -822,6 +823,8 @@ export function PaneRow({
             <MatchText text={name} ranges={marks?.name} fade={paneRowKey(pane)} />
           </span>
           <PaneBadge pane={pane} className={cn("shrink-0 self-center", roomy && "text-muted-foreground")} />
+          {/* The dashboard row's word for a session that runs an older agent than the one installed. */}
+          <AgentUpdateBadge pane={pane} className="self-center" />
           {/* What a fold hides (ADR 0204). */}
           {tree !== undefined && <FoldSummary hidden={tree.hidden} waiting={tree.waiting} className="self-center" />}
           {/* An unsent draft this device holds for the pane: the muted pencil, one slot on every row, so a name

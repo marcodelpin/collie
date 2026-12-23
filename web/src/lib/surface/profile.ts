@@ -685,6 +685,12 @@ export interface Profile {
     /** A regular expression source. The first match in the command output is the version. */
     readonly versionRegex: string;
     /**
+     * A regular expression source with the named group `version`, for a harness that installs each version as a
+     * file of its own: matched against the real path of its program, it gives that program's version
+     * (bridge/agent-update.ts). Absent: the harness's path says no version.
+     */
+    readonly versionPath?: string;
+    /**
      * The harness can move a session into a host process of its own and leave a viewer in the pane
      * (bridge/surface/relay.ts): the session host runs `binary` and names the viewer's pid as the argument
      * after `hostFlag` (a long flag, `--` and lower-case letters, digits and dashes). Only a profile that
@@ -1922,6 +1928,13 @@ function parseViewerInFront(value: JsonValue): ViewerInFront {
   return { hostFlag };
 }
 
+/** `identity.versionPath`: an expression with the named group `version`. */
+function parseVersionPath(value: JsonValue): string {
+  const { source } = pattern(value, "identity.versionPath");
+  if (!source.includes("(?<version>")) fail("identity.versionPath", "must hold the named group version");
+  return source;
+}
+
 export function parseProfile(raw: JsonValue): Profile {
   const root = object(raw, "profile");
   const id = text(field(root, "id", ""), "id");
@@ -1933,7 +1946,8 @@ export function parseProfile(raw: JsonValue): Profile {
     versionCommand: textList(field(identityNode, "versionCommand", "identity"), "identity.versionCommand", 1),
     versionRegex: pattern(field(identityNode, "versionRegex", "identity"), "identity.versionRegex").source,
   };
-  const identity = identityNode.viewerInFront === undefined ? bare : { ...bare, viewerInFront: parseViewerInFront(identityNode.viewerInFront) };
+  const pathed = identityNode.versionPath === undefined ? bare : { ...bare, versionPath: parseVersionPath(identityNode.versionPath) };
+  const identity = identityNode.viewerInFront === undefined ? pathed : { ...pathed, viewerInFront: parseViewerInFront(identityNode.viewerInFront) };
   let agentNames: readonly string[] | undefined;
   if (identityNode.agentNames !== undefined) {
     agentNames = textList(identityNode.agentNames, "identity.agentNames", 1);

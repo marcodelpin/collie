@@ -13,6 +13,7 @@ import { AgentTile } from "@/components/agent-tile";
 import { PaneMeta } from "@/components/pane-meta";
 import { PaneHint } from "@/components/pane-hint";
 import { PaneBadge } from "@/components/pane-badge";
+import { AgentUpdateBadge } from "@/components/agent-update-mark";
 import { BranchLabel } from "@/components/ui/branch-label";
 import { MatchText } from "@/components/ui/match-text";
 import { viaLabelKey, type PaneMatch } from "@/lib/pane-filter";
@@ -471,6 +472,8 @@ export function AgentCard({
             {/* The program's small mark (a count, or a short word), 16px like the tile so line 1 holds
                 its height. Nothing without one. */}
             <PaneBadge pane={agent} className="shrink-0 self-center" />
+            {/* The session runs an older agent than the one installed: a word, in the same 16px. The name gives way. */}
+            <AgentUpdateBadge pane={agent} className="self-center" />
             {/* What a fold hides (ADR 0204). */}
             {tree !== undefined && <FoldSummary hidden={tree.hidden} waiting={tree.waiting} className="self-center" />}
             {/* An unsent draft this device holds for the pane: the muted pencil, after the badge. Its slot is

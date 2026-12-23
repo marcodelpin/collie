@@ -1,3 +1,4 @@
+import { memberAgentUpdate } from "../agent-update.ts";
 import type { JsonObject, JsonValue } from "../json.ts";
 import { memberBellAt, memberClipboard, memberPaneProgress, memberPorts } from "../pane-signals-wire.ts";
 import { cleanProgramStatus, type ProgramStatus, type RawProgramStatus } from "../mux/program-status.ts";
@@ -562,10 +563,15 @@ function untagSession(s: SessionSummary): SessionSummary {
 function untagPane(p: PaneWire, linkHost: string | null): PaneWire {
   // `relation` and `quietWhenDone` are the member's own verdict and are dropped: the lead resolves again from
   // the raw `relationClaim`, read again by the lead's own rule (ADR 0204). `unpaned` is kept only as `true`.
-  const { host: _ignored, instance, pins, workspaceNamed, blockedBy, programStatus, suggestions, mention, manualUnseen, relationClaim, relation: _relation, quietWhenDone: _quiet, unpaned, paneProgress, ports, lastBellAt, clipboard, ...unsignalled } = p;
+  const { host: _ignored, instance, pins, workspaceNamed, blockedBy, programStatus, suggestions, mention, manualUnseen, relationClaim, relation: _relation, quietWhenDone: _quiet, unpaned, paneProgress, ports, lastBellAt, clipboard, agentUpdate, ...unsignalled } = p;
   // The pane signals (ADR 0206) are the member's store's output: read again in the shape the lead's own store
   // makes, and dropped otherwise (bridge/pane-signals-wire.ts). An older member sends none of them.
-  const base = withMemberSignals(unsignalled, { paneProgress, ports, lastBellAt, clipboard }, linkHost);
+  const signalled = withMemberSignals(unsignalled, { paneProgress, ports, lastBellAt, clipboard }, linkHost);
+  // The member's two agent versions are kept only as versions, and only when the lead's own comparison finds the
+  // running one older (bridge/agent-update.ts). An older member sends none.
+  // SAFETY: the value arrived as JSON off the member's body (`parsePeerSnapshot`); the reader checks its kind.
+  const update = memberAgentUpdate(agentUpdate as JsonValue | undefined);
+  const base = update === undefined ? signalled : { ...signalled, agentUpdate: update };
   // SAFETY: the claim arrived as JSON off the member's body (`parsePeerSnapshot`) and is read again field by
   // field, by kind, before any of it is kept.
   const claim = memberRelationClaim(relationClaim as JsonValue | undefined);

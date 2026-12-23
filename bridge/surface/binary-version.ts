@@ -83,6 +83,15 @@ export function createVersionReader(deps: VersionReaderDeps = {}): AsyncVersionR
   };
 }
 
+/**
+ * Where a profile's binary is, by {@link createVersionReader}'s own search (login PATH, then the bridge's), with no
+ * command run: the file, or null when nothing answers.
+ */
+export function createBinaryLocator(deps: VersionReaderDeps = {}): (profile: Profile) => Promise<string | null> {
+  const search = createBinarySearch(deps);
+  return async (profile) => (await search(profile))?.binary ?? null;
+}
+
 /** Where a profile's version command resolves: the file, the rest of its argv and the PATH it was found on. */
 interface BinaryFound {
   readonly binary: string;
