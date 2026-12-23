@@ -210,7 +210,8 @@
 // The Backspace may be the key an agent draws late (collie-qyj, 2026-12-23): a Claude Code started three minutes
 // before on a loaded host drew the probe at once and its Backspace seconds later. The send had looked for 0.3 s
 // and refused, calling Collie's own character a draft. While the box shows exactly what S0 held plus the probe,
-// the wait for the Backspace gets the late-probe window too. When that ends as well, on a box S0 found empty, the
+// the wait for the Backspace gets the late-probe window too, and the send then goes on from a fresh S0, since a
+// notice or a dialog can open meanwhile. When that ends as well, on a box S0 found empty, the
 // refusal is `not_drawing`: nothing of the message was typed, and the Backspace stands right behind the character
 // it takes out. The next requests on that pane, for {@link OWED_BACK_MS}, type nothing while the character still
 // stands: they wait for it to go, and then go on or refuse the same way. After that time the Backspace counts as
@@ -558,10 +559,13 @@ const PARTIAL_READ = "The terminal says rows may be missing from the screen it r
 /** The detail of a probe the agent did not draw in time and that Collie took back unseen (`not_drawing`). */
 const NOT_DRAWING = "The agent is not drawing yet, so nothing of your message was typed. Send it again in a moment.";
 /**
- * How long a Backspace the agent did not draw is waited for before it counts as lost: longer than the phone tries
- * a message again by itself (`AUTO_SEND_FOR_MS`, web/src/lib/auto-send.ts).
+ * How long a Backspace the agent did not draw is waited for before it counts as lost: well inside the time the
+ * phone tries a message again by itself (`AUTO_SEND_FOR_MS`, web/src/lib/auto-send.ts), so one of those tries can
+ * still take the character out and send.
  */
-const OWED_BACK_MS = 100_000;
+const OWED_BACK_MS = 30_000;
+/** The part of a request that waits for such a Backspace: short enough that the send after it still ends in {@link LATE_SEND_MAX_MS}. */
+const OWED_WAIT_MS = 4_000;
 /** The {@link SendAnswer.cause} of that refusal. */
 const NOT_DRAWING_CAUSE: SendCause = "not_drawing";
 
@@ -7458,8 +7462,16 @@ export class SendProtocol {
     let back = await this.poll(state, "probe", { reads: backReads, ms: remainingMs + extraMs }, givenBack);
     if (back.verdict !== "pass" && !state.starting && s0.frame !== null && probeStands(back.snap, prefix, probe)) {
       // The agent draws the Backspace late (the header): the same window the probe gets, inside the send's own end.
-      back = await this.lateBack(state, back, givenBack);
-      if (back.verdict !== "pass" && idleAndEmpty(s0) && probeStands(back.snap, prefix, probe) && !cueAppeared(s0, back.snap!)) {
+      back = await this.lateBack(state, back, givenBack, LATE_PROBE.ms);
+      if (back.verdict === "pass") {
+        // Seconds went by: a notice or a dialog may have opened, and the message must not answer it. The send goes
+        // on from a fresh S0 only. Nothing of the message was typed and the box is clean, so the phone may try again.
+        const fresh = await this.lateBaseline(state, s0);
+        if (fresh !== null) return { landing, base: fresh };
+        if (idleAndEmpty(s0)) throw notDrawnYet(s0);
+        throw failed(PROBE_REMOVED, back.snap);
+      }
+      if (idleAndEmpty(s0) && probeStands(back.snap, prefix, probe) && !cueAppeared(s0, back.snap!)) {
         this.owedBack.set(paneKey(state), this.now());
         throw notDrawnYet(s0);
       }
@@ -7472,13 +7484,14 @@ export class SendProtocol {
     return { landing, base: s0 };
   }
 
-  /** Reads on for a Backspace the agent has not drawn, for {@link LATE_PROBE} or what the send has left. */
+  /** Reads on for a Backspace the agent has not drawn, for `most` or what the send has left. */
   private async lateBack(
     state: RunState,
     last: { readonly snap: Snap | null; readonly verdict: Verdict; readonly reads: number },
     test: (snap: Snap) => Verdict,
+    most: number,
   ): Promise<{ readonly snap: Snap | null; readonly verdict: Verdict; readonly reads: number }> {
-    const window = Math.min(LATE_PROBE.ms, this.lateRoom(state));
+    const window = Math.min(most, this.lateRoom(state));
     if (window <= 0) return last;
     const opened = this.now();
     this.stretch(state, window);
@@ -7501,7 +7514,7 @@ export class SendProtocol {
       this.owedBack.delete(key);
       return s0;
     }
-    const late = await this.lateBack(state, { snap: s0, verdict: "wait", reads: 0 }, (snap) => (snap.frame !== null && this.residueOf(state, snap) === 0 ? "pass" : "wait"));
+    const late = await this.lateBack(state, { snap: s0, verdict: "wait", reads: 0 }, (snap) => (snap.frame !== null && this.residueOf(state, snap) === 0 ? "pass" : "wait"), OWED_WAIT_MS);
     if (late.verdict !== "pass") throw notDrawnYet(s0);
     this.owedBack.delete(key);
     this.stretch(state, BOUNDS.s0.ms);
@@ -7511,7 +7524,7 @@ export class SendProtocol {
   /**
    * The fresh S0 a late probe's second chance goes from (the header): the same S0 read, and it must
    * show the turn idle, no modal, the box as S0 had it (empty, or the draft it held), no cue S0 did not
-   * have and no more rows under the box. Null when it does not, or when it does not read twice alike:
+   * have, no notice that opened since, and no more rows under the box. Null when it does not, or when it does not read twice alike:
    * the first probe's refusal stands then. The request's bound grows by an S0 and a probe.
    */
   private async lateBaseline(state: RunState, s0: Snap): Promise<Snap | null> {
@@ -7527,6 +7540,8 @@ export class SendProtocol {
     if (fresh.frame === null || fresh.surface.turn !== "idle" || fresh.surface.modal !== "none") return null;
     if (boxText(fresh.frame) !== boxText(s0.frame)) return null;
     if (cueAppeared(s0, fresh) || belowCount(s0, fresh) > s0.below) return null;
+    // A notice is no cue, and its digit in the message would answer it: the next request's S0 has the rule for it.
+    if (fresh.notice !== null && s0.notice === null) return null;
     return fresh;
   }
 

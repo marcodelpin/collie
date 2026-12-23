@@ -29,6 +29,8 @@ class SlowPane {
   freeze = 0;
   /** Every Backspace is lost on the way. */
   losesBackspace = false;
+  /** When Claude Code's survey opens over the box; it takes a digit typed after that as its answer. */
+  surveyAt = Infinity;
   private frozenUntil = 0;
   private waiting: string[] = [];
   private reads = 0;
@@ -38,11 +40,15 @@ class SlowPane {
   readGrid = (paneId: string): Promise<MuxOutcome<MuxGrid>> => {
     this.drain();
     const inside = this.box === "" ? FAINT_SUGGESTION : this.box;
-    const text = ["\u25cf Ready.", "", RULE, `\u276f\u00a0${inside}`, RULE, "  ? for shortcuts"].join("\n");
+    const survey = this.clock.now >= this.surveyAt ? ["\u25cf How is Claude doing this session? (optional)", "  1: Bad    2: Fine   3: Good   0: Dismiss", ""] : [];
+    const text = ["\u25cf Ready.", "", ...survey, RULE, `\u276f\u00a0${inside}`, RULE, "  ? for shortcuts"].join("\n");
     return Promise.resolve(muxOk({ paneId, text, truncated: false, revision: ++this.reads }));
   };
 
+  typed: string[] = [];
+
   typeText = (_paneId: string, text: string): Promise<MuxAck> => {
+    this.typed.push(text);
     this.waiting.push(text);
     this.drain();
     return Promise.resolve(muxAck());
@@ -138,11 +144,52 @@ describe("a probe the agent drew, and a Backspace it draws late", () => {
     expect(pane.box).toBe("");
   });
 
+  test("a survey that opens during the wait is not answered by the message", async () => {
+    const { pane, clock, send } = rig();
+    pane.freeze = 5_000;
+    pane.surveyAt = clock.now + 3_000;
+    const first = await send("2");
+    expect(first.receipt).toMatchObject({ outcome: "refused", reason: "probe_failed", keys: ["probe", "Backspace"] });
+    expect(first.cause).toBe("not_drawing");
+    expect(pane.typed).toEqual([P]);
+    expect(pane.box).toBe("");
+  });
+
+  test("a lost Backspace leaves room for one of the phone's own tries, which go on for 90 s", async () => {
+    const { pane, clock, send } = rig();
+    pane.losesBackspace = true;
+    const from = clock.now;
+    expect((await send("hello there")).cause).toBe("not_drawing");
+    pane.losesBackspace = false;
+    let last = await send("hello there");
+    while (last.receipt?.outcome !== "sent" && clock.now - from < 85_000) {
+      clock.now += 4_000;
+      last = await send("hello there");
+    }
+    expect(last.receipt?.outcome).toBe("sent");
+    expect(clock.now - from).toBeLessThan(60_000);
+    expect(pane.submitted).toEqual(["hello there"]);
+  });
+
+  test("a repeat that waited for the Backspace and then for its own probe still ends in time", async () => {
+    for (const [first, second] of [[14_000, 3_000], [16_000, 6_500], [17_500, 6_500]] as const) {
+      const { pane, clock, send } = rig();
+      pane.freeze = first;
+      expect((await send("hello there")).cause).toBe("not_drawing");
+      clock.now += 2_000;
+      pane.freeze = second;
+      const from = clock.now;
+      await send("hello there");
+      expect(clock.now - from).toBeLessThan(LATE_SEND_MAX_MS);
+      expect(pane.submitted.length).toBeLessThanOrEqual(1);
+    }
+  });
+
   test("an agent that wakes during the repeat takes the message once", async () => {
     const { pane, clock, send } = rig();
     pane.freeze = 14_000;
     expect((await send("hello there")).cause).toBe("not_drawing");
-    clock.now += 2_000;
+    clock.now += 4_000;
     expect((await send("hello there")).receipt?.outcome).toBe("sent");
     expect(pane.submitted).toEqual(["hello there"]);
     expect(pane.box).toBe("");
@@ -154,7 +201,7 @@ describe("a probe the agent drew, and a Backspace it draws late", () => {
     expect((await send("hello there")).cause).toBe("not_drawing");
     expect(pane.box).toBe(P);
     pane.losesBackspace = false;
-    clock.now += 120_000;
+    clock.now += 31_000;
     expect((await send("hello there")).receipt?.outcome).toBe("sent");
     expect(pane.submitted).toEqual(["hello there"]);
     expect(pane.box).toBe("");

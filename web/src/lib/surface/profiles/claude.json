@@ -5,7 +5,7 @@
     "versionCommand": ["claude", "--version"],
     "versionRegex": "\\d+\\.\\d+\\.\\d+",
     "versionPath": "/claude/versions/(?<version>\\d+\\.\\d+\\.\\d+)$",
-    "versionLog": { "version": "version", "time": "timestamp" },
+    "versionLog": { "version": "version", "time": "timestamp", "session": "sessionId" },
     "viewerInFront": { "hostFlag": "--spawned-by" }
   },
   "versions": [

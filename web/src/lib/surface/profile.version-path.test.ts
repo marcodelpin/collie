@@ -39,9 +39,9 @@ describe("the keys of a log line that name its version (identity.versionLog)", (
     expect(declared.map((profile) => profile.id)).toEqual(["claude"]);
   });
 
-  it("both keys are needed, and no other is taken", () => {
-    expect(parseProfile(withLog({ version: "v", time: "at" })).identity.versionLog).toEqual({ version: "v", time: "at" });
-    for (const bad of [true, {}, { version: "v" }, { version: "v", time: 1 }, { version: "v", time: "at", more: "x" }]) {
+  it("the three keys are needed, and no other is taken", () => {
+    expect(parseProfile(withLog({ version: "v", time: "at", session: "s" })).identity.versionLog).toEqual({ version: "v", time: "at", session: "s" });
+    for (const bad of [true, {}, { version: "v" }, { version: "v", time: "at" }, { version: "v", time: 1, session: "s" }, { version: "v", time: "at", session: "s", more: "x" }]) {
       expect(() => parseProfile(withLog(bad))).toThrow(/identity\.versionLog/);
     }
   });

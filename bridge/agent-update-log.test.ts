@@ -17,7 +17,7 @@ const FIRST: AgentSessionRef = { kind: "id", value: "11111111-1111-4111-8111-111
 const SECOND: AgentSessionRef = { kind: "id", value: "22222222-2222-4222-8222-222222222222" };
 const DIR = "/home/op/.local/share/claude/versions";
 
-const line = (version: string, afterStartMs: number): string => JSON.stringify({ type: "user", version, timestamp: new Date(START + afterStartMs).toISOString() });
+const line = (version: string, afterStartMs: number, session: AgentSessionRef = FIRST): string => JSON.stringify({ type: "user", sessionId: session.value, version, timestamp: new Date(START + afterStartMs).toISOString() });
 
 /** One pane, its process, its logs on a real disk, and a count of the log reads. */
 async function withPane(run: (rig: ReturnType<typeof rigIn>) => Promise<void>): Promise<void> {
@@ -101,7 +101,7 @@ describe("a hidden executable: the version comes from the session log", () => {
   test("a reference that still names an earlier launch says nothing, and the right one is read at once", () =>
     withPane(async (r) => {
       r.log(FIRST, line("2.1.355", -10_000));
-      r.log(SECOND, line("2.1.356", 60_000));
+      r.log(SECOND, line("2.1.356", 60_000, SECOND));
       expect(await r.poll()).toBeUndefined();
       r.state.session = SECOND;
       expect(await r.poll()).toBe("2.1.356");
@@ -157,6 +157,14 @@ describe("a hidden executable: the version comes from the session log", () => {
       r.state.exe = "/opt/tools/claude";
       expect(await r.later()).toBeUndefined();
       expect(r.reads.resolve).toBe(0);
+    }));
+
+  test("a line of another session in the log says nothing: a fork another pane keeps open on an older version", () =>
+    withPane(async (r) => {
+      r.log(FIRST, line("2.1.355", 60_000, SECOND));
+      expect(await r.poll()).toBeUndefined();
+      r.log(FIRST, line("2.1.355", 60_000, SECOND), line("2.1.356", 61_000));
+      expect(await r.later()).toBe("2.1.356");
     }));
 
   test("ten polls look at the log once and ask the multiplexer once", () =>

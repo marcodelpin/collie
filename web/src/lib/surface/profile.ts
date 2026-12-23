@@ -677,10 +677,11 @@ export interface ViewerInFront {
   readonly hostFlag: string;
 }
 
-/** `identity.versionLog`: two top-level keys of a session log line, the version that wrote it and its ISO time. */
+/** `identity.versionLog`: three top-level keys of a session log line: the version that wrote it, its ISO time and its session's id. */
 export interface VersionLog {
   readonly version: string;
   readonly time: string;
+  readonly session: string;
 }
 
 export interface Profile {
@@ -1946,15 +1947,16 @@ function parseVersionPath(value: JsonValue): string {
   return source;
 }
 
-/** `identity.versionLog`: exactly `{ "version": "<key>", "time": "<key>" }`. */
+/** `identity.versionLog`: exactly `{ "version": "<key>", "time": "<key>", "session": "<key>" }`. */
 function parseVersionLog(value: JsonValue): VersionLog {
   const node = object(value, "identity.versionLog");
   for (const key of Object.keys(node)) {
-    if (key !== "version" && key !== "time") fail(`identity.versionLog.${key}`, "is not a field of versionLog");
+    if (key !== "version" && key !== "time" && key !== "session") fail(`identity.versionLog.${key}`, "is not a field of versionLog");
   }
   return {
     version: text(field(node, "version", "identity.versionLog"), "identity.versionLog.version"),
     time: text(field(node, "time", "identity.versionLog"), "identity.versionLog.time"),
+    session: text(field(node, "session", "identity.versionLog"), "identity.versionLog.session"),
   };
 }
 
