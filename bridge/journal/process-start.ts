@@ -8,6 +8,7 @@
  * as if it knew nothing.
  */
 import { execFile } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { promisify } from "node:util";
 import { HOST, type Host } from "../host.ts";
@@ -87,6 +88,45 @@ async function readStart(pid: number, now: number, host: Host = HOST): Promise<n
     return null;
   }
 }
+
+/** What {@link createStartClock} reads. Each read may throw, and that answers null. */
+export interface StartClockReads {
+  /** The text of `/proc/stat`. */
+  readonly procStat: () => string;
+  /** This process's own start in ticks since boot, or null. */
+  readonly ownTicks: () => number | null;
+  /** This process's own start on the wall clock, in epoch milliseconds. */
+  readonly ownStartMs: () => number;
+}
+
+/**
+ * A start in ticks since boot as epoch milliseconds, never earlier than the true one by more than the second
+ * the kernel cuts off `btime`. Two clocks answer, the boot time and this process's own start, and the LATER
+ * one stands: a container whose `btime` is another boot's, or a wall clock set after the boot, moves one of
+ * them alone, and a caller that asks "was this written after the start" must err towards no.
+ */
+export function createStartClock(reads: StartClockReads): (ticks: string) => number | null {
+  return (ticks) => {
+    if (!/^\d+$/u.test(ticks)) return null;
+    try {
+      const btime = parseBtime(reads.procStat());
+      const own = reads.ownTicks();
+      if (btime === null || own === null) return null;
+      const byBoot = btime * 1000 + (Number(ticks) * 1000) / CLK_TCK;
+      const byOwn = reads.ownStartMs() + ((Number(ticks) - own) * 1000) / CLK_TCK;
+      return Math.round(Math.max(byBoot, byOwn));
+    } catch {
+      return null;
+    }
+  };
+}
+
+/** {@link createStartClock} on this host's `/proc`. Null for every process where there is none. */
+export const hostStartClock = createStartClock({
+  procStat: () => readFileSync("/proc/stat", "utf8"),
+  ownTicks: () => parseProcStat(readFileSync("/proc/self/stat", "utf8")),
+  ownStartMs: () => performance.timeOrigin,
+});
 
 const cache = new Map<number, { at: number; startMs: number | null }>();
 

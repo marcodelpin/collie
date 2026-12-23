@@ -23,6 +23,10 @@ Running a crew? Update the lead first; members follow on their own. Details:
 
 ## [Unreleased]
 
+### Fixed
+
+- **The Restart mark now shows on machines where Collie runs as a service.** A session that runs an older Claude Code than the one installed says Restart on its row. Where Collie runs as the usual background service, the system hides which program file a session runs, so the mark never came. Collie now reads the version from the session's own log. A session with no message since it started shows no mark yet, because its log does not say a version.
+
 ## [1.33.3] - 2026-12-22
 
 ### Added

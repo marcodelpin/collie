@@ -5,23 +5,35 @@
 // THE WORD COMES ONLY WHEN THE SESSION CAN BE CLOSED ({@link canRestartNow}): the agent has settled and nothing
 // it started is still running. A machine decides this for its own panes; a crew lead passes the result on.
 //
-// BOTH VERSIONS COME FROM FILE PATHS, and no version command runs. Some harnesses install each version as a file
+// THE VERSIONS COME FROM FILE PATHS FIRST, and no version command runs. Some harnesses install each version as a file
 // of its own that carries the version in its path; the profile says which, and where (`identity.versionPath`).
 // The running version is the path of the process's executable (`/proc/<pid>/exe`), the installed one the path the
-// harness's binary on the login PATH resolves to. A harness whose profile names no such path, a wrapper, an npm
+// harness's binary on the login PATH resolves to.
+//
+// WHERE THE HOST DOES NOT SHOW THE EXECUTABLE (the standard systemd unit: its private /tmp gives the bridge a user
+// namespace of its own, and `/proc/<pid>/exe` answers EACCES there; `stat` and `cmdline` stay readable), two other
+// sources stand in, in this order: the process's first word, when it is itself a versioned program file (an agent
+// that relaunched itself in place), and the session log, where the profile says a line names its version
+// (`identity.versionLog`, bridge/log-version.ts has the rules). An executable that IS shown and carries no version
+// is a wrapper or another install, and nothing else is asked.
+//
+// A KNOWN LIMIT there: an agent that relaunched itself in place and kept its first word reads as the old version
+// until its next log line. A harness whose profile names no such path, a wrapper, an npm
 // install and a host with no `/proc` all give "unknown", and unknown never makes a mark.
 //
 // WHAT IT COSTS. A tracker rides the state engine's poll, fired and not awaited, and the snapshot reads its answer
 // from memory. A pane's process is looked up at once when none is known, then once per {@link PANE_LOOK_MS} (a
 // pane that shows none: {@link PANE_RETRY_MS}). Every poll checks two small things per known process: its start
 // time, so a pid that ended or was given to another process loses its version at once, and the link to its
-// executable, because an agent may relaunch itself in place: the same pid and start time, another program file. The installed path is followed at most once per {@link INSTALLED_LOOK_MS}.
+// executable, because an agent may relaunch itself in place: the same pid and start time, another program file. A session log is looked at
+// once per {@link LOG_LOOK_MS} and pane, and only for a process whose executable is hidden. The installed path is followed at most once per {@link INSTALLED_LOOK_MS}.
 
 import { asJsonObject, asJsonString } from "../web/src/lib/json.ts";
 import { compareSemver } from "../web/src/lib/semver.ts";
 import { findProfile, loadProfiles, type Profile } from "../web/src/lib/surface/profile.ts";
 import type { JsonValue } from "./json.ts";
-import type { ForegroundProcess } from "./journal/types.ts";
+import type { AgentSessionRef, ForegroundProcess } from "./journal/types.ts";
+import { VERSION, type LogLook, type LogVersion } from "./log-version.ts";
 import { paneHarnessOf, provenPid, type ForegroundRead, type ProcessProbe } from "./pane-binary.ts";
 import type { AgentView } from "./types.ts";
 
@@ -37,9 +49,9 @@ export const PANE_LOOK_MS = 60_000;
 export const PANE_RETRY_MS = 10_000;
 /** How often the installed binary's link is followed again. */
 export const INSTALLED_LOOK_MS = 60_000;
+/** How often the session log of a process with a hidden executable is looked at. */
+export const LOG_LOOK_MS = 30_000;
 
-/** Three numbers with dots, each at most nine digits. The length cap of what a member may send, too. */
-const VERSION = /^\d{1,9}\.\d{1,9}\.\d{1,9}$/;
 /** What Linux puts after the path of an executable whose file is gone. */
 const DELETED = / \(deleted\)$/;
 
@@ -119,6 +131,7 @@ export function createInstalledVersion(deps: InstalledVersionDeps): InstalledVer
 export interface TrackedPane {
   readonly paneId: string;
   readonly agent: string;
+  readonly agentSession?: AgentSessionRef;
 }
 
 export interface AgentUpdateDeps {
@@ -127,6 +140,8 @@ export interface AgentUpdateDeps {
   readonly binaries: () => ReadonlyMap<string, string>;
   readonly probe: ProcessProbe;
   readonly installed: InstalledVersion;
+  /** The version a session log names, and a process's start on the wall clock. Absent: no log is read. */
+  readonly log?: { readonly version: LogVersion; readonly startMs: (start: string) => number | null };
   readonly now?: () => number;
 }
 
@@ -137,11 +152,24 @@ interface AgentProcess {
   readonly version: string | null;
 }
 
+/** The last look at a log. It counts only for the process and the session in `key`. */
+interface LogReading {
+  readonly key: string;
+  readonly at: number;
+  readonly look: LogLook | null;
+}
+
 interface TrackedEntry {
   readonly profile: Profile;
+  session: AgentSessionRef | undefined;
+  log: LogReading | null;
   process: AgentProcess | null;
   /** When the pane's foreground was last read, or null before the first read. */
   lookedAt: number | null;
+}
+
+function logKey(process: AgentProcess, session: AgentSessionRef): string {
+  return `${process.pid}:${process.start}:${session.kind}:${session.value}`;
 }
 
 /** One session's panes and the version each one's agent runs. */
@@ -164,6 +192,7 @@ export class AgentUpdateTracker {
       // One pane at a time: the multiplexer answers one small question, never a burst of them.
       for (const [paneId, entry] of this.panes) {
         if (this.due(entry)) await this.look(paneId, entry, foreground);
+        await this.readLog(entry);
       }
     } finally {
       this.busy = false;
@@ -180,11 +209,13 @@ export class AgentUpdateTracker {
   /** Drops the panes that went or hold another agent, and every process that ended. */
   private reconcile(listed: readonly TrackedPane[]): void {
     const profiles = new Map<string, Profile>();
+    const sessions = new Map(listed.map((pane) => [pane.paneId, pane.agentSession] as const));
     for (const pane of listed) {
       const profile = findProfile(loadProfiles(), pane.agent);
       if (profile?.identity.versionPath !== undefined) profiles.set(pane.paneId, profile);
     }
     for (const [paneId, entry] of this.panes) {
+      entry.session = sessions.get(paneId);
       if (profiles.get(paneId)?.id !== entry.profile.id) this.panes.delete(paneId);
       else if (entry.process !== null && this.startOf(entry.process.pid) !== entry.process.start) {
         entry.process = null;
@@ -192,7 +223,7 @@ export class AgentUpdateTracker {
       } else if (entry.process !== null) entry.process = this.versioned(entry, entry.process);
     }
     for (const [paneId, profile] of profiles) {
-      if (!this.panes.has(paneId)) this.panes.set(paneId, { profile, process: null, lookedAt: null });
+      if (!this.panes.has(paneId)) this.panes.set(paneId, { profile, session: sessions.get(paneId), log: null, process: null, lookedAt: null });
     }
   }
 
@@ -215,21 +246,54 @@ export class AgentUpdateTracker {
     entry.process = this.versioned(entry, { pid, start, version: null });
   }
 
-  /** The process with the version its executable carries now. The same object when nothing changed. */
+  /**
+   * Looks at the session log for a process whose executable is hidden, when it is due. Another process or another
+   * session in the pane is due at once, and what the old one's log said no longer counts.
+   */
+  private async readLog(entry: TrackedEntry): Promise<void> {
+    const { log } = this.deps;
+    const { process, session } = entry;
+    if (log === undefined || process === null || session === undefined || entry.profile.identity.versionLog === undefined) return;
+    if (this.shownFile(entry.profile, process.pid) !== null) return;
+    const key = logKey(process, session);
+    const last = entry.log?.key === key ? entry.log : null;
+    if (last !== null && this.now() - last.at < LOG_LOOK_MS) return;
+    const startMs = log.startMs(process.start);
+    const at = this.now();
+    const look = startMs === null ? null : await log.version(entry.profile, session, startMs, last?.look ?? null).catch(() => null);
+    // A look that failed keeps what the last one found.
+    entry.log = { key, at, look: look ?? last?.look ?? null };
+    if (entry.process !== null) entry.process = this.versioned(entry, entry.process);
+  }
+
+  /** The process with the version it runs now. The same object when nothing changed. */
   private versioned(entry: TrackedEntry, process: AgentProcess): AgentProcess {
-    const exe = this.deps.probe.exeOf(process.pid);
-    const version = exe === null ? null : versionInPath(entry.profile, exe);
+    const file = this.shownFile(entry.profile, process.pid);
+    const logged = entry.session !== undefined && entry.log?.key === logKey(process, entry.session) ? (entry.log.look?.version ?? null) : null;
+    const version = file === null ? logged : versionInPath(entry.profile, file);
     return version === process.version ? process : { ...process, version };
+  }
+
+  /**
+   * The program file the host shows for a process: its executable, or, where that is hidden, its first word when
+   * that is a versioned program file of the profile. Null: nothing shows it.
+   */
+  private shownFile(profile: Profile, pid: number): string | null {
+    const { probe } = this.deps;
+    const exe = probe.exeOf(pid);
+    if (exe !== null) return exe;
+    const word = probe.cmdlineOf(pid)?.[0];
+    return word !== undefined && versionInPath(profile, word) !== null ? word : null;
   }
 
   /**
    * The pid of an agent that relaunched itself in place, for a foreground no argv names an agent in: its first
    * word is then the versioned program file, not the harness's binary name. It counts only when the pid is proven
-   * and its executable is a file of the profile's own `versionPath`.
+   * and its executable (its first word, where the host hides the executable) is a file of the profile's own
+   * `versionPath`.
    */
   private relaunchedPid(profile: Profile, processes: readonly ForegroundProcess[]): number | undefined {
-    const { probe } = this.deps;
-    return processes.map((process) => provenPid(process, probe)).find((pid) => pid !== undefined && versionInPath(profile, probe.exeOf(pid) ?? "") !== null);
+    return processes.map((process) => provenPid(process, this.deps.probe)).find((pid) => pid !== undefined && versionInPath(profile, this.shownFile(profile, pid) ?? "") !== null);
   }
 
   private startOf(pid: number): string | null {

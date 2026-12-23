@@ -10,6 +10,7 @@ import { viewHelpWithRules, viewRulesIdOf } from "../cli/trick-view-help.ts";
 import { packageCommand } from "../cli/package-command.ts";
 import { sendsReportRows } from "../cli/send-findings.ts";
 import { realExec, realFiles } from "../cli/sys.ts";
+import { createLogVersion } from "./log-version.ts";
 import { AgentUpdateTracker, createInstalledVersion, type AgentUpdate } from "./agent-update.ts";
 import { collieBinary as collieBinaryOf, HOST, surfacePlatform } from "./host.ts";
 import { type CommandLane, stableBinaryOf } from "./instance-command.ts";
@@ -31,6 +32,7 @@ import { MachineSampler } from "./machine-stats.ts";
 import { machineRosterOf, MachineWatch, SOLO_MACHINE_ID, type MachineRosterEntry } from "./machines.ts";
 import { localWatchPane, peerWatchPane } from "./cache/watch-key.ts";
 import { museSessionNameReader } from "./journal/muse.ts";
+import { hostStartClock } from "./journal/process-start.ts";
 import { buildJournalRegistry } from "./journal/registry.ts";
 import { createCacheRulesReader } from "./operator-cache-rules.ts";
 import { AuditLog, fileAuditAppender } from "./audit.ts";
@@ -2050,6 +2052,8 @@ const SURFACE_PLATFORM = surfacePlatform({
 const paneProbe = procProbe();
 // The installed version of an agent whose path names it, one look a minute for the whole bridge (bridge/agent-update.ts).
 const installedVersion = createInstalledVersion({ locate: createBinaryLocator({ loginPath: statusPath }), probe: paneProbe });
+// The running version where the unit hides a process's executable: the pane's own session log (bridge/log-version.ts).
+const versionLog = journals === null ? undefined : { version: createLogVersion(journals), startMs: hostStartClock };
 const paneVersion = createPaneVersion({ versions: sendVersions, binaries: harnessBinaries, probe: paneProbe });
 // The probe also reads the pane's agent environment: under WSL it narrows SURFACE_PLATFORM per pane.
 const sendProfile = createPaneProfile({ versions: sendVersions, binaries: harnessBinaries, probe: paneProbe, platform: SURFACE_PLATFORM, paneVersion });
@@ -2345,7 +2349,7 @@ const makeSession: SessionFactory = (name, endpoint, isPrimary) => {
   const foregroundRead = sharedForegroundRead(herdr.foregroundProcesses?.bind(herdr));
   // Which panes run an older agent than the one installed. It rides the poll, fired and not awaited; the snapshot
   // reads its memory. A host that shows no process (macOS, Windows) asks the multiplexer nothing.
-  const agentUpdates = new AgentUpdateTracker({ foreground: paneProbe.startOf?.(process.pid) == null ? undefined : foregroundRead, binaries: harnessBinaries, probe: paneProbe, installed: installedVersion });
+  const agentUpdates = new AgentUpdateTracker({ foreground: paneProbe.startOf?.(process.pid) == null ? undefined : foregroundRead, binaries: harnessBinaries, probe: paneProbe, installed: installedVersion, log: versionLog });
   engine.onUpdate((s) => void agentUpdates.refresh(s.agents));
   const shadowVersion = async (profile: Profile, paneId?: string): Promise<string | null> => (await paneVersion(profile, paneId, foregroundRead)).version;
   const shadowOptions: ShadowOptions = {

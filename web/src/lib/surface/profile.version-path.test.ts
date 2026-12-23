@@ -26,3 +26,23 @@ describe("a version in the program's path (identity.versionPath)", () => {
     expect(() => parseProfile(withPath(true))).toThrow(/identity\.versionPath/);
   });
 });
+
+describe("the keys of a log line that name its version (identity.versionLog)", () => {
+  const withLog = (value: JsonValue): JsonObject => {
+    const raw = withPath("/x/(?<version>\\d+)$");
+    asJsonObject(raw["identity"])!["versionLog"] = value;
+    return raw;
+  };
+
+  it("one profile declares it today", () => {
+    const declared = [...loadProfiles().values()].filter((profile) => profile.identity.versionLog !== undefined);
+    expect(declared.map((profile) => profile.id)).toEqual(["claude"]);
+  });
+
+  it("both keys are needed, and no other is taken", () => {
+    expect(parseProfile(withLog({ version: "v", time: "at" })).identity.versionLog).toEqual({ version: "v", time: "at" });
+    for (const bad of [true, {}, { version: "v" }, { version: "v", time: 1 }, { version: "v", time: "at", more: "x" }]) {
+      expect(() => parseProfile(withLog(bad))).toThrow(/identity\.versionLog/);
+    }
+  });
+});

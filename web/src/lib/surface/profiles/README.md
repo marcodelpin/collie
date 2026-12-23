@@ -176,6 +176,7 @@ or `@"path"`, and hermes `@file:path`.
 - A name may not be the id of a profile or the name of another profile.
 - `identity.viewerInFront` says the harness can run a session in a host process of its own and leave a viewer in the pane. It is `{ "hostFlag": "--<name>" }`: the session host runs `identity.binary` and names the viewer's pid as the argument after that flag. The bridge then places a hook edge from outside the pane's foreground only through such a host (`bridge/surface/relay.ts`, ADR 0207). Only claude declares it.
 - `identity.versionPath` is for a harness that installs each version as a file of its own. It is a regular expression with the named group `version`, matched against the real path of the harness's program. The bridge compares the version of a pane's process with the installed one (`bridge/agent-update.ts`), and the phone says when a session needs a restart. A harness that names no version in its path declares nothing. Only claude declares it.
+- `identity.versionLog` names two top-level keys of a session log line, `{ "version": "<key>", "time": "<key>" }`: the version that wrote the line, and its ISO time. The bridge reads it only for a process whose program file the host does not show, which is the case under the standard systemd unit (`bridge/agent-update.ts`). A line counts only when it was written after the process started. Only claude declares it.
 
 ## Probe
 

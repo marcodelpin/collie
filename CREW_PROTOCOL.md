@@ -1794,7 +1794,7 @@ prevents (`web/src/lib/api.ts:201-203`).
   header.
 - **A pane may carry `agentUpdate`** (additive-optional, §7.1, added 2026-12-23): the version of the agent
   the pane runs and the newer one installed on the member, `{ running, installed }`, so the phone can say
-  that the session needs a restart. The member reads both from file paths (bridge/agent-update.ts) and
+  that the session needs a restart. The member reads both from file paths, or the running one from the session log where its host hides the program file (bridge/agent-update.ts), and
   sends the field only when the running one is older and the session can be closed: its status is `idle` or
   `done`, and no subagent, background job or other work it started still runs. The member decides that alone,
   and the lead passes the result on. Absent means nothing to say, not yet, or a version not known, which

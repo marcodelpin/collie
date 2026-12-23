@@ -677,6 +677,12 @@ export interface ViewerInFront {
   readonly hostFlag: string;
 }
 
+/** `identity.versionLog`: two top-level keys of a session log line, the version that wrote it and its ISO time. */
+export interface VersionLog {
+  readonly version: string;
+  readonly time: string;
+}
+
 export interface Profile {
   readonly id: string;
   readonly identity: {
@@ -690,6 +696,11 @@ export interface Profile {
      * (bridge/agent-update.ts). Absent: the harness's path says no version.
      */
     readonly versionPath?: string;
+    /**
+     * Where a line of the harness's session log says which version wrote it, and when. Read only for a process
+     * whose program file the host does not show (bridge/agent-update.ts). Absent: the log says no version.
+     */
+    readonly versionLog?: VersionLog;
     /**
      * The harness can move a session into a host process of its own and leave a viewer in the pane
      * (bridge/surface/relay.ts): the session host runs `binary` and names the viewer's pid as the argument
@@ -1935,6 +1946,18 @@ function parseVersionPath(value: JsonValue): string {
   return source;
 }
 
+/** `identity.versionLog`: exactly `{ "version": "<key>", "time": "<key>" }`. */
+function parseVersionLog(value: JsonValue): VersionLog {
+  const node = object(value, "identity.versionLog");
+  for (const key of Object.keys(node)) {
+    if (key !== "version" && key !== "time") fail(`identity.versionLog.${key}`, "is not a field of versionLog");
+  }
+  return {
+    version: text(field(node, "version", "identity.versionLog"), "identity.versionLog.version"),
+    time: text(field(node, "time", "identity.versionLog"), "identity.versionLog.time"),
+  };
+}
+
 export function parseProfile(raw: JsonValue): Profile {
   const root = object(raw, "profile");
   const id = text(field(root, "id", ""), "id");
@@ -1947,7 +1970,8 @@ export function parseProfile(raw: JsonValue): Profile {
     versionRegex: pattern(field(identityNode, "versionRegex", "identity"), "identity.versionRegex").source,
   };
   const pathed = identityNode.versionPath === undefined ? bare : { ...bare, versionPath: parseVersionPath(identityNode.versionPath) };
-  const identity = identityNode.viewerInFront === undefined ? pathed : { ...pathed, viewerInFront: parseViewerInFront(identityNode.viewerInFront) };
+  const logged = identityNode.versionLog === undefined ? pathed : { ...pathed, versionLog: parseVersionLog(identityNode.versionLog) };
+  const identity = identityNode.viewerInFront === undefined ? logged : { ...logged, viewerInFront: parseViewerInFront(identityNode.viewerInFront) };
   let agentNames: readonly string[] | undefined;
   if (identityNode.agentNames !== undefined) {
     agentNames = textList(identityNode.agentNames, "identity.agentNames", 1);
