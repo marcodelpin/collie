@@ -49,7 +49,7 @@ export interface FactsWorld {
 }
 
 /** A pane as the facts read it: the local engine's view, or a crew member's pane off the sweep's body. */
-export type FactsPane = Omit<AgentView, "agentSession" | "sessionAgent">;
+export type FactsPane = Omit<AgentView, "agentSession" | "sessionAgent" | "pendingWork">;
 
 const encoder = new TextEncoder();
 

@@ -400,6 +400,8 @@ function toView(pane: MuxPane, kind: "agent" | "shell"): AgentView {
   // settled after the screen's ask is known (`settleSuggestions` in the poll), which adds the harness's
   // ghost suggestion and drops the list unless the agent is idle or done. A bare shell has none.
   if (kind === "agent" && pane.suggestions !== undefined && pane.suggestions.length > 0) view.suggestions = tagSuggestions(pane.suggestions);
+  // Work the agent started and still waits for (AgentView.pendingWork). Server-side only, like the session ref.
+  if (kind === "agent" && pane.pendingWork === true) view.pendingWork = true;
   return view;
 }
 

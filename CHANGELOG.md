@@ -23,6 +23,10 @@ Running a crew? Update the lead first; members follow on their own. Details:
 
 ## [Unreleased]
 
+### Changed
+
+- **The Restart mark waits until you can close the session.** A session that runs an older Claude Code says Restart on its row. It said so also in the middle of work, when closing the session would have lost that work. The mark now shows only when the agent has finished its turn and nothing it started is still running: no subagent, no background command, and no other work the agent says it waits for.
+
 ## [1.33.3] - 2026-12-22
 
 ### Added

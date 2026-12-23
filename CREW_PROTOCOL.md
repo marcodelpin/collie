@@ -1795,9 +1795,10 @@ prevents (`web/src/lib/api.ts:201-203`).
 - **A pane may carry `agentUpdate`** (additive-optional, §7.1, added 2026-12-23): the version of the agent
   the pane runs and the newer one installed on the member, `{ running, installed }`, so the phone can say
   that the session needs a restart. The member reads both from file paths (bridge/agent-update.ts) and
-  sends the field only when the running one is older. Absent means nothing to say or a version not known,
-  which is what every older member sends. The lead keeps it only when both are three numbers with dots, at
-  most nine digits each, and its own comparison finds `running` older; it keeps no other key and drops
+  sends the field only when the running one is older and the session can be closed: its status is `idle` or
+  `done`, and no subagent, background job or other work it started still runs. The member decides that alone,
+  and the lead passes the result on. Absent means nothing to say, not yet, or a version not known, which
+  is what every older member sends. The lead keeps it only when both are three numbers with dots, at most nine digits each, and its own comparison finds `running` older; it keeps no other key and drops
   anything else. A lead that predates the field passes it through untouched, and a phone that predates it
   ignores it. It only shows. `CREW_PROTOCOL_VERSION` stays `2`.
 - **A pane may carry `blockedBy`** (additive-optional, §7.1, added 2026-11-19, PR 787): `"error"` on a

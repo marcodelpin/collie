@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { loadProfiles, type Profile } from "../web/src/lib/surface/profile.ts";
-import { AgentUpdateTracker, agentUpdateOf, createInstalledVersion, INSTALLED_LOOK_MS, memberAgentUpdate, PANE_LOOK_MS, PANE_RETRY_MS, versionInPath } from "./agent-update.ts";
+import { AgentUpdateTracker, agentUpdateOf, canRestartNow, createInstalledVersion, INSTALLED_LOOK_MS, memberAgentUpdate, PANE_LOOK_MS, PANE_RETRY_MS, versionInPath } from "./agent-update.ts";
 import { hostFor } from "./host.ts";
 import { procProbe, profileBinaries, startFromStat, type ForegroundOutcome, type ProcessProbe } from "./pane-binary.ts";
 import { createBinaryLocator } from "./surface/binary-version.ts";
@@ -38,6 +38,22 @@ describe("agentUpdateOf: a mark only for an older running version", () => {
     expect(agentUpdateOf("2.1.10", "2.1.9")).toBeUndefined();
     expect(agentUpdateOf(null, "2.1.357")).toBeUndefined();
     expect(agentUpdateOf("2.1.355", null)).toBeUndefined();
+  });
+});
+
+describe("canRestartNow: a person can close the session and lose nothing", () => {
+  const job = { id: "job-1", label: "", command: "make", startedAt: "2026-12-23T08:00:00Z" };
+
+  test("only a settled status", () => {
+    expect((["idle", "done", "working", "blocked", "unknown"] as const).filter((status) => canRestartNow({ status }))).toEqual(["idle", "done"]);
+  });
+
+  test("not while a subagent, a job or named work runs; an ended job does not count", () => {
+    expect(canRestartNow({ status: "idle", pendingWork: true })).toBe(false);
+    expect(canRestartNow({ status: "idle", subagents: [{ agentId: "a1", description: "look" }] })).toBe(false);
+    expect(canRestartNow({ status: "idle", subagents: [] })).toBe(true);
+    expect(canRestartNow({ status: "idle", jobs: [{ ...job, exitCode: 0, endedAt: "2026-12-23T08:01:00Z" }, job] })).toBe(false);
+    expect(canRestartNow({ status: "idle", jobs: [{ ...job, exitCode: 0, endedAt: "2026-12-23T08:01:00Z" }] })).toBe(true);
   });
 });
 

@@ -547,6 +547,21 @@ describe("StateEngine — snapshot shaping", () => {
     expect(engine.current().agents[0]!.suggestions?.map((s) => s.text)).toEqual(["a", "b", "c"]);
   });
 
+  test("says that an agent waits for work it started, from its tokens, on the bridge's side only", async () => {
+    const { herdr, engine, poll } = makeEngine();
+    herdr.panes = [
+      { ...pane("w1:p1", "w1", "idle", "claude"), tokens: { wait: "\u29d7 sh 1 10m" } },
+      { ...pane("w1:p2", "w1", "done", "claude"), tokens: { stale: "\u29d7 wk 2" } },
+      { ...pane("w1:p3", "w1", "idle", "claude"), tokens: { suggestion_1: "run the tests" } },
+      { ...pane("w1:p4", "w1", "idle", null), tokens: { wait: "\u29d7 sh 1 10m" } },
+    ];
+    await poll();
+    const snap = engine.current();
+    expect(snap.agents.map((a) => [a.paneId, a.pendingWork])).toEqual([["w1:p1", true], ["w1:p2", true], ["w1:p3", undefined]]);
+    expect(snap.shellPanes.some((p) => "pendingWork" in p)).toBe(false);
+    for (const a of snap.agents) expect("pendingWork" in toPaneWire(a, () => false)).toBe(false);
+  });
+
   test("a bare shell pane carries no suggestions, tokens or not", async () => {
     const { herdr, engine, poll } = makeEngine();
     herdr.panes = [{ ...pane("w1:p1", "w1", "idle", null), tokens: { suggestion_1: "run the tests" } }];

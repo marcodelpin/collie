@@ -2,6 +2,9 @@
 // itself replaces the program on disk, and a session already open keeps the old one until a person restarts it.
 // The phone says so with a word. It is information: nothing here alerts, sorts, or types into a pane.
 //
+// THE WORD COMES ONLY WHEN THE SESSION CAN BE CLOSED ({@link canRestartNow}): the agent has settled and nothing
+// it started is still running. A machine decides this for its own panes; a crew lead passes the result on.
+//
 // BOTH VERSIONS COME FROM FILE PATHS, and no version command runs. Some harnesses install each version as a file
 // of its own that carries the version in its path; the profile says which, and where (`identity.versionPath`).
 // The running version is the path of the process's executable (`/proc/<pid>/exe`), the installed one the path the
@@ -19,6 +22,7 @@ import { compareSemver } from "../web/src/lib/semver.ts";
 import { findProfile, loadProfiles, type Profile } from "../web/src/lib/surface/profile.ts";
 import type { JsonValue } from "./json.ts";
 import { paneHarnessOf, type ForegroundRead, type ProcessProbe } from "./pane-binary.ts";
+import type { AgentView } from "./types.ts";
 
 /** The version a pane's agent runs, and the newer one installed on the pane's machine. */
 export interface AgentUpdate {
@@ -51,6 +55,20 @@ export function agentUpdateOf(running: string | null | undefined, installed: str
   if (running === null || running === undefined || installed === null || installed === undefined) return undefined;
   if (!VERSION.test(running) || !VERSION.test(installed)) return undefined;
   return compareSemver(running, installed) < 0 ? { running, installed } : undefined;
+}
+
+/** What {@link canRestartNow} reads of a pane's row. */
+export type RestartFacts = Pick<AgentView, "status" | "subagents" | "jobs" | "pendingWork">;
+
+/**
+ * Whether a person can close this session now and lose nothing: its status is `idle` or `done`, no subagent and
+ * no background job runs, and the agent names no work it waits for. A job that ended stays on the row for some
+ * minutes and does not count.
+ */
+export function canRestartNow(pane: RestartFacts): boolean {
+  if (pane.status !== "idle" && pane.status !== "done") return false;
+  if (pane.pendingWork === true || (pane.subagents?.length ?? 0) > 0) return false;
+  return pane.jobs?.some((job) => job.endedAt === undefined) !== true;
 }
 
 /**

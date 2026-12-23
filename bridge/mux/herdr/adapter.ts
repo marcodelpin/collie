@@ -68,6 +68,7 @@ import {
   HerdrNoReply,
   HerdrTimeout,
   paneAgentSession,
+  panePendingWork,
   paneSuggestions,
   type CreatedShell,
   type HerdrRpc,
@@ -837,6 +838,8 @@ function toMuxPane(
   // The next prompts the agent suggested, from its pane's `suggestion_N` tokens. Omitted when none.
   const suggestions = paneSuggestions(raw.tokens);
   if (suggestions.length > 0) pane.suggestions = suggestions;
+  // Work the agent started and still waits for, from its `wait` and `stale` tokens. Set only when true.
+  if (panePendingWork(raw.tokens)) pane.pendingWork = true;
   // Where an orchestrating agent placed this pane, off its `collie_*` pane tokens (bridge/mux/pane-tree.ts).
   const tree = paneTreeOf(raw.tokens);
   if (tree !== undefined) pane.tree = tree;

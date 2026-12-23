@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { SocketWriteFailed, toPipeName } from "../../dial.ts";
 import { bunWritesAnswer } from "../../dial.write-fails.ts";
 import type { JsonObject } from "../../json.ts";
-import { HerdrClient, HerdrNoReply, HerdrTimeout, paneSuggestions } from "./client.ts";
+import { HerdrClient, HerdrNoReply, HerdrTimeout, panePendingWork, paneSuggestions } from "./client.ts";
 
 // The client's per-call budget. Proved against a real Unix socket (a named pipe on Windows) that
 // answers late: a call gives up at the budget the client was built with.
@@ -230,6 +230,22 @@ describe("HerdrClient openWorktree", () => {
     const client = new HerdrClient(await lateHerdr(ANSWER), 1_000);
     await client.openWorktree({ cwd: "/srv/repo", path: "/srv/repo-wt/feat-x", label: "" });
     expect(lastRequest?.params).toEqual({ cwd: "/srv/repo", path: "/srv/repo-wt/feat-x", focus: false });
+  });
+});
+
+// An agent's own hook sets `wait` and `stale` while the session waits for work it started. The bridge keeps
+// one yes or no, never the words.
+describe("panePendingWork", () => {
+  test("either token with any text is work still open", () => {
+    expect(panePendingWork({ wait: "\u29d7 sh 1 10m" })).toBe(true);
+    expect(panePendingWork({ stale: "\u29d7 wk 2 3h" })).toBe(true);
+    expect(panePendingWork({ wait: "", stale: "x" })).toBe(true);
+  });
+
+  test("no tokens, blank ones, other names and a value that is no text say nothing", () => {
+    const silent: Array<Record<string, string> | null | undefined> = [undefined, null, {}, { wait: "", stale: "  " }, { suggestion_1: "wait", task: "stale" }];
+    for (const tokens of silent) expect(panePendingWork(tokens)).toBe(false);
+    expect(panePendingWork(JSON.parse('{"wait":1,"stale":null}'))).toBe(false);
   });
 });
 

@@ -254,6 +254,11 @@ export interface AgentView {
    */
   sessionAgent?: string;
   /**
+   * The agent waits for work it started (MuxPane.pendingWork). SERVER-SIDE ONLY, stripped by
+   * {@link toPaneWire}: the bridge reads it to keep the restart mark away and nothing else does.
+   */
+  pendingWork?: true;
+  /**
    * Upper bound on the lines a `recent` read of this pane can return — Herdr's scrollback depth plus
    * the viewport. This is the ONLY reliable "is there more scrollback" signal: `PaneRead.truncated`
    * is always false even when a read cut history off, which is why the mirror's "Load older" button
@@ -454,7 +459,8 @@ export interface AgentView {
   /**
    * The version this pane's agent runs and the newer one installed on its machine (bridge/agent-update.ts): the
    * session must restart to run the new one. Attached at serialise time from memory and ABSENT, NEVER A
-   * PLACEHOLDER: equal versions, a newer running one, and a version nobody could read all carry no key.
+   * PLACEHOLDER: equal versions, a newer running one, and a version nobody could read all carry no key,
+   * and so does a session a person cannot close yet (`canRestartNow`).
    */
   agentUpdate?: AgentUpdate;
   /**
@@ -497,7 +503,7 @@ export interface AgentView {
  * NOTE the `Omit` is opt-OUT: a future server-only field on AgentView goes on the wire unless it is
  * added to the omit list here. If you add one, strip it here in the same change.
  */
-export type PaneWire = Omit<AgentView, "agentSession" | "sessionAgent"> & {
+export type PaneWire = Omit<AgentView, "agentSession" | "sessionAgent" | "pendingWork"> & {
   /** True when this pane's history is actually offerable: the agent named a session AND its harness
    *  has a journal adapter. Says nothing about whether the log is readable — a named session whose
    *  file is missing still answers `available:false` with reason `no-log`. */
@@ -932,7 +938,7 @@ export function toPaneWire(
   walkyOff = false,
   pins = 0,
 ): PaneWire {
-  const { agentSession, sessionAgent: _sessionAgent, ...rest } = pane;
+  const { agentSession, sessionAgent: _sessionAgent, pendingWork: _pendingWork, ...rest } = pane;
   const addressable = agentSession !== undefined || discoversSessions(pane.agent);
   const wire: PaneWire = addressable && hasJournal(pane.agent) ? { ...rest, hasSession: true } : rest;
   const placed = instance === undefined ? wire : { ...wire, instance };

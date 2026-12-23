@@ -29,6 +29,12 @@ const BASE = { workspaceId: "w1", workspaceLabel: "w1", workspaceNumber: 1, tabI
 const agents: AgentView[] = [
   { ...BASE, paneId: "w1:p1" },
   { ...BASE, paneId: "w1:p2" },
+  { ...BASE, paneId: "w1:done", status: "done" },
+  { ...BASE, paneId: "w1:working", status: "working" },
+  { ...BASE, paneId: "w1:blocked", status: "blocked" },
+  { ...BASE, paneId: "w1:unknown", status: "unknown" },
+  { ...BASE, paneId: "w1:waits", pendingWork: true },
+  { ...BASE, paneId: "w1:subagent" },
 ];
 const MARK = { running: "2.1.355", installed: "2.1.357" };
 
@@ -45,7 +51,7 @@ const factory = (): SessionParts => ({
   }),
   poker: part<SessionParts["poker"]>({ stop: () => undefined }),
   notifications: part<SessionParts["notifications"]>({ clearAll: () => undefined }),
-  agentUpdate: (paneId) => (paneId === "w1:p1" ? MARK : undefined),
+  agentUpdate: (paneId) => (paneId === "w1:p2" ? undefined : MARK),
 });
 
 describe("agentUpdate on the snapshot", () => {
@@ -72,6 +78,7 @@ describe("agentUpdate on the snapshot", () => {
       version: "1.0.0",
       audit: new AuditLog(() => undefined),
       activity: new ActivityLedger(cfg),
+      subagents: { get: (pane) => (pane.paneId === "w1:subagent" ? [{ agentId: "a1", description: "look" }] : undefined) },
       crew: { mode: "solo", peerServesBrowser: false, conflict: null, trickReads: false },
       pairing,
     });
@@ -84,13 +91,23 @@ describe("agentUpdate on the snapshot", () => {
     rmSync(stateDir, { recursive: true, force: true });
   });
 
-  test("rides on the pane that needs a restart, and on no other", async () => {
+  const snapshot = async (): Promise<SnapshotResponse> => {
     const res = await fetch(url, { headers: { authorization: `Bearer ${token}` } });
     expect(res.status).toBe(200);
     // SAFETY: the bridge's own snapshot body, as its type names it.
-    const body = (await res.json()) as SnapshotResponse;
+    return (await res.json()) as SnapshotResponse;
+  };
+
+  test("rides on the pane that needs a restart, and on no other", async () => {
+    const body = await snapshot();
     const row = (paneId: string) => body.agents.find((pane) => pane.paneId === paneId)!;
     expect(row("w1:p1").agentUpdate).toEqual(MARK);
     expect("agentUpdate" in row("w1:p2")).toBe(false);
+  });
+
+  test("rides only while the session can be closed, and the reason stays on the bridge", async () => {
+    const body = await snapshot();
+    expect(body.agents.filter((pane) => pane.agentUpdate !== undefined).map((pane) => pane.paneId)).toEqual(["w1:p1", "w1:done"]);
+    expect(JSON.stringify(body)).not.toContain("pendingWork");
   });
 });

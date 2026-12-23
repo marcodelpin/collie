@@ -399,6 +399,16 @@ export interface MuxPane extends MuxIdentity {
    */
   readonly suggestions?: readonly string[];
   /**
+   * The agent in this pane says that work it started is not finished: a shell, a worker, a monitor or a
+   * wake-up it waits for, also while its own turn is over. Absent when it says nothing. Today only the
+   * Herdr adapter fills it, from the pane's `wait` and `stale` tokens.
+   *
+   * One yes or no, never the program's words. The bridge reads it for one thing: the restart mark stays
+   * away while closing the session would lose that work (bridge/agent-update.ts). It changes no status,
+   * no capability, no grammar and no sort, and it never leaves the bridge.
+   */
+  readonly pendingWork?: boolean;
+  /**
    * Content revision from the multiplexer's snapshot — changes when the pane's screen changes.
    * Herdr provides this natively; tmux and zellij can only derive it per-read, so it is absent
    * from their snapshot and optional here.

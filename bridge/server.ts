@@ -141,6 +141,7 @@ import {
   type WorktreeReceiptSurface,
 } from "./worktree-receipts.ts";
 import { discoverAgentSkills, skillAgentFor } from "./agent-skills.ts";
+import { canRestartNow } from "./agent-update.ts";
 import { claudeConfigDir, discoverClaudeCommands, type ClaudeCommand } from "./claude-commands.ts";
 import { canonicalAgent } from "../web/src/lib/operator-scope.ts";
 import { createOperatorCommands } from "./operator-commands.ts";
@@ -2361,8 +2362,9 @@ export function startServer(opts: {
       // The added account the pane runs under (M101): from memory, a label and an id, never a folder.
       const account = opts.accounts?.paneAccount(from.name, p);
       const withAccount = account === undefined ? withUsage : { ...withUsage, account };
-      // An agent older than the one installed here: from memory, no key when there is nothing to say.
-      const agentUpdate = from.agentUpdate?.(p.paneId);
+      // An agent older than the one installed here: from memory, no key when there is nothing to say, and none
+      // while the session cannot be closed yet (its subagents and jobs are already on this row).
+      const agentUpdate = canRestartNow(withAccount) ? from.agentUpdate?.(p.paneId) : undefined;
       const withUpdate = agentUpdate === undefined ? withAccount : { ...withAccount, agentUpdate };
       // The branch rides the same way: from memory, never a wait, and no key when there is none.
       const gitHead = gitHeads?.get(p.cwd);

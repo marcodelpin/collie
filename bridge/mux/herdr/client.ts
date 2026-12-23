@@ -120,8 +120,8 @@ export interface WirePane {
    * Named strings a process reported on its pane (herdr 0.9.4, `herdr pane report-metadata --token
    * NAME=VALUE`). Herdr cuts each value to 80 code points. Absent or `{}` when none are set.
    *
-   * Collie reads only `suggestion_1..3` ({@link paneSuggestions}) and the `collie_*` names (adapter.ts,
-   * `paneTreeOf`), and carries nothing else. Optional: older servers omit it.
+   * Collie reads only `suggestion_1..3` ({@link paneSuggestions}), `wait` and `stale`
+   * ({@link panePendingWork}) and the `collie_*` names (adapter.ts, `paneTreeOf`), and carries nothing else. Optional: older servers omit it.
    */
   tokens?: Record<string, string> | null;
 }
@@ -217,6 +217,19 @@ export function paneSuggestions(raw: WirePane["tokens"]): string[] {
     if (text !== undefined) suggestions.push(text);
   }
   return suggestions;
+}
+
+/** The pane tokens an agent's own hook sets while the session waits for work it started. */
+const PENDING_WORK_TOKENS = ["wait", "stale"] as const;
+
+/**
+ * Whether the pane's agent says that work it started is still open: a shell, a worker, a monitor or a
+ * wake-up behind an agent that itself reads as idle. True while either name holds any text. The text is
+ * never read or kept, so its wording may change.
+ */
+export function panePendingWork(raw: WirePane["tokens"]): boolean {
+  if (typeof raw !== "object" || raw === null) return false;
+  return PENDING_WORK_TOKENS.some((name) => typeof raw[name] === "string" && raw[name].trim() !== "");
 }
 
 /** Wire params of `tab.create`. `focus` is always false — never yank the desktop TUI's focus. */
