@@ -39,6 +39,9 @@ export interface OfferDraft {
   readonly cut: boolean;
 }
 
+/** A quote that opens with the bridge's shell mark: the box runs its text as a shell command. The mark alone is an empty box. */
+const SHELL_DRAFT = /^!(?:\s|$)/u;
+
 /** The quoted draft an answer carries, or null when it carries none. */
 export function offerDraft(reply: Pick<SendReply, "draftText" | "draftCut">): OfferDraft | null {
   return reply.draftText === undefined ? null : { text: reply.draftText, cut: reply.draftCut === true };
@@ -87,6 +90,7 @@ export function SendOfferModal({ offers, draft, disabled, onOffer, onDismiss, se
             </blockquote>
           </figure>
         )}
+        {draft !== null && SHELL_DRAFT.test(draft.text) ? <p className="text-xs leading-snug text-muted-foreground">{t("composer.protocol.draftSheet.shellMode")}</p> : null}
         <div className="flex flex-col gap-2">
           {offers.includes("append") && (
             <Choice tone={CAUTION_CHOICE} label={t("composer.protocol.append")} hint={t("composer.protocol.draftSheet.appendHint")} disabled={disabled} onClick={() => onOffer("append")} />

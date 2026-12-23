@@ -747,6 +747,8 @@ export const en = {
   "composer.protocol.draftSheet.title": "The box already holds a draft",
   // The small label over the quoted draft: the text the bridge read in the agent's input box.
   "composer.protocol.draftSheet.quoteLabel": "In the agent's box",
+  // Under a quote that opens with the shell mark: why the message was not typed there, and what Replace does.
+  "composer.protocol.draftSheet.shellMode": "The box is in shell mode (!): text there runs as a shell command. Replace leaves shell mode and sends your message.",
   "composer.protocol.draftSheet.appendHint": "Your message goes after the draft. Both are sent as one message.",
   "composer.protocol.draftSheet.replaceHint": "The draft is deleted. Only your message is sent.",
   "composer.protocol.draftSheet.cancelHint": "Nothing is sent. Your message stays here.",

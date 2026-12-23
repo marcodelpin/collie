@@ -630,6 +630,7 @@ export const it: Dictionary = {
   "composer.protocol.cancel": "Annulla",
   "composer.protocol.draftSheet.title": "La casella contiene già una bozza",
   "composer.protocol.draftSheet.quoteLabel": "Nella casella dell'agente",
+  "composer.protocol.draftSheet.shellMode": "La casella è in modalità shell (!): il testo lì viene eseguito come comando shell. Sostituisci esce dalla modalità shell e invia il tuo messaggio.",
   "composer.protocol.draftSheet.appendHint": "Il tuo messaggio va dopo la bozza. Vengono inviati insieme come un unico messaggio.",
   "composer.protocol.draftSheet.replaceHint": "La bozza viene eliminata. Viene inviato solo il tuo messaggio.",
   "composer.protocol.draftSheet.cancelHint": "Non viene inviato nulla. Il tuo messaggio resta qui.",

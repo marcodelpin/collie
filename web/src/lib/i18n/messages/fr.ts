@@ -628,6 +628,7 @@ export const fr: Dictionary = {
   "composer.protocol.cancel": "Annuler",
   "composer.protocol.draftSheet.title": "La zone contient déjà un brouillon",
   "composer.protocol.draftSheet.quoteLabel": "Dans la zone de l'agent",
+  "composer.protocol.draftSheet.shellMode": "Le champ est en mode shell (!) : le texte y est exécuté comme commande shell. Remplacer quitte le mode shell et envoie votre message.",
   "composer.protocol.draftSheet.appendHint": "Votre message est placé après le brouillon. Les deux sont envoyés en un seul message.",
   "composer.protocol.draftSheet.replaceHint": "Le brouillon est supprimé. Seul votre message est envoyé.",
   "composer.protocol.draftSheet.cancelHint": "Rien n'est envoyé. Votre message reste ici.",

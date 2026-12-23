@@ -185,6 +185,21 @@ describe("Composer on the Send Protocol (M56 specs 05 and 06)", () => {
     expect(sends).toHaveLength(2);
   });
 
+  it("a quote with the shell mark says what shell mode does; a plain draft's quote does not", async () => {
+    const user = userEvent.setup();
+    for (const [draftText, says] of [["! ls -1 src", true], ["!important note", false], ["ls -1 src", false]] as const) {
+      bridge([{ body: { receipt: receipt("refused", "draft_present"), offers: ["append", "replace", "cancel"], rowsHash: "h1", draftText } }]);
+      renderComposer();
+      await user.type(screen.getByPlaceholderText(/type a reply/i), "ls -1 src please");
+      await user.click(screen.getByRole("button", { name: "Send" }));
+      const modal = await screen.findByTestId("send-offer-modal");
+      expect(modal.textContent?.includes("The box is in shell mode (!)"), draftText).toBe(says);
+      cleanup();
+      sessionStorage.clear();
+      localStorage.clear();
+    }
+  });
+
   it("a submit of the same text that is refused keeps the text and does not try again", async () => {
     const user = userEvent.setup();
     const refused = { body: { receipt: receipt("refused", "draft_present"), offers: ["append", "replace", "cancel"], rowsHash: "h1", draftText: "same words" } };

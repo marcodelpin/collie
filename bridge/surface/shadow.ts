@@ -30,6 +30,7 @@ import { noticeOver } from "../../web/src/lib/surface/cues.ts";
 import { legacyFree, liftAsk, liftDialog, readerBlocks } from "../../web/src/lib/surface/lift.ts";
 import { findProfile, loadProfiles, profileFor, type MentionProfile, type Profile } from "../../web/src/lib/surface/profile.ts";
 import { askOf, frameImageKey, isFree, modalWord, shortHash, type Ask, type Surface, type SurfaceTurn } from "../../web/src/lib/surface/surface.ts";
+import { shellMode } from "./shell-mode.ts";
 import type { CounterKey } from "./counters.ts";
 import { ASK_LIFETIME_MS, type AskBook } from "./ask.ts";
 import { spawnBinaryVersion } from "./binary-version.ts";
@@ -250,7 +251,7 @@ export class SurfaceShadow {
    * screen) or a box that shows only the tail of its draft ({@link wholeDraft}, a box at its scroll height). Null before the pane's first read. The Send Protocol reads it for queued sends that came
    * back to the box; the box text never leaves the bridge from here.
    */
-  boxOf(paneId: string): { readonly box: string | null; readonly at: number; readonly turn: SurfaceTurn; readonly plain: boolean } | null {
+  boxOf(paneId: string): { readonly box: string | null; readonly at: number; readonly turn: SurfaceTurn; readonly plain: boolean; readonly shell: boolean } | null {
     const state = this.panes.get(paneId);
     const fold = state?.fold;
     if (fold?.screen == null) return null;
@@ -258,9 +259,11 @@ export class SurfaceShadow {
     const turn = state?.read?.surface.turn ?? "unknown";
     // A read with no styling at all (herdr-core): a draft there may be the placeholder (M78 spec 06).
     const plain = fold.screen.rows !== null && readIsUnstyled(fold.screen.rows);
+    // The box is in shell mode: what is typed there runs as a shell command (collie-rwq).
+    const shell = fold.screen.rows !== null && shellMode(fold.screen.rows.map((row) => rowText(row)), frame) === true;
     // A box at its scroll height has no whole draft (null) before any suggestion check (PR 857, issue 854).
     const whole = frame === null ? null : wholeDraft(frame);
-    return { box: whole === null ? null : this.showsSuggestion(state!) ? "" : whole, at: fold.screen.at, turn, plain };
+    return { box: whole === null ? null : this.showsSuggestion(state!) ? "" : whole, at: fold.screen.at, turn, plain, shell };
   }
 
   /**

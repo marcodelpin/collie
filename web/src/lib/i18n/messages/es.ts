@@ -688,6 +688,7 @@ export const es: Dictionary = {
   "composer.protocol.cancel": "Cancelar",
   "composer.protocol.draftSheet.title": "El cuadro ya contiene un borrador",
   "composer.protocol.draftSheet.quoteLabel": "En el cuadro del agente",
+  "composer.protocol.draftSheet.shellMode": "El cuadro está en modo shell (!): el texto se ejecuta ahí como comando de shell. Reemplazar sale del modo shell y envía tu mensaje.",
   "composer.protocol.draftSheet.appendHint": "Tu mensaje va después del borrador. Se envían juntos como un solo mensaje.",
   "composer.protocol.draftSheet.replaceHint": "Se borra el borrador. Solo se envía tu mensaje.",
   "composer.protocol.draftSheet.cancelHint": "No se envía nada. Tu mensaje se queda aquí.",

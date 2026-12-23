@@ -661,6 +661,7 @@ export const zhTW: Dictionary = {
   "composer.protocol.cancel": "取消",
   "composer.protocol.draftSheet.title": "輸入框裡已經有一份草稿",
   "composer.protocol.draftSheet.quoteLabel": "在代理的輸入框中",
+  "composer.protocol.draftSheet.shellMode": "輸入框處於 shell 模式（!）：其中的文字會作為 shell 指令執行。「取代」會離開 shell 模式並傳送你的訊息。",
   "composer.protocol.draftSheet.appendHint": "你的訊息會接在草稿之後。兩者會合併成一則訊息傳送。",
   "composer.protocol.draftSheet.replaceHint": "草稿會被刪除。只會傳送你的訊息。",
   "composer.protocol.draftSheet.cancelHint": "不會傳送任何內容。你的訊息仍留在這裡。",

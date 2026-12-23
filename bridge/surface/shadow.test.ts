@@ -125,8 +125,8 @@ describe("surface shadow", () => {
     expect(r.shadow.boxOf("w1:p1")).toBeNull(); // not read yet
     await r.shadow.observe([agent("w1:p1", "omp"), agent("w1:p2", "omp")]);
     // These two captures were saved as plain text, so the reads carry no styling.
-    expect(r.shadow.boxOf("w1:p1")).toEqual({ box: "second message", at: 1_000_000, turn: "idle", plain: true });
-    expect(r.shadow.boxOf("w1:p2")).toEqual({ box: "", at: 1_000_000, turn: "running", plain: true });
+    expect(r.shadow.boxOf("w1:p1")).toEqual({ box: "second message", at: 1_000_000, turn: "idle", plain: true, shell: false });
+    expect(r.shadow.boxOf("w1:p2")).toEqual({ box: "", at: 1_000_000, turn: "running", plain: true, shell: false });
     // A read the multiplexer could not take has no box: it says nothing about the text.
     r.mux.failing.add("w1:p1");
     r.tick(1_000);

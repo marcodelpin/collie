@@ -673,6 +673,7 @@ export const ja: Dictionary = {
   "composer.protocol.cancel": "キャンセル",
   "composer.protocol.draftSheet.title": "入力欄に下書きがあります",
   "composer.protocol.draftSheet.quoteLabel": "エージェントの入力欄",
+  "composer.protocol.draftSheet.shellMode": "入力欄はシェルモード（!）です。そこに入る文字はシェルコマンドとして実行されます。「置換」はシェルモードを終了し、あなたのメッセージを送信します。",
   "composer.protocol.draftSheet.appendHint": "あなたのメッセージは下書きの後ろに入ります。2つは1通のメッセージとして送信されます。",
   "composer.protocol.draftSheet.replaceHint": "下書きは削除されます。送信されるのはあなたのメッセージだけです。",
   "composer.protocol.draftSheet.cancelHint": "何も送信されません。あなたのメッセージはここに残ります。",

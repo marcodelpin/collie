@@ -634,6 +634,7 @@ export const ru: Dictionary = {
   "composer.protocol.cancel": "Отмена",
   "composer.protocol.draftSheet.title": "В поле уже есть черновик",
   "composer.protocol.draftSheet.quoteLabel": "В поле агента",
+  "composer.protocol.draftSheet.shellMode": "Поле в режиме shell (!): текст в нём выполняется как команда shell. «Заменить» выходит из режима shell и отправляет ваше сообщение.",
   "composer.protocol.draftSheet.appendHint": "Ваше сообщение идет после черновика. Оба уходят одним сообщением.",
   "composer.protocol.draftSheet.replaceHint": "Черновик удаляется. Отправляется только ваше сообщение.",
   "composer.protocol.draftSheet.cancelHint": "Ничего не отправляется. Ваше сообщение остается здесь.",

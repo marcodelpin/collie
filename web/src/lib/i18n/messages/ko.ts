@@ -674,6 +674,7 @@ export const ko: Dictionary = {
   "composer.protocol.cancel": "취소",
   "composer.protocol.draftSheet.title": "입력란에 이미 초안이 있습니다",
   "composer.protocol.draftSheet.quoteLabel": "에이전트의 입력란",
+  "composer.protocol.draftSheet.shellMode": "입력란이 셸 모드(!)입니다. 여기에 입력된 텍스트는 셸 명령으로 실행됩니다. '교체'을(를) 누르면 셸 모드를 끝내고 내 메시지를 보냅니다.",
   "composer.protocol.draftSheet.appendHint": "내 메시지가 초안 뒤에 붙습니다. 둘이 하나의 메시지로 전송됩니다.",
   "composer.protocol.draftSheet.replaceHint": "초안은 삭제됩니다. 내 메시지만 전송됩니다.",
   "composer.protocol.draftSheet.cancelHint": "아무것도 전송되지 않습니다. 내 메시지는 여기에 남습니다.",

@@ -240,7 +240,7 @@ describe("Claude Code 2.1.314 under its agents footer, a box that shows keys lat
     pane.shell = true;
     expect((await send("", { mode: "prepare" })).surface).toMatchObject({ turn: "idle", modal: "none", composer: "empty" });
     pane.busyUntil = clock.now + 30_000;
-    expect((await send("ls")).cause).toBe("not_drawing");
+    expect((await send("!ls", { mode: "command" })).cause).toBe("not_drawing");
     clock.now = pane.busyUntil;
     expect((await send("", { mode: "prepare" })).surface).toMatchObject({ composer: "empty" });
     expect(pane.box).toBe("");

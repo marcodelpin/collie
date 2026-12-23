@@ -691,6 +691,7 @@ export const de: Dictionary = {
   "composer.protocol.cancel": "Abbrechen",
   "composer.protocol.draftSheet.title": "Im Feld steht schon ein Entwurf",
   "composer.protocol.draftSheet.quoteLabel": "Im Feld des Agenten",
+  "composer.protocol.draftSheet.shellMode": "Das Feld ist im Shell-Modus (!): Text darin wird als Shell-Befehl ausgeführt. Ersetzen beendet den Shell-Modus und sendet deine Nachricht.",
   "composer.protocol.draftSheet.appendHint": "Deine Nachricht kommt hinter den Entwurf. Beide werden als eine Nachricht gesendet.",
   "composer.protocol.draftSheet.replaceHint": "Der Entwurf wird gelöscht. Nur deine Nachricht wird gesendet.",
   "composer.protocol.draftSheet.cancelHint": "Nichts wird gesendet. Deine Nachricht bleibt hier.",

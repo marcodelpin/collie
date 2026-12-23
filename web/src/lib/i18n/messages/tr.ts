@@ -626,6 +626,7 @@ export const tr: Dictionary = {
   "composer.protocol.cancel": "İptal",
   "composer.protocol.draftSheet.title": "Kutuda zaten bir taslak var",
   "composer.protocol.draftSheet.quoteLabel": "Ajanın kutusunda",
+  "composer.protocol.draftSheet.shellMode": "Kutu kabuk modunda (!): oradaki metin kabuk komutu olarak çalışır. Değiştir, kabuk modundan çıkar ve mesajınızı gönderir.",
   "composer.protocol.draftSheet.appendHint": "Mesajınız taslağın arkasına eklenir. İkisi tek mesaj olarak gönderilir.",
   "composer.protocol.draftSheet.replaceHint": "Taslak silinir. Yalnızca mesajınız gönderilir.",
   "composer.protocol.draftSheet.cancelHint": "Hiçbir şey gönderilmez. Mesajınız burada kalır.",

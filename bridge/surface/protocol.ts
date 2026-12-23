@@ -375,6 +375,7 @@ import type { CapState, CounterKey, ExampleEntry, InboxEntry } from "./counters.
 import { askLifetimeOf, type AskBook } from "./ask.ts";
 import type { KeyGate } from "./key-gate.ts";
 import type { RequestStore, SendRecord } from "./requests.ts";
+import { asksForShell, shellMode } from "./shell-mode.ts";
 import { HOLD_BRIDGE_MAX, HOLD_ENDED_KEEP_MS, HOLD_PANE_MAX, heldRow, type HeldEntry, type HoldCause, type HoldInput, type HoldStore } from "./holds.ts";
 import { QueuedSends, type BoxReading, type ReceiptQueued } from "./queued.ts";
 import { PROBE_MARKER, probeCharOf, probeResidue } from "./probe-marker.ts";
@@ -650,6 +651,8 @@ interface LeftTyped {
   readonly generation: string;
   /** The text's lines as written, joined by a line break. */
   readonly text: string;
+  /** Whether the box was in shell mode in the last read of that send; null when no read could say. */
+  readonly shell: boolean | null;
   readonly at: number;
 }
 
@@ -2642,6 +2645,8 @@ const SUBMIT_ELSEWHERE = "The command list at the box points at another command,
 /** The detail of a typed command with a typeahead popup open under the box: Enter would act on the popup. */
 const POPUP_AT_ENTER = "A popup is open under the box, and Enter would act on it, so Enter was not pressed. Submit the text, or discard it.";
 /** The detail of a send whose S1 read showed a turn that started after S0, one the turn rule would refuse or hold (PR 491). */
+/** The detail of a send whose box went into shell mode, or out of it, while the text was typed (collie-rwq). */
+const SHELL_MODE_MOVED = "The box changed between message and shell mode while the text was typed, so Enter was not pressed. The text is in the box. With a ! in front of it, Submit runs it as a shell command.";
 const TURN_STARTED = "A turn started while the text was typed, so Enter was not pressed. The text is in the box. Submit it when the turn ends.";
 
 /**
@@ -4557,6 +4562,7 @@ export class SendProtocol {
    *    styling, `unstyledOf`, and a profile whose placeholder may be any text) goes once two polls read
    *    the same box text at least {@link DRAFT_LEFT_MS} apart, if that text was not probed yet (or its
    *    probe failed {@link PLACEHOLDER_RETRY_MS} ago): its run probes the box once.
+   *  - an empty box in shell mode (`shellModeOf`) holds a request as a draft does, unless its text opens with `!`.
    * Every end keeps the text. Returns the releases it started, for a test to wait on. Never throws: a
    * release that fails is a warning.
    */
@@ -4565,6 +4571,7 @@ export class SendProtocol {
     surfaceOf: (paneId: string) => Surface | undefined,
     boxOf?: (paneId: string) => string | null,
     unstyledOf?: (paneId: string) => boolean,
+    shellModeOf?: (paneId: string) => boolean,
   ): Promise<SendAnswer | null>[] {
     const holds = this.deps.holds;
     if (holds === undefined) return [];
@@ -4631,7 +4638,10 @@ export class SendProtocol {
       const probe = probeCharOf(profile === null ? null : { profile });
       const box = read === undefined ? null : (boxOf?.(paneId) ?? null);
       const residue = read !== undefined && box !== null && read.turn === "idle" && read.modal === "none" && read.composer === "draft" ? probeResidue(box, probe) : 0;
-      const surface: Surface | undefined = read === undefined || residue === 0 ? read : { ...read, composer: "empty" };
+      // An empty box in shell mode is a draft to a held message (collie-rwq): it waits until the box is out of it.
+      const shell = read?.composer === "empty" || residue > 0 ? shellModeOf?.(paneId) === true && !asksForShell(next.text) : false;
+      const composer = shell ? "draft" : "empty";
+      const surface: Surface | undefined = read === undefined || (residue === 0 && !shell) ? read : { ...read, composer };
       const unseen = residue === 0 && this.pendingOn(paneId) > 0;
       // What holds each held request now, as this poll reads it: a turn, something open at the box, or a
       // draft. A cause written at hold time goes stale (a /plan held for a turn showed `turn_running` on an
@@ -5528,7 +5538,7 @@ export class SendProtocol {
         this.leftTyped.delete(key);
         return;
       }
-      this.leftTyped.set(key, { generation: state.generation, text: sendLines(state.request.text).join("\n"), at: this.now() });
+      this.leftTyped.set(key, { generation: state.generation, text: sendLines(state.request.text).join("\n"), shell: shellOf(state.lastRead), at: this.now() });
       return;
     }
     if (outcome !== "refused" && outcome !== "held") this.leftTyped.delete(key);
@@ -5566,6 +5576,10 @@ export class SendProtocol {
     const left = this.leftTyped.get(state.lockKey) ?? this.leftInStore(state);
     if (left === null || left.generation !== state.generation || left.text !== lines.join("\n")) return false;
     if (this.now() - left.at > LEFT_TYPED_MS) return false;
+    // The same words, but Enter would now do something else with them (collie-rwq): a draft like any other.
+    // A shell command on a harness that draws no mark for it is known by the mark its own first try left.
+    const asLeft = asksForShell(request.text) && left.shell !== null && left.shell === shellOf(s0);
+    if (!asLeft && !shellFits(request.text, s0)) return false;
     if (state.command) return commandBoxMatches(boxText(frame), "", lines, collapseOf(state.match));
     const whole = this.deps.mux.pasteBlock !== undefined ? wholePaste(state.match, lines, this.deps.imageFile) : uploadAlone(state.match, lines, this.deps.imageFile);
     return boxHolds(frame, "", whole?.lines ?? lines, collapseOf(state.match), whole) === "all";
@@ -5593,7 +5607,7 @@ export class SendProtocol {
     const { outcome, reason } = last.receipt!;
     const typed = outcome === "typed_not_submitted" || (outcome === "unknown" && reason === "crash" && last.submitSentAt === undefined);
     if (!typed || last.textHash !== this.deps.store.hashText(state.request.text)) return null;
-    return { generation: last.paneGeneration, text: sendLines(state.request.text).join("\n"), at: last.acceptedAt };
+    return { generation: last.paneGeneration, text: sendLines(state.request.text).join("\n"), shell: null, at: last.acceptedAt };
   }
 
   /**
@@ -5913,6 +5927,8 @@ export class SendProtocol {
         if (boxText(frame).length > 0) clearLength(s0, frame, null);
         // The box would end up holding one of the notice's keys alone, which answers the notice.
         if (this.answersNotice(state, s0)) throw noticeRefusal(s0);
+        // A person's Replace takes the box out of shell mode, below. A held one goes out with nobody looking: it asks.
+        if (state.released === true) this.gateShellMode(state, s0);
         // S0 ends with its two reads. The box is emptied after the probe, below.
         this.lap(state, "s0");
         break;
@@ -5922,11 +5938,13 @@ export class SendProtocol {
         // Add to it on a box the person emptied since the phone saw its draft: the key would stand
         // alone in the box, and the notice would take it.
         if (boxText(frame).trim().length === 0 && this.answersNotice(state, s0)) throw noticeRefusal(s0);
+        this.gateShellMode(state, s0);
         break;
       }
       case "send":
       case "command":
         this.gateSend(state, s0);
+        this.gateShellMode(state, s0);
         if (request.when === "steer") this.gateSteer(state, s0);
         break;
       case "prepare":
@@ -5982,6 +6000,17 @@ export class SendProtocol {
       state.marks.s0 = s0;
       this.lap(state, "clear");
     }
+    if (request.mode === "replace" && shellOf(s0) === true) {
+      s0 = await this.leaveShellMode(state);
+      state.marks.s0 = s0;
+      this.lap(state, "clear");
+    }
+    // Someone turned the box to shell mode while the probe was read: nothing is typed (collie-rwq).
+    const before = state.lastRead;
+    if (before !== null && !asksForShell(request.text) && shellOf(before) === true && shellOf(s0) === false) {
+      state.queued = false;
+      throw draftRefusal(state, before);
+    }
 
     if (!state.command && !state.noticeKey) {
       // A lone upload path is one paste on every multiplexer (the write per line), so the harness may attach it there too (uploadAlone).
@@ -6012,6 +6041,11 @@ export class SendProtocol {
     state.marks.s1 = s1;
     this.lapS1(state);
     this.checkGeneration(state, "typed_not_submitted");
+    // The last look before Enter: the box is in the mode S0 read, unless the text itself opens a shell line.
+    const [modeThen, modeNow] = [shellOf(s0), shellOf(s1)];
+    if (!asksForShell(request.text) && modeThen !== null && modeNow !== null && modeThen !== modeNow) {
+      throw new Ended("typed_not_submitted", "changed", sawNote(s1, { framed: true, rowsHash: s1.rowsHash, detail: SHELL_MODE_MOVED }));
+    }
 
     // A steer whose turn ended while the text went in goes as the plain send S0's read put it on: a
     // steer is never held, and the keys of the queued path are what a plain send presses there.
@@ -6470,6 +6504,32 @@ export class SendProtocol {
   }
 
   /**
+   * An empty box in shell mode is not free (collie-rwq): whatever is typed there runs as a shell command, and
+   * the box holds no text to say so. The request ends as at any draft, with the mark as the quote. A text that
+   * itself opens with `!` is the person's own shell command and goes in as before.
+   */
+  private gateShellMode(state: RunState, s0: Snap): void {
+    if (s0.frame === null || boxText(s0.frame).trim().length > 0 || shellOf(s0) !== true || asksForShell(state.request.text)) return;
+    state.queued = false;
+    throw draftRefusal(state, s0);
+  }
+
+  /**
+   * A Replace takes the emptied box out of shell mode: one clear key, which on an empty box deletes the mark,
+   * then reads until the mark is gone. A box that keeps it is offered again as it stands, with nothing typed.
+   */
+  private async leaveShellMode(state: RunState): Promise<Snap> {
+    this.stretch(state, BOUNDS.probe.ms);
+    await this.keysThroughGate(state, [(state.match?.profile.keys.clear ?? GENERIC_CLEAR).key], "refused");
+    const left = await this.poll(state, "clear", { reads: BOUNDS.probe.reads, ms: BOUNDS.probe.ms }, (snap) =>
+      snap.frame !== null && snap.surface.modal === "none" && boxText(snap.frame).length === 0 && shellOf(snap) === false ? "pass" : "wait",
+    );
+    if (left.snap === null) throw this.noRead(state);
+    if (left.verdict !== "pass") throw draftRefusal(state, left.snap);
+    return left.snap;
+  }
+
+  /**
    * The blind road's menu sign on `snap`, by the pane's foreground ({@link SendDeps.paneForeground}):
    * none on a shell; on a program or an unknown foreground the anchored sign, or the whole window when
    * `agentRows` (blindRoadSign: a profile's frame, cue or footer shows, so a full-screen program draws there).
@@ -6654,7 +6714,7 @@ export class SendProtocol {
     const box = boxText(frame);
     if (box.length === 0 || this.residueOf(state, s0) > 0) return;
     const seen = request.rowsHash;
-    if (seen !== undefined && (seen === s0.rowsHash || this.issued.get(seen)?.draft === shortHash(box))) return;
+    if (seen !== undefined && (seen === s0.rowsHash || this.issued.get(seen)?.draft === draftName(s0))) return;
     throw draftRefusal(state, s0);
   }
 
@@ -6785,7 +6845,9 @@ export class SendProtocol {
   private typedBox(state: RunState, s0: Snap, holds: (frame: Frame) => boolean, lines: readonly string[]): Located | null {
     const { surface, frame } = s0;
     if (frame !== null) {
-      if (holds(this.draftFrame(state, s0))) return null;
+      // A Submit of words that turned into a shell line, or out of one, is a Submit of another text: only the
+      // rows the person saw let it go (collie-rwq).
+      if (holds(this.draftFrame(state, s0)) && (state.request.mode !== "submit" || shellFits(state.request.text, s0))) return null;
       state.heldOther = true;
     }
     if (frame === null && !takesManualSend(surface) && !isFree(surface)) throw new Ended("refused", "not_free", { surface, detail: "The input box is not free." });
@@ -7124,7 +7186,7 @@ export class SendProtocol {
       looseHash: shortHash(checked.slice(frame === null ? win.first : Math.max(win.first, Math.min(frame.top, win.end)), win.end).map(looseRow).join("\n")),
       clockHash: shortHash(clockRows(checked.slice(win.first, win.end), frame, win.first).join("\n")),
     };
-    this.noteIssued(read.rowsHash, { loose: read.looseHash, clock: read.clockHash, draft: frame === null ? null : shortHash(boxText(frame)) });
+    this.noteIssued(read.rowsHash, { loose: read.looseHash, clock: read.clockHash, draft: draftName(read) });
     const snap = secretView(state.request.text, suggestionTailView(state.ghost, state.request.text, ghostView(state.ghost, read)));
     state.previousRead = state.lastRead;
     state.lastRead = snap;
@@ -8312,7 +8374,9 @@ function draftRefusal(state: RunState, s0: Snap): Ended {
   const framed = s0.frame !== null;
   // A Replace whose text is a command answers a command's offer, which has no Add to it.
   const command = draftCommand(state.request, state.match) || (state.request.mode === "replace" && state.command);
-  const offers = offersFor("refused", "draft_present", framed, command);
+  const all = offersFor("refused", "draft_present", framed, command);
+  // An empty box in shell mode has no text to add to.
+  const offers = s0.frame !== null && shellOf(s0) === true && boxText(s0.frame).length === 0 ? all.filter((offer) => offer !== "append") : all;
   // The rows hash binds Add to it and Replace to this draft (ADR 0166, offerDraftSeen), and the draft's
   // text from the same read lets the phone show what Replace would delete.
   const note: EndNote = { surface: s0.surface, framed, rowsHash: s0.rowsHash, offers, detail: "The box already holds a draft." };
@@ -8327,8 +8391,25 @@ function draftRefusal(state: RunState, s0: Snap): Ended {
 /** The most characters (code points) of a draft an offer carries ({@link draftShown}). */
 export const DRAFT_TEXT_MAX = 2000;
 
-/** A prompt row in shell mode: a bare `!` stands where the prompt mark was (Claude Code, Cursor). */
-const SHELL_MARK = /^\s*!(?=\s|$)/u;
+/** Whether the box of a read is in shell mode ({@link shellMode}); null with no read, or one that cannot say. */
+function shellOf(snap: Snap | null): boolean | null {
+  return snap === null ? null : shellMode(snap.texts, snap.frame);
+}
+
+/**
+ * Whether Enter would do with the box what `text` asks for: run a text that opens with `!` as a shell command,
+ * by the box's mark or by a `!` still in its text, and send any other text as a message. A read that cannot
+ * say is left to the other rules.
+ */
+function shellFits(text: string, snap: Snap): boolean {
+  const shell = shellOf(snap);
+  return shell === null || snap.frame === null || (shell || asksForShell(boxText(snap.frame))) === asksForShell(text);
+}
+
+/** The name of the draft a read shows, for an offer's yes: the box's text and its shell mark. Null with no box. */
+function draftName(snap: Snap): string | null {
+  return snap.frame === null ? null : shortHash(`${shellOf(snap) === true ? "! " : ""}${boxText(snap.frame)}`);
+}
 
 /**
  * The draft as the offer shows it (ADR 0166): the box's own text in this read, as Add to it would go after
@@ -8337,9 +8418,9 @@ const SHELL_MARK = /^\s*!(?=\s|$)/u;
  * compares them; Collie's own probe characters come out here. Its first {@link DRAFT_TEXT_MAX}
  * characters at most, so the start of the draft shows. Null where the read does not hold the whole text
  * (a box at its scroll height shows only a slice), on a sign-in field (its content is never sent), and on
- * an empty box. The route masks it like every other text it sends (`maskedAnswer`).
+ * an empty box that is not in shell mode. The route masks it like every other text it sends (`maskedAnswer`).
  *
- * A box in shell mode keeps its `!` ({@link SHELL_MARK}). There the mark says what Enter does: the phone
+ * A box in shell mode keeps its `!` ({@link shellMode}), alone when the box is empty. There the mark says what Enter does: the phone
  * submits a draft that holds the very text of a send (web/src/lib/same-draft.ts), and a message must not
  * match a shell command it only looks like (2026-12-23).
  */
@@ -8348,8 +8429,8 @@ function draftShown(snap: Snap, probe: string): { readonly text: string; readonl
   if (frame === null || frame.placeholder || frame.scrolled === true) return null;
   if (frame.secret !== undefined || snap.surface.field === "secret") return null;
   const words = boxText(frame).split(probe).join("").trim();
-  if (words.length === 0) return null;
-  const text = SHELL_MARK.test(snap.texts[frame.interior.prompt] ?? "") && !words.startsWith("!") ? `! ${words}` : words;
+  const text = shellOf(snap) === true ? `! ${words}`.trim() : words;
+  if (text.length === 0) return null;
   const points = [...text];
   if (points.length <= DRAFT_TEXT_MAX) return { text, cut: false };
   return { text: points.slice(0, DRAFT_TEXT_MAX).join(""), cut: true };

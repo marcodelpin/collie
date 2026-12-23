@@ -43,7 +43,7 @@ afterEach(() => {
 const WAITS = t("composer.protocol.notDrawingRetry");
 const GAVE_UP = t("composer.protocol.notDrawing");
 
-type End = "frozen" | "sent" | "busy" | "unknown" | "lost" | "frozenOther";
+type End = "shell" | "frozen" | "sent" | "busy" | "unknown" | "lost" | "frozenOther";
 
 /** The bridge: each request gets the next end (the last one repeats). `hold` keeps answers back until released. */
 function fakeBridge(ends: End[]) {
@@ -61,6 +61,7 @@ function fakeBridge(ends: End[]) {
       if (end === "lost") return HttpResponse.json({ error: "boom" }, { status: 500 });
       if (end === "frozen") return HttpResponse.json({ ...sendAnswer(body.id, "refused", "probe_failed", { offers: ["keys"], detail: "English words of the bridge" }), cause: "not_drawing" });
       if (end === "frozenOther") return HttpResponse.json({ ...sendAnswer(body.id, "refused", "probe_failed", { offers: ["keys"] }), cause: "late_keys" });
+      if (end === "shell") return HttpResponse.json({ ...sendAnswer(body.id, "refused", "draft_present", { offers: ["replace", "cancel"] }), rowsHash: "h1", draftText: "!" });
       if (end === "busy") return HttpResponse.json(sendAnswer(body.id, "refused", "busy", { offers: ["keys"] }));
       if (end === "unknown") return HttpResponse.json(sendAnswer(body.id, "unknown", "no_evidence", { offers: ["keys"] }));
       return HttpResponse.json(sendAnswer(body.id, "sent"));
@@ -132,6 +133,23 @@ async function nothingMore(posts: readonly unknown[], count: number) {
 }
 
 describe("a plain send to an agent that does not draw yet", () => {
+  it("stops and asks when somebody turned the agent's box to shell mode meanwhile, and Replace sends the message", async () => {
+    const user = person();
+    const { posts, landed } = fakeBridge(["frozen", "shell", "sent"]);
+    mount();
+    await sendIntoFrozen(user);
+    await pass(AUTO_SEND_GAP_MS);
+    const modal = await screen.findByTestId("send-offer-modal");
+    expect(modal).toHaveTextContent(t("composer.protocol.draftSheet.shellMode"));
+    expect(modal.querySelector("[data-slot='offer-draft'] blockquote")).toHaveTextContent(/^!$/u);
+    expect(screen.queryByRole("button", { name: /^Add to it/u })).toBeNull();
+    await nothingMore(posts, 2);
+    expect(landed).toEqual([]);
+    await user.click(screen.getByRole("button", { name: /^Replace/u }));
+    await waitFor(() => expect(landed).toEqual(["carry on"]));
+    expect(posts.at(-1)).toMatchObject({ mode: "replace", rowsHash: "h1" });
+  });
+
   it("goes again by itself under a new id each time, and lands once", async () => {
     const user = person();
     const bridge = fakeBridge(["frozen", "frozen", "frozen", "sent"]);

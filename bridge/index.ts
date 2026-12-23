@@ -2392,6 +2392,7 @@ const makeSession: SessionFactory = (name, endpoint, isPrimary) => {
           (paneId) => surface.surfaceOf(paneId),
           (paneId) => surface.boxOf(paneId)?.box ?? null,
           (paneId) => surface.boxOf(paneId)?.plain === true,
+          (paneId) => surface.boxOf(paneId)?.shell === true,
         );
       });
     });

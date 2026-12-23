@@ -626,6 +626,7 @@ export const pt: Dictionary = {
   "composer.protocol.cancel": "Cancelar",
   "composer.protocol.draftSheet.title": "A caixa já contém um rascunho",
   "composer.protocol.draftSheet.quoteLabel": "Na caixa do agente",
+  "composer.protocol.draftSheet.shellMode": "A caixa está no modo shell (!): o texto ali é executado como comando de shell. Substituir sai do modo shell e envia a sua mensagem.",
   "composer.protocol.draftSheet.appendHint": "Sua mensagem vai depois do rascunho. Os dois são enviados como uma só mensagem.",
   "composer.protocol.draftSheet.replaceHint": "O rascunho é excluído. Só a sua mensagem é enviada.",
   "composer.protocol.draftSheet.cancelHint": "Nada é enviado. Sua mensagem fica aqui.",
