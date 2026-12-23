@@ -23,6 +23,11 @@ Running a crew? Update the lead first; members follow on their own. Details:
 
 ## [Unreleased]
 
+### Fixed
+
+- **Claude Code commands run by their other name too.** Claude Code gives some commands two names and lists them as one, such as `/changelog (release-notes)`. Collie took the listed name for another command and left your text in the box without sending it. Either name now runs from the phone.
+- **A Claude Code list that fills a tall terminal has its buttons.** The version picker of `/release-notes` takes the whole screen, and on a terminal of more than about 60 rows Collie did not see where it began, so the phone showed no buttons for it.
+
 ## [1.33.3] - 2026-12-22
 
 ### Added

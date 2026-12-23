@@ -254,11 +254,12 @@ describe("detectMenuRegion — the `▔` modal edge of Claude Code 2.1.283", () 
     }
   });
 
-  it("looks no further than 60 rows for the edge", () => {
+  // 60 rows until 2026-12-23: the `/changelog` picker on a pane of 71 rows was past it (tall-list.test.ts).
+  it("looks no further than 200 rows for the edge", () => {
     const at = (n: number) =>
       detectMenu(lines([EDGE, "   Tall list", ...Array.from({ length: n - 2 }, (_, i) => `     item ${i}`), TWO_HINTS].join("\n")));
-    expect(at(60)?.title).toBe("Tall list");
-    expect(at(61)).toBeNull();
+    expect(at(200)?.title).toBe("Tall list");
+    expect(at(201)).toBeNull();
   });
 
   it("a `─` rule inside the window is nearer than the edge, and wins", () => {

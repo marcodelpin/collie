@@ -39,9 +39,11 @@ export const REGION_SCAN_WINDOW = 30;
  *  the menu grammar found no top and the phone showed the unread-dialog card. */
 export const BORDER_SCAN_WINDOW = 60;
 
-/** How far above the footer a MODAL EDGE may open the region: the 60-row tail bound the input-box
- *  locator also uses (MAX_TAIL_LINES in chrome.ts). The `/hooks` list puts its edge 37 rows up. */
-export const MODAL_EDGE_WINDOW = 60;
+/** How far above the footer a MODAL EDGE may open the region. The edge spans the pane and nothing under it is
+ *  wider, so it needs no near bound, and a list that fills its pane puts it a whole screen up: the `/changelog`
+ *  picker of Claude Code 2.1.357 on a pane of 71 rows (2026-12-23) stood past the 60 rows this once was, and the
+ *  phone drew no buttons. A bound all the same, for a pane read with its scrollback. */
+export const MODAL_EDGE_WINDOW = 200;
 
 // A modal edge, in two shapes.
 //   * `▔` from column 0, optionally one label spliced in, closed by `▔` again.
@@ -92,8 +94,7 @@ export type RegionTopKind = "edge" | "rule" | "stop";
  *  - `edge`: a modal edge (isModalEdge), anywhere inside MODAL_EDGE_WINDOW;
  *  - `rule`: a rule or box border inside REGION_SCAN_WINDOW (the rule the scan always took), or a U+2500 box
  *    border (`isBoxBorder`) inside BORDER_SCAN_WINDOW;
- *  - `stop`: a U+2500 box border past BORDER_SCAN_WINDOW, which ends the search with no top (a caller that
- *    bounds its loop by MODAL_EDGE_WINDOW, the same 60, never reaches it);
+ *  - `stop`: a U+2500 box border past BORDER_SCAN_WINDOW, which ends the search with no top;
  *  - null: keep scanning, a dashed frame row (DASHED_FRAME_ROW) included.
  * The caller bounds its loop by MODAL_EDGE_WINDOW. Callers with rows of their own to step over (the
  * Effort slider's marker and track rows) test those first, then ask this.
