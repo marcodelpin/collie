@@ -23,23 +23,18 @@ Running a crew? Update the lead first; members follow on their own. Details:
 
 ## [Unreleased]
 
-### Changed
-
-- **The Restart mark waits until you can close the session.** A session that runs an older Claude Code says Restart on its row. It said so also in the middle of work, when closing the session would have lost that work. The mark now shows only when the agent has finished its turn and nothing it started is still running: no subagent, no background command, and no other work the agent says it waits for.
-- **Collie waits longer for an agent that is slow to draw.** An agent that sat idle for a while on a busy machine can need some seconds before it shows a key press. Collie types one test character before every message, and it used to give up after about four seconds without seeing it. It now waits about eight, so more messages go out on the first tap, also to a machine in your crew.
-- **A message tries again by itself while the agent is not drawing.** An agent on a busy machine can stop updating its screen for a minute or more. Collie then typed nothing, gave your words back, and you had to keep tapping Send. It now says that the agent is not drawing yet and sends the same message again by itself every few seconds, for up to about a minute and a half. It stops when the message goes in, when anything else happens, or when you change the text, tap Send, close the notice or leave the session. Your message goes in at most once.
-
-### Fixed
-
-- **A message that could not go out no longer leaves a stray character to be sent.** When the agent showed nothing for a while, Collie gave up but its test character was still on its way to the message box. If you then pressed Enter on the Keys pad, the agent got that single character as your message. Collie now deletes the character right after it, so the box is empty when the agent wakes up, and it says that the agent is not drawing yet.
-- **The Restart mark stays right after Claude Code restarts itself.** Claude Code can start itself again inside the same session, for example when you change how it draws the screen. Collie then lost sight of it: the Restart mark went away for good, or an old one stayed for up to a minute. The mark now follows the version that really runs.
-
 ## [1.33.3] - 2026-12-22
 
 ### Added
 
 - **Every page of a Claude Code form with several questions has its card.** On Claude Code 2.1.353 a question that fits on one line, a question with several choices to tick and the last page with your answers now show their own cards, with Next, Back, Submit and a field for your own answer. The cards appear only when Collie can read the whole form for certain: all the question names in one row, the current one highlighted and the key hints on one line. On any other screen nothing changes, and you answer in Keys. Three cases to know: if two questions with ticks have the same text and the same choices, a tap just after you change question can tick the other one; an own answer that breaks across two lines in the middle of a word is written but not sent; a tap on a tick while the pointer stands on Next does nothing. Look at the last page before you submit. Nothing to turn on. ([f5d84dd](https://github.com/marcodelpin/collie/commit/f5d84dd), [e0283be](https://github.com/marcodelpin/collie/commit/e0283be), [3f9b562](https://github.com/marcodelpin/collie/commit/3f9b562))
 - **A session shows when it needs a restart to update Claude Code.** Claude Code updates itself on the machine, but a session that is already open keeps the old version until you restart it. Its row now says Restart, and its own page says which version a restart brings, for example Restart for 2.1.357. It is only information: Collie sends no notification and restarts nothing. It works for a native install of Claude Code on Linux, on every machine of a crew that runs this version; anywhere else no mark shows.
+
+### Changed
+
+- **The Restart mark waits until you can close the session.** A session that runs an older Claude Code says Restart on its row. It said so also in the middle of work, when closing the session would have lost that work. The mark now shows only when the agent has finished its turn and nothing it started is still running: no subagent, no background command, and no other work the agent says it waits for.
+- **Collie waits longer for an agent that is slow to draw.** An agent that sat idle for a while on a busy machine can need some seconds before it shows a key press. Collie types one test character before every message, and it used to give up after about four seconds without seeing it. It now waits about eight, so more messages go out on the first tap, also to a machine in your crew.
+- **A message tries again by itself while the agent is not drawing.** An agent on a busy machine can stop updating its screen for a minute or more. Collie then typed nothing, gave your words back, and you had to keep tapping Send. It now says that the agent is not drawing yet and sends the same message again by itself every few seconds, for up to about a minute and a half. It stops when the message goes in, when anything else happens, or when you change the text, tap Send, close the notice or leave the session. Your message goes in at most once.
 
 ### Fixed
 
@@ -55,6 +50,9 @@ Running a crew? Update the lead first; members follow on their own. Details:
 - **A note you take over from the terminal is sent once.** Take over copies the text that waits in the agent's box to your phone, and the box keeps its own copy. Sending it then asked what to do with the draft, and Add to it sent the same note twice. Collie now sees that the two are the same and sends the one in the box. If you added words after it, it offers Replace and no longer Add to it.
 - **Claude Code commands run by their other name too.** Claude Code gives some commands two names and lists them as one, such as `/changelog (release-notes)`. Collie took the listed name for another command and left your text in the box without sending it. Either name now runs from the phone.
 - **A Claude Code list that fills a tall terminal has its buttons.** The version picker of `/release-notes` takes the whole screen, and on a terminal of more than about 60 rows Collie did not see where it began, so the phone showed no buttons for it.
+- **A message that could not go out no longer leaves a stray character to be sent.** When the agent showed nothing for a while, Collie gave up but its test character was still on its way to the message box. If you then pressed Enter on the Keys pad, the agent got that single character as your message. Collie now deletes the character right after it, so the box is empty when the agent wakes up, and it says that the agent is not drawing yet.
+- **The Restart mark stays right after Claude Code restarts itself.** Claude Code can start itself again inside the same session, for example when you change how it draws the screen. Collie then lost sight of it: the Restart mark went away for good, or an old one stayed for up to a minute. The mark now follows the version that really runs.
+- **A lost answer no longer sends a taken-over note twice.** When the text you send already waits in the agent's box, Collie submits the box as it is. If the answer to that got lost, for example on a change of network, the next tap on Send could send the words again. It now asks for the same request again.
 
 ## [1.33.2] - 2026-12-21
 
