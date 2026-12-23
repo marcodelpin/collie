@@ -23,6 +23,10 @@ Running a crew? Update the lead first; members follow on their own. Details:
 
 ## [Unreleased]
 
+### Added
+
+- **A session shows when it needs a restart to update Claude Code.** Claude Code updates itself on the machine, but a session that is already open keeps the old version until you restart it. Its row now says Restart, and its own page says which version a restart brings, for example Restart for 2.1.357. It is only information: Collie sends no notification and restarts nothing. It works for a native install of Claude Code on Linux, on every machine of a crew that runs this version; anywhere else no mark shows.
+
 ## [1.33.3] - 2026-12-22
 
 ### Added
