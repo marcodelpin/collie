@@ -591,6 +591,8 @@ export const fr: Dictionary = {
   "composer.protocol.agentBusy": "L'agent travaille et ne prend pas de message pour le moment. Arrêtez le tour, ou renvoyez quand il se termine.",
   "composer.protocol.bound": "L'écran n'est pas resté immobile assez longtemps pour être lu. Rien n'a été saisi. Réessayez.",
   "composer.protocol.probeFailed": "La touche de test de Collie n'est pas arrivée dans la zone de saisie, donc rien n'a été tapé. Attendez un instant, puis renvoyez.",
+  "composer.protocol.notDrawing": "L'agent n'actualise pas encore son écran, donc rien n'a été tapé. Attendez un instant, puis renvoyez.",
+  "composer.protocol.notDrawingRetry": "L'agent n'actualise pas encore son écran, donc rien n'a été tapé. Collie va réessayer tout seul.",
   "composer.protocol.reservedLead": "Un texte qui commence par / ! ou @ est une commande ou un fichier pour l'agent, donc rien n'a été tapé. Changez le début du texte, puis envoyez-le.",
   "composer.protocol.moved": "L'écran a changé. Vérifiez le volet, puis renvoyez.",
   "composer.protocol.paneGone": "Ce volet n'existe plus, donc rien n'a été tapé. Votre brouillon reste ici. Revenez en arrière et choisissez un autre volet.",

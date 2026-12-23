@@ -151,6 +151,12 @@ describe("readSend", () => {
     expect(readSend(readSendReply(body)!)).toMatchObject({ clear: false, note: "probeFailed", offers: [], detail });
   });
 
+  it("a probe_failed with the not-drawing cause has its own sentence and hides the bridge's English line", () => {
+    const body: JsonObject = { receipt: { outcome: "refused", reason: "probe_failed" }, offers: ["keys"], cause: "not_drawing", detail: "The agent is not drawing yet." };
+    expect(readSendReply(body)!.cause).toBe("not_drawing");
+    expect(readSend(readSendReply(body)!)).toMatchObject({ clear: false, note: "notDrawing", offers: [], detail: null, step: "sendAgain" });
+  });
+
   it("a Surface carries staleFrame only as true", () => {
     expect(readSurface({ revision: 3, turn: "idle", modal: "none", composer: "draft", staleFrame: true })).toEqual({ revision: 3, turn: "idle", modal: "none", composer: "draft", staleFrame: true });
     expect(readSurface({ revision: 3, turn: "idle", modal: "none", composer: "draft", staleFrame: "yes" })).toEqual({ revision: 3, turn: "idle", modal: "none", composer: "draft" });

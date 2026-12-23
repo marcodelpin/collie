@@ -589,6 +589,8 @@ export const tr: Dictionary = {
   "composer.protocol.agentBusy": "Ajan çalışıyor ve şu an mesaj almıyor. Turu durdurun veya tur bitince tekrar gönderin.",
   "composer.protocol.bound": "Ekran okunacak kadar uzun süre sabit durmadı. Hiçbir şey yazılmadı. Tekrar deneyin.",
   "composer.protocol.probeFailed": "Collie'nin deneme tuşu giriş kutusuna ulaşmadı, bu yüzden hiçbir şey yazılmadı. Biraz bekleyin, sonra tekrar gönderin.",
+  "composer.protocol.notDrawing": "Ajan ekranını henüz güncellemiyor, bu yüzden hiçbir şey yazılmadı. Biraz bekleyin, sonra tekrar gönderin.",
+  "composer.protocol.notDrawingRetry": "Ajan ekranını henüz güncellemiyor, bu yüzden hiçbir şey yazılmadı. Collie kendiliğinden yeniden deneyecek.",
   "composer.protocol.reservedLead": "/ ! veya @ ile başlayan bir metin ajana bir komut veya dosya sayılır, bu yüzden hiçbir şey yazılmadı. Metnin başını değiştirin, sonra gönderin.",
   "composer.protocol.moved": "Ekran değişti. Bölmeyi kontrol et, sonra yeniden gönder.",
   "composer.protocol.paneGone": "Bu bölme artık yok, bu yüzden hiçbir şey yazılmadı. Taslağınız burada kalır. Geri dönüp başka bir bölme seçin.",

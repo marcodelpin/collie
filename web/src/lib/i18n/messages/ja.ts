@@ -636,6 +636,8 @@ export const ja: Dictionary = {
   "composer.protocol.agentBusy": "エージェントは処理中で、いまはメッセージを受け付けません。ターンを停止するか、終わってからもう一度送信してください。",
   "composer.protocol.bound": "読み取りに必要な時間、画面が静止しませんでした。何も入力されませんでした。やり直してください。",
   "composer.protocol.probeFailed": "Collie のテスト用キーが入力欄に入らなかったため、何も入力されていません。少し待ってから、もう一度送信してください。",
+  "composer.protocol.notDrawing": "エージェントがまだ画面を更新していないため、何も入力されていません。少し待ってから、もう一度送信してください。",
+  "composer.protocol.notDrawingRetry": "エージェントがまだ画面を更新していないため、何も入力されていません。Collie が自動でもう一度試します。",
   "composer.protocol.reservedLead": "/、! または @ で始まるテキストは、エージェントにとってコマンドかファイルのため、何も入力されていません。テキストの先頭を変えてから送信してください。",
   "composer.protocol.moved": "画面が変わりました。ペインを確認してから再送してください。",
   "composer.protocol.paneGone": "このペインはなくなったため、何も入力されていません。下書きはここに残っています。戻って、別のペインを選んでください。",

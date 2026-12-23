@@ -703,6 +703,8 @@ export const en = {
   "composer.protocol.agentBusy": "The agent is working and does not take a message now. Stop the turn, or send again when it ends.",
   "composer.protocol.bound": "The screen did not hold still long enough to read. Nothing was typed. Try again.",
   "composer.protocol.probeFailed": "Collie's test key did not land in the input box, so nothing was typed. Wait a moment, then send again.",
+  "composer.protocol.notDrawing": "The agent is not drawing yet, so nothing was typed. Wait a moment, then send again.",
+  "composer.protocol.notDrawingRetry": "The agent is not drawing yet, so nothing was typed. Collie will try again by itself.",
   "composer.protocol.reservedLead": "A text that starts with / ! or @ is a command or a file to the agent, so nothing was typed. Change the start of the text, then send it.",
   "composer.protocol.moved": "The screen changed. Check the pane, then send again.",
   "composer.protocol.paneGone": "This pane is gone, so nothing was typed. Your draft stays here. Go back and pick another pane.",

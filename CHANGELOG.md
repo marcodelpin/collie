@@ -27,6 +27,7 @@ Running a crew? Update the lead first; members follow on their own. Details:
 
 - **The Restart mark waits until you can close the session.** A session that runs an older Claude Code says Restart on its row. It said so also in the middle of work, when closing the session would have lost that work. The mark now shows only when the agent has finished its turn and nothing it started is still running: no subagent, no background command, and no other work the agent says it waits for.
 - **Collie waits longer for an agent that is slow to draw.** An agent that sat idle for a while on a busy machine can need some seconds before it shows a key press. Collie types one test character before every message, and it used to give up after about four seconds without seeing it. It now waits about eight, so more messages go out on the first tap, also to a machine in your crew.
+- **A message tries again by itself while the agent is not drawing.** An agent on a busy machine can stop updating its screen for a minute or more. Collie then typed nothing, gave your words back, and you had to keep tapping Send. It now says that the agent is not drawing yet and sends the same message again by itself every few seconds, for up to about a minute and a half. It stops when the message goes in, when anything else happens, or when you change the text, tap Send, close the notice or leave the session. Your message goes in at most once.
 
 ### Fixed
 

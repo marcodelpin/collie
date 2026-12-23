@@ -332,6 +332,7 @@ export type SendNote =
   | "notFree"
   | "bound"
   | "probeFailed"
+  | "notDrawing"
   | "reservedLead"
   | "moved"
   | "paneGone"
@@ -592,6 +593,8 @@ function noteAndOffers(reply: SendReply, offers: readonly SendOffer[]): Verdict 
   // A box that did not take the probe, and a second read of the same rows (2026-10-25). A line longer
   // than the plain one says a probe character may remain in the live editor: that has its own sentence.
   if (reply.outcome === "refused" && reply.cause === "stale_screen") return { clear: false, note: reply.detail === null || reply.detail === STALE_SCREEN ? "staleScreen" : "staleScreenProbe", offers };
+  // The agent drew nothing for as long as the bridge looked, and nothing of the message was typed: not a fault of the box.
+  if (reply.outcome === "refused" && reply.cause === "not_drawing") return { clear: false, note: "notDrawing", offers };
   const note = sendNote(reply.outcome, reply.reason);
   // A discard has its own outcome: the box emptied, but nothing went to the agent, so the phone's draft stays.
   // A send queued behind the running turn went out all the same: it clears, and its sentence says it waits.
@@ -715,7 +718,7 @@ const PLAIN_NOT_FREE = "The input box is not free.";
 
 function ownSentence(reply: SendReply): boolean {
   if (reply.outcome !== "refused" || reply.reason === null) return false;
-  if (reply.cause === "stale_screen") return true;
+  if (reply.cause === "stale_screen" || reply.cause === "not_drawing") return true;
   if (reply.cause === "short_pane") return false;
   if (REPEATS_THE_NOTE.has(reply.reason)) return true;
   // A full hold queue names its count under the sentence; only the plain "still running" repeats it.

@@ -654,6 +654,8 @@ export const de: Dictionary = {
   "composer.protocol.agentBusy": "Der Agent arbeitet und nimmt jetzt keine Nachricht an. Stoppe den Durchgang oder sende erneut, wenn er endet.",
   "composer.protocol.bound": "Der Bildschirm stand nicht lange genug still, um ihn zu lesen. Es wurde nichts getippt. Versuche es erneut.",
   "composer.protocol.probeFailed": "Collies Testtaste ist nicht im Eingabefeld angekommen, daher wurde nichts getippt. Warte einen Moment und sende dann erneut.",
+  "composer.protocol.notDrawing": "Der Agent zeichnet seinen Bildschirm noch nicht, daher wurde nichts getippt. Warte einen Moment und sende dann erneut.",
+  "composer.protocol.notDrawingRetry": "Der Agent zeichnet seinen Bildschirm noch nicht, daher wurde nichts getippt. Collie versucht es von selbst noch einmal.",
   "composer.protocol.reservedLead": "Ein Text, der mit / ! oder @ beginnt, ist für den Agenten ein Befehl oder eine Datei, daher wurde nichts getippt. Ändere den Anfang des Textes und sende ihn dann.",
   "composer.protocol.moved": "Der Bildschirm hat sich geändert. Prüfe den Bereich und sende erneut.",
   "composer.protocol.paneGone": "Dieses Pane existiert nicht mehr, daher wurde nichts getippt. Dein Entwurf bleibt hier. Gehe zurück und wähle ein anderes Pane.",

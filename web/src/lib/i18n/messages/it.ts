@@ -593,6 +593,8 @@ export const it: Dictionary = {
   "composer.protocol.agentBusy": "L'agente sta lavorando e ora non accetta messaggi. Arresta il turno, oppure invia di nuovo quando finisce.",
   "composer.protocol.bound": "Lo schermo non è rimasto fermo abbastanza a lungo per la lettura. Non è stato digitato nulla. Riprovi.",
   "composer.protocol.probeFailed": "Il tasto di prova di Collie non è arrivato nella casella di input, quindi non è stato digitato nulla. Aspetta un attimo, poi invia di nuovo.",
+  "composer.protocol.notDrawing": "L'agente non aggiorna ancora lo schermo, quindi non è stato digitato nulla. Aspetta un attimo, poi invia di nuovo.",
+  "composer.protocol.notDrawingRetry": "L'agente non aggiorna ancora lo schermo, quindi non è stato digitato nulla. Collie riproverà da solo.",
   "composer.protocol.reservedLead": "Un testo che inizia con / ! o @ è un comando o un file per l'agente, quindi non è stato digitato nulla. Cambia l'inizio del testo, poi invialo.",
   "composer.protocol.moved": "La schermata è cambiata. Controlla il riquadro, poi invia di nuovo.",
   "composer.protocol.paneGone": "Questo riquadro non esiste più, quindi non è stato digitato nulla. La tua bozza resta qui. Torna indietro e scegli un altro riquadro.",

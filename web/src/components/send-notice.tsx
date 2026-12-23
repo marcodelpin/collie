@@ -21,8 +21,9 @@ export function answerSentence(reading: SendReading): string {
     reading.cap === null
       ? translate(noteKey(reading.note))
       : capSentence(reading.cap, (vars) => translate("composer.protocol.capConfirmPast", vars));
+  // What an agent that draws nothing shows is an old screen, so what Collie saw on it is not told.
   // A draft refusal already says what the screen held, and "The agent is working" already says the turn runs.
-  if (reading.surface === null || reading.note === "draft" || reading.note === "draftCommand" || reading.note === "draftUnseen" || reading.note === "agentBusy") return note;
+  if (reading.surface === null || reading.note === "draft" || reading.note === "draftCommand" || reading.note === "draftUnseen" || reading.note === "agentBusy" || reading.note === "notDrawing") return note;
   // What Collie saw comes first, then the verdict and its next step (M102 spec 02), so the sentence ends
   // on what the person can do.
   return `${translate(`composer.surface.${reading.surface}`)} ${note}`;
@@ -71,7 +72,7 @@ export function stepLabel(step: NextStep | null | undefined): string | null {
 }
 
 /** The answers whose next move is to read the screen before anything else (the spec's "read the screen, then send again"). */
-export const READ_THE_SCREEN: ReadonlySet<SendNote> = new Set<SendNote>(["unknown", "unconfirmed", "capConfirm", "moved", "probeFailed"]);
+export const READ_THE_SCREEN: ReadonlySet<SendNote> = new Set<SendNote>(["unknown", "unconfirmed", "capConfirm", "moved", "probeFailed", "notDrawing"]);
 
 /** A sentence the phone itself raised before the bridge was asked (a link that is down, a dialog that owns the keys). */
 export function phoneRefusal(sentence: string, toCard = false): SendRefusal {

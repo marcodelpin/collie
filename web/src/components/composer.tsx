@@ -90,6 +90,7 @@ import {
   removeMarker,
   uploadLimits,
 } from "@/lib/attachments";
+import { AUTO_SEND_FOR_MS, AUTO_SEND_GAP_MS, type AutoSend } from "@/lib/auto-send";
 import { ctrlPresetsFor } from "@/lib/operator-keys";
 import { useKeyBoard } from "@/lib/key-board-store";
 import { isDestructiveInput } from "@/lib/destructive";
@@ -997,6 +998,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
     // Text typed while a sign-in field is up stays out of the store until the field is emptied, also
     // after the field has gone: it may be a code that was never sent.
     secretDraftRef.current = value !== "" && (secretFieldRef.current || secretDraftRef.current);
+    stopAutoSend(); // a changed text or chip is a new message, and only the person sends it
     setInput(value);
     persistDraft();
     // A draft that changed is no longer the text a send left without an answer: its request id goes.
@@ -1283,13 +1285,40 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
     setShownRefusalKey(key);
     if (key !== null && !offers) setHiddenRefusalKey((hidden) => (hidden === key ? null : hidden));
   }
-  const hideRefusal = () => setHiddenRefusalKey(shownRefusalKey);
+  const hideRefusal = () => {
+    stopAutoSend(); // the notice that says Collie tries again is closed: that is the person's Cancel
+    setHiddenRefusalKey(shownRefusalKey);
+  };
+  // THE SEND THAT TRIES AGAIN BY ITSELF (lib/auto-send.ts): the text waiting for its next try, or null. Whoever takes
+  // it out of here ends it: the timer and the answer of a try in flight both ask first whether it still stands.
+  const autoSendRef = useRef<AutoSend | null>(null);
+  const autoSendAgainRef = useRef<() => void>(() => undefined);
+  /** End the tries, and the notice that promises another one. A try already on its way still gets its one answer. */
+  function stopAutoSend(): void {
+    const auto = autoSendRef.current;
+    if (auto === null) return;
+    autoSendRef.current = null;
+    clearTimeout(auto.timer);
+    dropAutoSendNotice();
+  }
+  function dropAutoSendNotice(): void {
+    if (refusalWordsRef.current === translate("composer.protocol.notDrawingRetry")) setSendRefusal(null);
+  }
+  // The tries belong to the pane on screen: another pane, or no composer at all, ends them.
+  useEffect(
+    () => () => {
+      if (autoSendRef.current !== null) clearTimeout(autoSendRef.current.timer);
+      autoSendRef.current = null;
+    },
+    [scopeId, paneId],
+  );
   // STOP (M68 spec 02): one fresh request id per second tap, the bridge's receipt told in the notice a send's
   // refusal uses. The bridge presses the profile's interrupt key as this person's tap, so nothing is typed
   // and no draft is touched; a refusal says why nothing was pressed. A thrown error that says nothing about
   // the key (a timeout, a dropped link, a body the phone cannot read) is the Stop's `unknown`: the key may
   // have gone in. A refusal that came back as an error (an unknown host) is the status line's.
   async function stopTurn(): Promise<void> {
+    stopAutoSend();
     const requestId = mintRequestId();
     try {
       const receipt = await api.abortPane(paneId, { requestId }, scope);
@@ -2311,6 +2340,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
     const trimmed = value.trim();
     const t = isShell ? value.trimEnd() : trimmed;
     if (!trimmed) return false;
+    stopAutoSend(); // the person sends by hand again
     // A tap that cannot go out says why (M102 spec 11): the quick reply, the palette, the harness pill and the
     // view tap have no spinner of their own. Only the round Send button answers these states by itself.
     const tapWords = refusedTapWords();
@@ -2576,7 +2606,10 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
   // `shown` is the text the person sees as sent when it is not `t`: a tap's words, whose request carries no text.
   // `fromSecret` is true only for the code field's own send: it alone is sent as `secret`, and while the
   // screen asks for a code it alone may go (the M102 review, B, here as the backstop for every caller).
-  async function sendThroughProtocol(t: string, isDraft: boolean, mode: SendMode, rowsHash: string | null, capAck = false, resend?: { oldId: string; shown: string }, when?: SendWhen, view?: SendRequestBody["view"], shown?: string, override = false, fromSecret = false): Promise<boolean> {
+  // `auto` is a try Collie makes by itself (`autoSendAgain`): the text stays in the box, and the notice stays up, until
+  // its answer.
+  async function sendThroughProtocol(t: string, isDraft: boolean, mode: SendMode, rowsHash: string | null, capAck = false, resend?: { oldId: string; shown: string }, when?: SendWhen, view?: SendRequestBody["view"], shown?: string, override = false, fromSecret = false, auto: AutoSend | null = null): Promise<boolean> {
+    if (auto === null) stopAutoSend();
     if (starting) return false;
     const notTheField = secretRefusal(fromSecret);
     if (notTheField !== null) {
@@ -2584,7 +2617,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
       return false;
     }
     setSending(true);
-    setSendRefusal(null);
+    if (auto === null) setSendRefusal(null);
     setPendingUnknown(null); // a new send supersedes the last one's open question (#511)
     setUnknownAnswer(null);
     // What an `unknown` answer would have to be settled against (#511): when this send started,
@@ -2615,7 +2648,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
       const secretHeld = secret && secretIntentRef.current?.where === where ? secretIntentRef.current.intent : null;
       const base: Parameters<typeof sendText>[0] = { paneId, text: t, scope, mode, rowsHash, capAck, resendOf: resend?.oldId, when, held: secret ? secretHeld : loadIntent(scope, paneId), secret, override };
       // The box lets go here, after the stored intent of this text was read for the request (M104).
-      if (isDraft && !secret && resend === undefined && view === undefined && t.trim() !== "" && composeLine(draftAtSend, sentFrom.chips, isShell).trim() === t.trim() && !secretDraftRef.current && noEchoRef.current === null) {
+      if (auto === null && isDraft && !secret && resend === undefined && view === undefined && t.trim() !== "" && composeLine(draftAtSend, sentFrom.chips, isShell).trim() === t.trim() && !secretDraftRef.current && noEchoRef.current === null) {
         calm = startCalm(sentFrom, t, mode, seenUserUuids, sentAt);
       }
       let res = await sendText(view === undefined ? base : { ...base, view });
@@ -2662,9 +2695,17 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
         setSendRefusal(reply.reason === "draft_present" ? { ...words, tone: "neutral" } : words, reply.surface ?? shownSurface, false);
         return false;
       }
+      // The agent draws nothing yet and nothing was typed: a plain send of the box is tried again (lib/auto-send.ts),
+      // while its text stands unchanged in the box it was sent from. ONLY this answer goes on: any other one says the
+      // text went, may have gone, or needs the person.
+      const plain = isDraft && mode === "send" && rowsHash === null && !capAck && resend === undefined && when === undefined && view === undefined && !override && !fromSecret;
+      const stillWanted = auto === null ? calm !== null && mountedRef.current && boxOf(calm) && roomFor(calm) : autoSendRef.current === auto;
+      const until = auto?.until ?? sentAt + AUTO_SEND_FOR_MS;
+      const tryAgain = plain && stillWanted && reply.outcome === "refused" && reply.cause === "not_drawing" && Date.now() + AUTO_SEND_GAP_MS < until;
       // Report a problem (ADR 0123): the answer joins this pane's streak. Plain rules over the outcome and
       // reason (lib/report/trouble.ts); nothing is sent and nothing is retried. This machine's panes only.
-      if (reportOn && reply.outcome !== null) {
+      // A try that Collie follows with another is one send still under way, so it joins no streak.
+      if (reportOn && reply.outcome !== null && !tryAgain) {
         const settledAt = Date.now();
         noteSend(reportKey, paneId, { requestId: res.requestId, outcome: reply.outcome, reason: reply.reason, cap: reply.cap !== null, at: settledAt }, settledAt, scope);
       }
@@ -2693,6 +2734,12 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
       const offers = continuesTakenOver(t, reply, takenOverRef.current) ? reading.offers.filter((offer) => offer !== "append") : reading.offers;
       setProtocolOffer(offered ? { text: t, isDraft, rowsHash: reply.rowsHash, offers, capAck: reading.cap !== null, draft: offerDraft(reply) } : null);
       // The revision the answer read: a Send again that waits for another send turns on once a later read differs.
+      if (tryAgain) {
+        // No other end of a refusal applies: no offer, no card, and the mirror stays where the person reads it.
+        setSendRefusal({ ...readingRefusal(reading), sentence: translate("composer.protocol.notDrawingRetry") }, reply.surface ?? shownSurface);
+        autoSendRef.current = { line: t, until, timer: setTimeout(() => autoSendAgainRef.current(), AUTO_SEND_GAP_MS) };
+        return false;
+      }
       const refusal = { ...readingRefusal(reading), atRevision: (reply.surface ?? shownSurface).revision };
       // A screen Collie cannot read: the pane opens its card, with the person's Keys pad and "Type it
       // anyway", instead of a sentence only (M102 spec 03).
@@ -2733,9 +2780,29 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
       return reading.note === "discarded";
     } finally {
       if (calm !== null) settleCalm(calm, calmEnd, calmRequest, calmIntent);
+      // A try whose answer set up no other one ends the tries, also when it threw: no notice promises a try that never comes.
+      if (auto !== null && autoSendRef.current === auto) stopAutoSend();
       setSending(false);
     }
   }
+  /**
+   * The next try of a text the agent did not draw (lib/auto-send.ts), with a new request id: the last one was answered,
+   * and nothing of it was typed. Where a tap on Send could not send this same text now, the tries end and the notice says
+   * that it did not go.
+   */
+  function autoSendAgain(): void {
+    const auto = autoSendRef.current;
+    if (auto === null) return;
+    const asTapped = composeLine(inputValueRef.current, attachmentsRef.current, isShell).trim() === auto.line.trim();
+    const cannotGo = locked || starting || sending || offlineRef.current || slot === "answer" || secretFieldRef.current || direct.active || overrideHash !== null || agentView !== undefined || walky.aim !== null;
+    if (!asTapped || cannotGo || Date.now() >= auto.until) {
+      stopAutoSend();
+      setSendRefusal({ ...phoneRefusal(translate("composer.protocol.notDrawing")), step: "sendAgain" });
+      return;
+    }
+    void sendThroughProtocol(auto.line, true, "send", null, false, undefined, undefined, undefined, auto.line, false, false, auto);
+  }
+  autoSendAgainRef.current = autoSendAgain;
 
   // Cancel on a held send gives its words back on the road a text that did not go takes (`giveBack`, M104): into
   // the box of the pane they came from when it is empty, else onto that pane's Put back notice, never merged into
@@ -2832,6 +2899,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
   // turn. A destructive line arms "Really send?", and the confirming tap must send what was armed, so
   // `armedWhen` keeps the choice across the two taps (the confirm button calls this with it).
   function onSendClick(when?: SendWhen) {
+    stopAutoSend(); // the person taps: from here the send is theirs
     if (starting) {
       sayTap(translate("newPage.starting"));
       return;

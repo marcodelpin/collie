@@ -637,6 +637,8 @@ export const ko: Dictionary = {
   "composer.protocol.agentBusy": "에이전트가 작업 중이라 지금은 메시지를 받지 않습니다. 턴을 중지하거나 턴이 끝난 뒤 다시 전송하세요.",
   "composer.protocol.bound": "화면이 계속 바뀌어 읽을 수 없었습니다. 아무것도 입력하지 않았습니다. 다시 시도하세요.",
   "composer.protocol.probeFailed": "Collie의 테스트 키가 입력란에 들어가지 않아 아무것도 입력되지 않았습니다. 잠시 기다린 뒤 다시 전송하세요.",
+  "composer.protocol.notDrawing": "에이전트가 아직 화면을 갱신하지 않아 아무것도 입력되지 않았습니다. 잠시 기다린 뒤 다시 전송하세요.",
+  "composer.protocol.notDrawingRetry": "에이전트가 아직 화면을 갱신하지 않아 아무것도 입력되지 않았습니다. Collie가 자동으로 다시 시도합니다.",
   "composer.protocol.reservedLead": "/, ! 또는 @로 시작하는 텍스트는 에이전트에게 명령이나 파일이므로 아무것도 입력되지 않았습니다. 텍스트의 시작 부분을 바꾼 뒤 전송하세요.",
   "composer.protocol.moved": "화면이 바뀌었습니다. 창을 확인한 뒤 다시 보내세요.",
   "composer.protocol.paneGone": "이 창이 사라져서 아무것도 입력되지 않았습니다. 초안은 여기에 남아 있습니다. 뒤로 가서 다른 창을 고르세요.",

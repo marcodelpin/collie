@@ -651,6 +651,8 @@ export const es: Dictionary = {
   "composer.protocol.agentBusy": "El agente está trabajando y no acepta un mensaje ahora. Detén el turno o envía de nuevo cuando termine.",
   "composer.protocol.bound": "La pantalla no se mantuvo quieta el tiempo suficiente para leerla. No se escribió nada. Intente de nuevo.",
   "composer.protocol.probeFailed": "La tecla de prueba de Collie no llegó a la caja de entrada, así que no se escribió nada. Espera un momento y luego envía de nuevo.",
+  "composer.protocol.notDrawing": "El agente aún no actualiza su pantalla, así que no se escribió nada. Espera un momento y luego envía de nuevo.",
+  "composer.protocol.notDrawingRetry": "El agente aún no actualiza su pantalla, así que no se escribió nada. Collie lo intentará de nuevo por sí solo.",
   "composer.protocol.reservedLead": "Un texto que empieza por / ! o @ es un comando o un archivo para el agente, así que no se escribió nada. Cambia el comienzo del texto y envíalo.",
   "composer.protocol.moved": "La pantalla cambió. Revisa el panel y envía de nuevo.",
   "composer.protocol.paneGone": "Este panel ya no existe, así que no se escribió nada. Tu borrador se queda aquí. Vuelve y elige otro panel.",

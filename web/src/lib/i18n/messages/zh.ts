@@ -625,6 +625,8 @@ export const zh: Dictionary = {
   "composer.protocol.agentBusy": "代理正在工作，现在不接收消息。请停止本轮，或在它结束后再次发送。",
   "composer.protocol.bound": "屏幕静止时间不足以完成读取。未键入任何内容。请重试。",
   "composer.protocol.probeFailed": "Collie 的测试按键没有落到输入框中，所以没有输入任何内容。请稍等片刻，然后再次发送。",
+  "composer.protocol.notDrawing": "代理尚未更新屏幕，所以没有输入任何内容。请稍等片刻，然后再次发送。",
+  "composer.protocol.notDrawingRetry": "代理尚未更新屏幕，所以没有输入任何内容。Collie 会自动重试。",
   "composer.protocol.reservedLead": "以 / ! 或 @ 开头的文字，对代理来说是命令或文件，所以没有输入任何内容。请修改文字的开头，然后发送。",
   "composer.protocol.moved": "屏幕已变化。请检查窗格后再次发送。",
   "composer.protocol.paneGone": "此窗格已不存在，所以没有输入任何内容。你的草稿仍保留在这里。请返回并选择另一个窗格。",

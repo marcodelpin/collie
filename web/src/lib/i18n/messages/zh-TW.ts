@@ -624,6 +624,8 @@ export const zhTW: Dictionary = {
   "composer.protocol.agentBusy": "代理正在工作，現在不接收訊息。請停止這一輪，或在它結束後再次傳送。",
   "composer.protocol.bound": "螢幕靜止的時間不足以進行讀取。未輸入任何內容。請重試。",
   "composer.protocol.probeFailed": "Collie 的測試按鍵沒有落到輸入框中，所以沒有輸入任何內容。請稍等片刻，然後再次傳送。",
+  "composer.protocol.notDrawing": "代理尚未更新螢幕，所以沒有輸入任何內容。請稍等片刻，然後再次傳送。",
+  "composer.protocol.notDrawingRetry": "代理尚未更新螢幕，所以沒有輸入任何內容。Collie 會自動重試。",
   "composer.protocol.reservedLead": "以 / ! 或 @ 開頭的文字，對代理來說是命令或檔案，所以沒有輸入任何內容。請修改文字的開頭，然後傳送。",
   "composer.protocol.moved": "畫面已變更。請檢查窗格後再次傳送。",
   "composer.protocol.paneGone": "此窗格已不存在，所以沒有輸入任何內容。你的草稿仍保留在這裡。請返回並選擇另一個窗格。",
