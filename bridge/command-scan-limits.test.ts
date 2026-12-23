@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { discoverAgentSkills } from "./agent-skills.ts";
-import { discoverClaudeCommands, MAX_COMMANDS, MAX_DIR_ENTRIES, MAX_SCAN_OPS, type DiscoveryIo } from "./claude-commands.ts";
+import { discoverClaudeCommands, MAX_COMMANDS, MAX_DIR_ENTRIES, MAX_SCAN_OPS, shareScan, type ClaudeCommand, type DiscoveryIo } from "./claude-commands.ts";
 
 // How many entries of a folder the two command scans list, and what they say when a limit cuts.
 
@@ -103,5 +103,29 @@ describe("a folder of hundreds of skills", () => {
     await discoverAgentSkills("omp", { home: "/h", cwd: null, env: {} }, wideIo(join("/h", ".agents", "skills"), count), (m) => shared.push(m));
     expect(shared).toHaveLength(2);
     expect(shared[0]).toContain(`of its ${String(count)} entries were read`);
+  });
+});
+
+describe("shareScan", () => {
+  const row: ClaudeCommand = { command: "/alpha", description: "", argHint: "" };
+
+  test("opens that arrive during a scan of the same pane share it; another pane and a later open scan again", async () => {
+    let scans = 0;
+    const gate = Promise.withResolvers<ClaudeCommand[]>();
+    const scan = () => {
+      scans += 1;
+      return gate.promise;
+    };
+    const opens = [shareScan("p1", scan), shareScan("p1", scan), shareScan("p1", scan), shareScan("p2", scan)];
+    expect(scans).toBe(2);
+    gate.resolve([row]);
+    expect(await Promise.all(opens)).toEqual([[row], [row], [row], [row]]);
+    await shareScan("p1", scan);
+    expect(scans).toBe(3);
+  });
+
+  test("a scan that fails is not kept", async () => {
+    await expect(shareScan("p1", () => Promise.reject(new Error("disk")))).rejects.toThrow("disk");
+    expect(await shareScan("p1", () => Promise.resolve([row]))).toEqual([row]);
   });
 });

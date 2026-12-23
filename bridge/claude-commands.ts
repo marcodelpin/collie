@@ -650,6 +650,20 @@ export function claudeConfigDir(journalRoots: readonly string[], home: string): 
   return first !== undefined && basename(first) === "projects" ? dirname(first) : join(home, ".claude");
 }
 
+const scansInFlight = new Map<string, Promise<ClaudeCommand[]>>();
+
+/**
+ * One scan at a time per `key`: an open that comes while the pane's scan runs gets that scan's rows, because
+ * a scan of a very large tree takes seconds and does not stop when the sheet closes. Nothing is kept after it.
+ */
+export function shareScan(key: string, scan: () => Promise<ClaudeCommand[]>): Promise<ClaudeCommand[]> {
+  const running = scansInFlight.get(key);
+  if (running !== undefined) return running;
+  const started = scan().finally(() => scansInFlight.delete(key));
+  scansInFlight.set(key, started);
+  return started;
+}
+
 export interface DiscoverOptions {
   home: string;
   /** The pane's cwd as the multiplexer reported it; null reads only what is not per-project. */

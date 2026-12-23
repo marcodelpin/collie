@@ -4466,11 +4466,14 @@ describe("the update write gate — POST api/update rides the pane path's own ga
     // Fail closed: a throw in the scan answers an empty list.
     expect(handler).toContain("catch (err)");
     expect(handler).toContain("rt.engine.current().agents.find");
-    expect(handler).toContain('canonicalAgent(pane.agent?.toLowerCase().trim() ?? "") !== "claude"');
+    expect(handler).toContain('const family = canonicalAgent(pane.agent?.toLowerCase().trim() ?? "");');
+    expect(handler).toContain('if (family === "claude")');
     expect(handler).toContain("discoverClaudeCommands(");
     expect(handler).toContain("cfg.redact ? maskCommandList(commands) : commands");
     expect(handler).toContain("const mask = cfg.redact ? redactText : undefined;");
     expect(handler.match(/, mask }\)/g)).toHaveLength(2);
+    // Opens that arrive while a scan of the pane runs share it.
+    expect(handler).toContain("await shareScan(");
   });
 });
 
