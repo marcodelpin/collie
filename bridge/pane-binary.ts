@@ -338,7 +338,7 @@ export function createPaneForeground(read: ForegroundRead): (paneId: string, ask
 }
 
 /** The process's pid when `/proc/<pid>/cmdline` is the argv the multiplexer reported, else undefined. */
-function provenPid(process: ForegroundProcess, probe: ProcessProbe): number | undefined {
+export function provenPid(process: ForegroundProcess, probe: ProcessProbe): number | undefined {
   return process.pid !== undefined && sameArgv(probe.cmdlineOf(process.pid), process.argv) ? process.pid : undefined;
 }
 

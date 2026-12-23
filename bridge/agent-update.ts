@@ -13,15 +13,16 @@
 //
 // WHAT IT COSTS. A tracker rides the state engine's poll, fired and not awaited, and the snapshot reads its answer
 // from memory. A pane's process is looked up at once when none is known, then once per {@link PANE_LOOK_MS} (a
-// pane that shows none: {@link PANE_RETRY_MS}); its version is read once and kept while the process lives. Every
-// poll checks one small file per known process, its start time, so a pid that ended or was given to another
-// process loses its version at once. The installed path is followed at most once per {@link INSTALLED_LOOK_MS}.
+// pane that shows none: {@link PANE_RETRY_MS}). Every poll checks two small things per known process: its start
+// time, so a pid that ended or was given to another process loses its version at once, and the link to its
+// executable, because an agent may relaunch itself in place: the same pid and start time, another program file. The installed path is followed at most once per {@link INSTALLED_LOOK_MS}.
 
 import { asJsonObject, asJsonString } from "../web/src/lib/json.ts";
 import { compareSemver } from "../web/src/lib/semver.ts";
 import { findProfile, loadProfiles, type Profile } from "../web/src/lib/surface/profile.ts";
 import type { JsonValue } from "./json.ts";
-import { paneHarnessOf, type ForegroundRead, type ProcessProbe } from "./pane-binary.ts";
+import type { ForegroundProcess } from "./journal/types.ts";
+import { paneHarnessOf, provenPid, type ForegroundRead, type ProcessProbe } from "./pane-binary.ts";
 import type { AgentView } from "./types.ts";
 
 /** The version a pane's agent runs, and the newer one installed on the pane's machine. */
@@ -188,7 +189,7 @@ export class AgentUpdateTracker {
       else if (entry.process !== null && this.startOf(entry.process.pid) !== entry.process.start) {
         entry.process = null;
         entry.lookedAt = null;
-      }
+      } else if (entry.process !== null) entry.process = this.versioned(entry, entry.process);
     }
     for (const [paneId, profile] of profiles) {
       if (!this.panes.has(paneId)) this.panes.set(paneId, { profile, process: null, lookedAt: null });
@@ -205,15 +206,30 @@ export class AgentUpdateTracker {
     // A read that failed says nothing: a process already known stands while it lives.
     if (!read.ok) return;
     const found = paneHarnessOf(read.value, this.deps.binaries(), this.deps.probe);
-    const pid = found?.harness === entry.profile.id ? found.process.pid : undefined;
+    const pid = found === null ? this.relaunchedPid(entry.profile, read.value) : found.harness === entry.profile.id ? found.process.pid : undefined;
     const start = pid === undefined ? null : this.startOf(pid);
     if (pid === undefined || start === null) {
       entry.process = null;
       return;
     }
-    if (entry.process?.pid === pid && entry.process.start === start) return;
-    const exe = this.deps.probe.exeOf(pid);
-    entry.process = { pid, start, version: exe === null ? null : versionInPath(entry.profile, exe) };
+    entry.process = this.versioned(entry, { pid, start, version: null });
+  }
+
+  /** The process with the version its executable carries now. The same object when nothing changed. */
+  private versioned(entry: TrackedEntry, process: AgentProcess): AgentProcess {
+    const exe = this.deps.probe.exeOf(process.pid);
+    const version = exe === null ? null : versionInPath(entry.profile, exe);
+    return version === process.version ? process : { ...process, version };
+  }
+
+  /**
+   * The pid of an agent that relaunched itself in place, for a foreground no argv names an agent in: its first
+   * word is then the versioned program file, not the harness's binary name. It counts only when the pid is proven
+   * and its executable is a file of the profile's own `versionPath`.
+   */
+  private relaunchedPid(profile: Profile, processes: readonly ForegroundProcess[]): number | undefined {
+    const { probe } = this.deps;
+    return processes.map((process) => provenPid(process, probe)).find((pid) => pid !== undefined && versionInPath(profile, probe.exeOf(pid) ?? "") !== null);
   }
 
   private startOf(pid: number): string | null {

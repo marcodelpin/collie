@@ -31,6 +31,7 @@ Running a crew? Update the lead first; members follow on their own. Details:
 ### Fixed
 
 - **A message that could not go out no longer leaves a stray character to be sent.** When the agent showed nothing for a while, Collie gave up but its test character was still on its way to the message box. If you then pressed Enter on the Keys pad, the agent got that single character as your message. Collie now deletes the character right after it, so the box is empty when the agent wakes up, and it says that the agent is not drawing yet.
+- **The Restart mark stays right after Claude Code restarts itself.** Claude Code can start itself again inside the same session, for example when you change how it draws the screen. Collie then lost sight of it: the Restart mark went away for good, or an old one stayed for up to a minute. The mark now follows the version that really runs.
 
 ## [1.33.3] - 2026-12-22
 

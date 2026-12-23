@@ -154,17 +154,17 @@ describe("AgentUpdateTracker: which panes run an older agent", () => {
     expect(other.tracker.get("p1")).toBeUndefined();
   });
 
-  test("a version is read once while the process lives, and the pane is looked at once a minute", async () => {
+  test("the pane is looked at once a minute, and the version is read on each poll", async () => {
     const r = rig();
     r.run("p1", 11, "2.1.355");
     for (let poll = 0; poll < 10; poll += 1) {
       await r.tracker.refresh(listed);
       r.pass(1_500);
     }
-    expect(r.reads).toEqual({ foreground: 1, exe: 1 });
+    expect(r.reads.foreground).toBe(1);
     r.pass(PANE_LOOK_MS);
     await r.tracker.refresh(listed);
-    expect(r.reads).toEqual({ foreground: 2, exe: 1 });
+    expect(r.reads.foreground).toBe(2);
     expect(r.tracker.get("p1")?.running).toBe("2.1.355");
   });
 
@@ -176,7 +176,48 @@ describe("AgentUpdateTracker: which panes run an older agent", () => {
     r.run("p1", 11, "2.1.357", "900");
     await r.tracker.refresh(listed);
     expect(r.tracker.get("p1")).toBeUndefined();
-    expect(r.reads.exe).toBe(2);
+  });
+
+  // Measured with Claude Code 2.1.357 after a renderer switch: the same pid and start time, and argv[0] is the
+  // program file of the version in place of `claude`.
+  test("an agent that relaunched itself in place keeps its mark, now and at the next update", async () => {
+    const r = rig();
+    r.run("p1", 11, "2.1.355");
+    await r.tracker.refresh(listed);
+    r.run("p1", 11, "2.1.355", "100", [`${DIR}/2.1.355`]);
+    r.pass(PANE_LOOK_MS);
+    await r.tracker.refresh(listed);
+    expect(r.tracker.get("p1")?.running).toBe("2.1.355");
+    // A bridge that starts later meets the relaunched process first.
+    const late = rig();
+    late.run("p1", 11, "2.1.355", "100", [`${DIR}/2.1.355`, "--continue"]);
+    await late.tracker.refresh(listed);
+    expect(late.tracker.get("p1")?.running).toBe("2.1.355");
+  });
+
+  test("a relaunch into the new version takes the mark away on the next poll, whatever its argv", async () => {
+    for (const argv of [["claude"], [`${DIR}/2.1.357`]]) {
+      const r = rig();
+      r.run("p1", 11, "2.1.355");
+      await r.tracker.refresh(listed);
+      expect(r.tracker.get("p1")).toBeDefined();
+      r.run("p1", 11, "2.1.357", "100", argv);
+      r.pass(1_500);
+      await r.tracker.refresh(listed);
+      expect(r.tracker.get("p1")).toBeUndefined();
+    }
+  });
+
+  test("a program whose argv alone looks like the agent's file, or whose pid is not proven, is none", async () => {
+    const r = rig();
+    r.run("p1", 11, "/usr/bin/sleep", "100", [`${DIR}/2.1.355`]);
+    await r.tracker.refresh(listed);
+    expect(r.tracker.get("p1")).toBeUndefined();
+    const probe: ProcessProbe = { cmdlineOf: () => ["other"], exeOf: () => `${DIR}/2.1.355`, cwdOf: () => null, startOf: () => "100" };
+    const foreground = async (): Promise<ForegroundOutcome> => ({ ok: true, value: [{ argv: [`${DIR}/2.1.355`], pid: 11 }] });
+    const unproven = new AgentUpdateTracker({ foreground, binaries: profileBinaries, probe, installed: () => "2.1.357" });
+    await unproven.refresh(listed);
+    expect(unproven.get("p1")).toBeUndefined();
   });
 
   test("the mark goes with the process, and a pane with none is asked again only after a pause", async () => {
