@@ -40,4 +40,14 @@ describe("Claude Code's command list: a command with two names", () => {
     expect(read).toMatchObject({ pointed: "/notes" });
     expect(read!.pointedAlias).toBeUndefined();
   });
+
+  it("a word in brackets with the description right after it is no other name", () => {
+    const read = listOver("/user", ["  \u276f /notes (user) Write notes"]);
+    expect(read).toBeNull();
+  });
+
+  it("a name with nothing after it, as a narrow pane cuts the row", () => {
+    const read = listOver("/release-notes", ["  \u276f /changelog (release-notes)"]);
+    expect(pointsAt(read!, "/release-notes", LIST)).toBe(true);
+  });
 });

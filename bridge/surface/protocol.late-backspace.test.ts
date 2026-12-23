@@ -27,6 +27,8 @@ class SlowPane {
   submitted: string[] = [];
   keys: string[] = [];
   freeze = 0;
+  /** The box is in shell mode: a `!` stands where the prompt mark was. */
+  shell = false;
   /** Every Backspace is lost on the way. */
   losesBackspace = false;
   /** When Claude Code's survey opens over the box; it takes a digit typed after that as its answer. */
@@ -41,7 +43,7 @@ class SlowPane {
     this.drain();
     const inside = this.box === "" ? FAINT_SUGGESTION : this.box;
     const survey = this.clock.now >= this.surveyAt ? ["\u25cf How is Claude doing this session? (optional)", "  1: Bad    2: Fine   3: Good   0: Dismiss", ""] : [];
-    const text = ["\u25cf Ready.", "", ...survey, RULE, `\u276f\u00a0${inside}`, RULE, "  ? for shortcuts"].join("\n");
+    const text = ["\u25cf Ready.", "", ...survey, RULE, `${this.shell ? "!" : "\u276f"}\u00a0${inside}`, RULE, "  ? for shortcuts"].join("\n");
     return Promise.resolve(muxOk({ paneId, text, truncated: false, revision: ++this.reads }));
   };
 
@@ -205,5 +207,44 @@ describe("a probe the agent drew, and a Backspace it draws late", () => {
     expect((await send("hello there")).receipt?.outcome).toBe("sent");
     expect(pane.submitted).toEqual(["hello there"]);
     expect(pane.box).toBe("");
+  });
+
+  // Upstream 01e81789e (#965) quotes a shell line with its mark. The reads of a late Backspace come before that
+  // refusal, so the quote must hold the mark and the line, and never Collie's own character.
+  test("a shell line in the box while the Backspace is late: nothing is sent, and the quote holds its mark", async () => {
+    for (const [freeze, pause] of [[0, 0], [300, 0], [4_000, 1_000], [20_000, 3_000]] as const) {
+      const { pane, clock, send } = rig();
+      pane.shell = true;
+      pane.box = "ls -1 src";
+      pane.freeze = freeze;
+      const first = await send("ls -1 src");
+      expect(first.receipt?.outcome).toBe("refused");
+      if (freeze <= 300) expect(first.draftText).toBe("! ls -1 src");
+      else expect(first.draftText).toBeUndefined();
+      clock.now += pause;
+      await send("ls -1 src");
+      clock.now += 40_000;
+      const last = await send("ls -1 src");
+      expect(last.receipt).toMatchObject({ outcome: "refused", reason: "draft_present" });
+      expect(last.draftText).toBe("! ls -1 src");
+      expect(pane.submitted).toEqual([]);
+      await pane.readGrid("w2:p1");
+      expect(pane.box.replace(P, "")).toBe("ls -1 src");
+    }
+  });
+
+  test("a shell line typed at the desk after a late Backspace is quoted with its mark, not sent", async () => {
+    const { pane, clock, send } = rig();
+    pane.freeze = 14_000;
+    expect((await send("ls -1 src")).cause).toBe("not_drawing");
+    clock.now += 14_000;
+    await pane.readGrid("w2:p1");
+    pane.shell = true;
+    pane.box = "ls -1 src";
+    const refused = await send("ls -1 src");
+    expect(refused.receipt).toMatchObject({ outcome: "refused", reason: "draft_present" });
+    expect(refused.draftText).toBe("! ls -1 src");
+    expect(pane.submitted).toEqual([]);
+    expect(pane.box).toBe("ls -1 src");
   });
 });

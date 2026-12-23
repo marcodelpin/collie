@@ -186,7 +186,7 @@ describe("detectMenuRegion — the /effort slider", () => {
 
 // Claude Code 2.1.27x+ opens its modals with a row of U+2594 (`▔`), often with a label spliced in
 // near its right end, and a tall modal puts it past the `─` rule window. The region's top is the
-// nearest of a `─` rule within that window or a full-width `▔` edge within 60 rows (region-top.ts).
+// nearest of a `─` rule within that window or a full-width `▔` edge within 200 rows (region-top.ts).
 describe("detectMenuRegion — the `▔` modal edge of Claude Code 2.1.283", () => {
   const W = 60;
   const EDGE = "▔".repeat(W);

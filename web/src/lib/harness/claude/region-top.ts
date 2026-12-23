@@ -32,7 +32,7 @@ import { isBoxBorder, isHorizontalRule } from "./markers";
 export const REGION_SCAN_WINDOW = 30;
 
 /** How far above the footer a `─` BORDER (a bare or labelled run of U+2500, `isBoxBorder`) may open the region:
- *  60 rows, the bound of the `/resume` title scan (resume.ts) and of the modal edge (MODAL_EDGE_WINDOW). Past
+ *  60 rows, the bound of the `/resume` title scan (resume.ts). Past
  *  REGION_SCAN_WINDOW only that border counts, not every rule-glyph row, because a tall modal draws rounded
  *  boxes inside (the `/config` search box `╭──╮`) that must not be taken for its top. A `/rewind` list holds
  *  three rows per turn under a plain `─` border, and ten turns put the border 48 rows over the footer, past 30:

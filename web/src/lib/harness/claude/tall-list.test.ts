@@ -1,5 +1,5 @@
 // The `/changelog` version picker of Claude Code 2.1.357 fills its pane (2026-12-23). On a pane of 71 rows its
-// `\u2594` edge stands 66 rows over the footer. The rows below are rebuilt in the shape of that capture.
+// `\u2594` edge stands 68 rows over the footer. The rows below are rebuilt in the shape of that capture.
 
 import { describe, expect, it } from "vitest";
 

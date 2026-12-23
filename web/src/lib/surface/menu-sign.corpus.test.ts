@@ -23,6 +23,8 @@ interface Case {
   readonly state: string;
   readonly texts: string[];
   readonly box: MenuBox | null;
+  /** A sign-in field (`secret`): idle by its label, with an `Esc to cancel` of its own under it. */
+  readonly field: boolean;
 }
 
 function cases(): Case[] {
@@ -48,7 +50,7 @@ function cases(): Case[] {
       for (const hit of frame.volatile.named) skip.add(hit.row);
       box = { top: frame.top, skip };
     }
-    out.push({ name, state: label.state, texts, box });
+    out.push({ name, state: label.state, texts, box, field: frame?.secret !== undefined });
   }
   return out;
 }
@@ -67,6 +69,12 @@ function noticeKeyRowOf(c: Case): number | null {
 const ALL = cases();
 const DIALOGS = ALL.filter((c) => c.state === "dialog");
 const IDLES = ALL.filter((c) => c.state === "idle");
+/**
+ * The idle screens the two profile-free rates count: those with no sign-in field. A field's own footer
+ * names Escape, so the sign fires there by design, and each new login capture would move the rate and
+ * say nothing about the sign (issue 961 added seven).
+ */
+const BOX_IDLES = IDLES.filter((c) => !c.field);
 
 /**
  * The idle fixtures the sign fires on as the bridge applies it. All are Claude Code's agents panel
@@ -91,7 +99,7 @@ const DIALOG_MISSES: string[] = [];
 
 /**
  * The idle fixtures whose profile-free sign lands exactly on the key row of the notice the profile reads
- * over the box (collie-l55, 2026-12-17): three Heads up offers, five survey rows, a verbose notice and
+ * over the box (collie-l55, 2026-12-17): three Heads up offers, seven survey rows (two on a narrow pane, ADR 0210), a verbose notice and
  * three glyph-less Heads up captures. Pinned by name, as IDLE_HITS is.
  */
 const NOTICE_KEY_ROW_HITS = [
@@ -106,6 +114,8 @@ const NOTICE_KEY_ROW_HITS = [
   "claude--v2340-heads-up-no-glyph--w234.txt",
   "claude--v2350-heads-up-no-glyph-learn-more-update-toast--w234.txt",
   "claude--v2350-heads-up-no-glyph-update-toast--w234.txt",
+  "claude--v2332-survey-cut-gap-row--w54.txt",
+  "claude--v2353-transcript-survey-wrapped-head--w69.txt",
   "claude-lab--survey-rating-above-box--w82.txt",
 ];
 
@@ -131,7 +141,7 @@ describe("the generic menu sign over the fixture corpus", () => {
     expect(DIALOGS.filter((c) => menuSign(c.texts, null) === null).map((c) => c.name)).toEqual([]);
   });
 
-  it("profile-free (no box): the false rate on idle screens stays where it was measured (36 of 230 on 2026-11-17)", () => {
+  it("profile-free (no box): the false rate on idle screens stays where it was measured (23 of 231 on 2026-12-23, notice rows apart)", () => {
     // With no box to set the person's text and the transcript apart, a list in the agent's answer, a
     // notice's digit row and a login screen's "Esc to cancel" read as a menu. That costs the person a
     // press on the key pad on a screen whose box the reader did not find, never a wrong key.
@@ -142,16 +152,17 @@ describe("the generic menu sign over the fixture corpus", () => {
     // Codex collie-a99gc-r1 (P2, P3): the exempt hits are pinned by name (NOTICE_KEY_ROW_HITS), so a reader
     // change that stops reading one of them as a notice fails here instead of shrinking a count, and the
     // rate is taken over the idle fixtures that are not exempt, so new notice captures never dilute it.
-    // Measured 2026-12-17 on that denominator: 30 of 241 (0.1245); the bound 0.125 lets no 31st hit in.
-    const hits = IDLES.flatMap((c) => {
+    // Measured 2026-12-23 on that denominator, screens with a sign-in field left out too (BOX_IDLES):
+    // 23 of 231 (0.0996); the bound 0.1 lets no 24th hit in.
+    const hits = BOX_IDLES.flatMap((c) => {
       const sign = menuSign(c.texts, null);
       return sign === null ? [] : [{ c, sign }];
     });
     const onNoticeKeyRow = hits.filter(({ c, sign }) => noticeKeyRowOf(c) === sign.row).map(({ c }) => c.name);
     expect(onNoticeKeyRow.toSorted()).toEqual(NOTICE_KEY_ROW_HITS.toSorted());
-    const rest = IDLES.filter((c) => !NOTICE_KEY_ROW_HITS.includes(c.name));
+    const rest = BOX_IDLES.filter((c) => !NOTICE_KEY_ROW_HITS.includes(c.name));
     const other = hits.filter(({ c }) => !NOTICE_KEY_ROW_HITS.includes(c.name)).length;
-    expect(other / rest.length).toBeLessThanOrEqual(0.125);
+    expect(other / rest.length).toBeLessThanOrEqual(0.1);
   });
 });
 
@@ -199,11 +210,11 @@ describe("the anchored reading (the blind road on a program or an unknown foregr
     expect(hits.length / SHELLS.length).toBeLessThanOrEqual(0.05);
   });
 
-  it("the false rate on idle screens with no box stays where it was measured (30 of 230 on 2026-11-17, above the 5 % goal)", () => {
+  it("the false rate on idle screens with no box stays where it was measured (26 of 242 on 2026-12-23, above the 5 % goal)", () => {
     // An idle agent's answer list sits a few rows over its box and status, as a dialog's options do: with
     // no box, K cannot tell the two apart. Kept for the dialog rate, which comes first.
-    const hits = IDLES.filter((c) => menuSign(c.texts, null, ANCHORED) !== null).length;
-    expect(hits / IDLES.length).toBeLessThanOrEqual(0.14);
+    const hits = BOX_IDLES.filter((c) => menuSign(c.texts, null, ANCHORED) !== null).length;
+    expect(hits / BOX_IDLES.length).toBeLessThanOrEqual(0.12);
   });
 
   it("leaves a found box's reading as it was", () => {

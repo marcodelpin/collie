@@ -14,6 +14,7 @@ import { requireProfile } from "./profile";
 const IDLE = requireProfile("claude").idle;
 const NOTICES = IDLE.notices ?? [];
 const GAPS = IDLE.noticeGaps ?? [];
+const GAP_ITEMS = IDLE.noticeGapItems ?? [];
 const RULE = "\u2500".repeat(60);
 const KEYS = "  1: Understood   2: Chat in main session   0: Dismiss";
 const OFFER_KEYS = "  1: Learn more   2: Knew this already   0: Dismiss";
@@ -35,7 +36,7 @@ function screen(over: readonly string[]): ReturnType<typeof plainRows> {
 function noticeOf(rows: ReturnType<typeof plainRows>) {
   const frame = findInputFrame(rows, IDLE);
   expect(frame).not.toBeNull();
-  return readAboveNotice(rows.map(rowText), frame!.top, NOTICES, GAPS);
+  return readAboveNotice(rows.map(rowText), frame!.top, NOTICES, GAPS, GAP_ITEMS);
 }
 
 /** The notice as every cue read takes it: null where the head, continuation or body rows hold a strong dialog cue. */

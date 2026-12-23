@@ -978,7 +978,7 @@ export function ghostSuggestion(frame: Frame | null, idle: IdleProfile): string 
  * row is: the band counts up from the box, as it does with no notice.
  */
 function bandAbove(texts: readonly string[], top: number, idle: IdleProfile): { first: number; last: number } | null {
-  const notice = readAboveNotice(texts, top, idle.notices ?? [], idle.noticeGaps ?? []);
+  const notice = readAboveNotice(texts, top, idle.notices ?? [], idle.noticeGaps ?? [], idle.noticeGapItems ?? []);
   // A `keyRowOnly` notice's rows are read as any row is, and the band still reaches its full height over
   // the notice's head: a dialog stacked over a tall glyph-less notice is never pushed out of the band
   // (codex collie-a99gc-r1, P1 frame.ts:982).

@@ -607,7 +607,7 @@ const KEYED_ROW = /^[A-Za-z0-9]:\s*\S/u;
  */
 export function noticeOver(texts: readonly string[], frame: Frame | null, idle: IdleProfile | null): AboveNotice | null {
   if (frame === null || idle === null) return null;
-  const notice = readAboveNotice(texts, frame.top, idle.notices ?? [], idle.noticeGaps ?? []);
+  const notice = readAboveNotice(texts, frame.top, idle.notices ?? [], idle.noticeGaps ?? [], idle.noticeGapItems ?? []);
   if (notice?.keyRowOnly !== true) return notice;
   const own = Array.from({ length: notice.last - notice.first }, (_, i) => notice.first + i);
   const found = cuesIn(texts, own, true);

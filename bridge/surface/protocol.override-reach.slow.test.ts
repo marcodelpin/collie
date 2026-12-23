@@ -66,11 +66,11 @@ describe("2. the harm cases: an override never answers a question (M102 spec 12)
   // 130 s (2026-11-30, nightly run 46436828006), past bun's limit; a share of a few seconds names the harness
   // that was slow and keeps one stall from costing a whole walk. Every fixture keeps the same checks, and the
   // tally below pins each share: a new capture changes its harness's numbers, and a new harness fails the
-  // coverage test until it gets a row. Measured 2026-12-22 with 829 dialogs, the same for every foreground.
-  // [passed, guarded] per harness; the sum is 309 and 520.
+  // coverage test until it gets a row. Measured 2026-12-23 with 835 dialogs, the same for every foreground.
+  // [passed, guarded] per harness; the sum is 309 and 526.
   const TALLY = {
     agy: [1, 13],
-    claude: [8, 280],
+    claude: [8, 286],
     codex: [5, 27],
     cursor: [0, 4],
     grok: [7, 21],
@@ -87,9 +87,9 @@ describe("2. the harm cases: an override never answers a question (M102 spec 12)
     for (const [, label] of dialogs) counted.set(label.harness, (counted.get(label.harness) ?? 0) + 1);
     const expected = new Map(Object.entries(TALLY).map(([harness, [passed, guarded]]) => [harness, passed + guarded]));
     expect(counted).toEqual(expected);
-    expect(dialogs.length).toBe(829);
+    expect(dialogs.length).toBe(835);
     expect(Object.values(TALLY).reduce((sum, [passed]) => sum + passed, 0)).toBe(309);
-    expect(Object.values(TALLY).reduce((sum, [, guarded]) => sum + guarded, 0)).toBe(520);
+    expect(Object.values(TALLY).reduce((sum, [, guarded]) => sum + guarded, 0)).toBe(526);
   });
 
   for (const foreground of [undefined, "unknown", "program"] as const) {
