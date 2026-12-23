@@ -3039,17 +3039,19 @@ export function startServer(opts: {
       const cwd = pane.cwd === "" ? null : pane.cwd;
       // Fail closed: a fault anywhere in the scan is an empty list, never a 500 that names a path.
       let commands: ClaudeCommand[] = [];
+      // The scan masks each text before it cuts it to length; the answer is masked once more below, as every one is.
+      const mask = cfg.redact ? redactText : undefined;
       try {
         if (canonicalAgent(pane.agent?.toLowerCase().trim() ?? "") !== "claude") {
           const family = canonicalAgent(pane.agent?.toLowerCase().trim() ?? "");
           const skillAgent = skillAgentFor(family);
           if (skillAgent !== undefined) {
             // An added account's agent reads its own folder (M101): the scan reads the same one.
-            commands = await discoverAgentSkills(skillAgent, { home, cwd, env: opts.accounts?.envOf(rt.name, pane) ?? process.env });
+            commands = await discoverAgentSkills(skillAgent, { home, cwd, env: opts.accounts?.envOf(rt.name, pane) ?? process.env, mask });
           }
         } else {
           const configDir = opts.accounts?.folderOf(rt.name, pane) ?? claudeConfigDir(cfg.journalRoots.claude, home);
-          commands = await discoverClaudeCommands({ home, cwd, configDir });
+          commands = await discoverClaudeCommands({ home, cwd, configDir, mask });
           commands = rankByUse(commands, await readSkillUsage({ home, configDir }));
         }
       } catch (err) {

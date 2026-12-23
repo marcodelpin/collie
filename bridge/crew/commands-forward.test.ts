@@ -7,6 +7,7 @@ import { AuditLog } from "../audit.ts";
 import { discoverClaudeCommands } from "../claude-commands.ts";
 import { rankByUse, readSkillUsage } from "../claude-usage.ts";
 import type { ClientRecord } from "../client-mark.ts";
+import type { JsonValue } from "../json.ts";
 import { DEFAULT_MAX_UPLOAD_BYTES } from "../uploads.ts";
 import { CREW, peerStore, T0 } from "./fixtures.ts";
 import {
@@ -41,6 +42,12 @@ const STATE: PeerState = { memberId: "laptop", health: "reachable", lastSeenAt: 
 const OWNER: ClientRecord = { kind: "owner", name: "desk-tui", id: "abcdefgh" };
 const AUTHED = { authorization: `Bearer ${CREW.secret}`, "x-crew-protocol": "2" };
 const KEY = `sk-test-placeholder-${"0".repeat(40)}`;
+
+/** The rows of an answer the lead passed on. */
+function asRows(text: string): { command: string; description: string }[] {
+  // SAFETY: the test reads what the lead's own serialiser wrote, and asserts each value it uses.
+  return (JSON.parse(text) as { commands: { command: string; description: string }[] }).commands;
+}
 
 const ok = (value: Response): PeerOutcome<Response> => ({ ok: true, value, status: value.status, member: "laptop", receivedAt: 1, date: null });
 
@@ -183,5 +190,25 @@ describe("a pane's command list across the crew", () => {
       expect({ bad, status: res.status }).toEqual({ bad, status: 502 });
       expect(await res.json()).toMatchObject({ code: "answer_unmaskable" });
     }
+  });
+
+  test("the lead masks before it cuts, holds a member to 1000 rows of 200 characters, and passes the four known fields alone", async () => {
+    const answered = async (body: JsonValue) => (await viaLead(dialOf(async () => ok(Response.json(body))).transport)).text();
+    // The key starts before the cut and ends after it: cut first, its head would stay in clear.
+    const crossing = `${"a ".repeat(89)}${KEY}`;
+    const cut = await answered({ commands: [{ command: "/alpha", description: crossing, argHint: crossing }] });
+    expect(cut).not.toContain("sk-test-placeholder");
+
+    const many = Array.from({ length: 1200 }, (_, i) => ({ command: `/x${String(i)}`, description: "d ".repeat(1500), argHint: "" }));
+    const rows = asRows(await answered({ commands: many }));
+    expect(rows).toHaveLength(1000);
+    expect(rows.every((row) => row.description.length === 200)).toBe(true);
+
+    const extra = { command: "/alpha", description: "First", argHint: "", usedRank: KEY, note: KEY, more: { deep: [KEY] } };
+    expect(await answered({ commands: [extra, { command: `/${"x".repeat(5000)}`, description: "", argHint: "" }], note: KEY })).toBe(
+      JSON.stringify({ commands: [{ command: "/alpha", description: "First", argHint: "" }] }),
+    );
+    const res = await viaLead(dialOf(async () => ok(Response.json({ commands: [{ command: { key: KEY }, description: "" }] }))).transport);
+    expect(res.status).toBe(502);
   });
 });

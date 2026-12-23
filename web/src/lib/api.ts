@@ -1258,6 +1258,9 @@ export interface ClaudeCommand {
 
 /** Validated shape of a discovered command or skill: `/` or `$` followed by up to 120 safe characters. */
 const CLAUDE_COMMAND_RE = /^[/$][\p{L}\p{N}._:/-]{1,120}$/u;
+/** What a bridge sends at most (bridge/claude-commands.ts); a list past it is cut here too. */
+const CLAUDE_COMMANDS_MAX = 1000;
+const CLAUDE_COMMAND_TEXT_MAX = 200;
 
 /**
  * The commands this pane's agent would offer, from the skills and command files on its machine: a pane on a
@@ -1269,14 +1272,15 @@ export async function fetchClaudeCommands(paneId: string, scope?: Scope, signal?
     signal,
     timeoutMs: GET_TIMEOUT_MS,
   });
-  const rows = Array.isArray(got.commands) ? got.commands : [];
+  const rows = Array.isArray(got.commands) ? got.commands.slice(0, CLAUDE_COMMANDS_MAX) : [];
+  const text = (value: JsonValue | undefined) => (asJsonString(value) ?? "").slice(0, CLAUDE_COMMAND_TEXT_MAX);
   const out: ClaudeCommand[] = [];
   for (const raw of rows) {
     const row = asJsonObject(raw);
     if (row === undefined) continue;
     const command = asJsonString(row.command);
     if (command === undefined || !CLAUDE_COMMAND_RE.test(command)) continue;
-    const found: ClaudeCommand = { command, description: asJsonString(row.description) ?? "", argHint: asJsonString(row.argHint) ?? "" };
+    const found: ClaudeCommand = { command, description: text(row.description), argHint: text(row.argHint) };
     const rank = asJsonNumber(row.usedRank);
     if (rank !== undefined && Number.isSafeInteger(rank) && rank > 0) found.usedRank = rank;
     out.push(found);

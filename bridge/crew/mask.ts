@@ -8,6 +8,7 @@ import {
   maskPinsAnswer,
   maskSentAnswer,
 } from "../answer-mask.ts";
+import { cutText, MAX_COMMANDS } from "../claude-commands.ts";
 import type { JsonObject, JsonValue } from "../json.ts";
 import { copyBody } from "../pane-clipboard.ts";
 import type { TranscriptEntry } from "../journal/types.ts";
@@ -79,7 +80,7 @@ function maskBody(answer: TextAnswer, body: JsonObject, raw: string): string | n
     case "pins":
       return isPinsAnswer(body) ? JSON.stringify(maskPinsAnswer(body)) : null;
     case "commands":
-      return isCommandList(body) ? JSON.stringify({ ...body, commands: maskCommandList(body.commands) }) : null;
+      return isCommandList(body) ? JSON.stringify({ commands: boundedCommands(body.commands) }) : null;
     case "clipboard": {
       // A copy's text (ADR 0206): the lead's own pipeline again, escapes and control bytes out and the mask on, and
       // the same `{ text, lines, masked? }` the lead's own route answers. `lines` is counted again over the text the
@@ -102,9 +103,42 @@ function isWord(value: JsonValue | undefined): boolean {
   return value === undefined || typeof value === "string";
 }
 
+/** One row of a member's command list, as far as the lead reads it. */
+interface CommandRow {
+  command: string;
+  description?: string;
+  argHint?: string;
+  usedRank?: JsonValue;
+}
+
 /** A pane's command list as deep as its mask reads it: a `commands` list of objects, each text a string. */
-function isCommandList(body: JsonObject): body is JsonObject & { commands: { description?: string; argHint?: string }[] } {
-  return Array.isArray(body.commands) && body.commands.every((row) => isObject(row) && isWord(row.description) && isWord(row.argHint));
+function isCommandList(body: JsonObject): body is JsonObject & { commands: (JsonObject & CommandRow)[] } {
+  return Array.isArray(body.commands) && body.commands.every((row) => isObject(row) && typeof row.command === "string" && isWord(row.description) && isWord(row.argHint));
+}
+
+/** The longest command a phone takes: the mark and 120 characters (`CLAUDE_COMMAND_RE`, web/src/lib/api.ts). */
+const MAX_COMMAND_LENGTH = 121;
+/** Characters of a member's text the mask reads. A member's own text is 200 at most; the rest cannot show. */
+const MAX_MASKED_TEXT = 4000;
+
+/**
+ * A member's rows at the size a bridge makes them itself (bridge/claude-commands.ts): 1000 rows, 200 characters
+ * a text, and the four known fields. This is the one masked answer whose unknown fields stop at the lead: a row
+ * is four short values, the phone reads no other, and a value the mask does not know would pass in clear. The
+ * mask runs before the cut, so a key at the cut is masked whole.
+ */
+function boundedCommands(rows: readonly CommandRow[]): CommandRow[] {
+  const short = (text: string | undefined) => text?.slice(0, MAX_MASKED_TEXT);
+  const known = rows
+    .filter((row) => row.command.length <= MAX_COMMAND_LENGTH)
+    .slice(0, MAX_COMMANDS)
+    .map((row) => ({ command: row.command, description: short(row.description), argHint: short(row.argHint), rank: row.usedRank }));
+  return maskCommandList(known).map(({ command, description, argHint, rank }) => ({
+    command,
+    description: description === undefined ? undefined : cutText(description),
+    argHint: argHint === undefined ? undefined : cutText(argHint),
+    usedRank: typeof rank === "number" ? rank : undefined,
+  }));
 }
 
 /** A pins answer (M90) as deep as its mask reads it: a `pins` list or one `pin`, each with its words as strings. */

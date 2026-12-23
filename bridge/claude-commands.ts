@@ -68,7 +68,8 @@ export const MAX_SCAN_OPS = 4000;
 const MAX_SCAN_ENTRIES = 16_000;
 /** How many folders the walk from the cwd to the repository root may climb. */
 const MAX_WALK = 32;
-const MAX_DESCRIPTION = 200;
+/** Characters kept of a description or an argument hint. */
+export const MAX_DESCRIPTION = 200;
 /** A single folder, skill, or file name segment: letters, digits and `._-` (no colons or control chars). */
 export const NAME_SEGMENT = /^[\p{L}\p{N}._-]{1,64}$/u;
 /** Full command name after the leading slash: letters, digits and `._:-`, up to 120 characters. */
@@ -215,10 +216,19 @@ export function parseFrontmatter(text: string): Frontmatter | null {
   };
 }
 
-export function cleanDescription(raw: string | undefined): string {
+/** Hides a secret in a line of text: `redactText`, or nothing under `COLLIE_REDACT=off`. */
+export type TextMask = (text: string) => string;
+
+/** `text` cut to `max` characters. Only ever on masked text: a key cut in two is a key no mask knows. */
+export function cutText(text: string, max = MAX_DESCRIPTION): string {
+  return text.length > max ? `${text.slice(0, max - 1)}\u2026` : text;
+}
+
+/** One line of a file for the phone: flattened, then masked, then cut, in that order. */
+export function cleanDescription(raw: string | undefined, mask: TextMask | undefined): string {
   // Control characters out: the text reaches a phone screen, and Claude Code strips them as well.
   const flat = (raw ?? "").replace(/[\p{Cc}\p{Cf}]+/gu, " ").replace(/\s+/g, " ").trim();
-  return flat.length > MAX_DESCRIPTION ? `${flat.slice(0, MAX_DESCRIPTION - 1)}…` : flat;
+  return cutText(mask === undefined ? flat : mask(flat));
 }
 
 /**
@@ -297,10 +307,12 @@ export interface ScanBudget {
   spent: boolean;
   /** Told whenever a limit leaves something out. */
   cut: (message: string) => void;
+  /** Puts the mask on every text a row takes from a file; absent when the operator turned the mask off. */
+  mask?: TextMask;
 }
 
-export function scanBudget(cut: (message: string) => void): ScanBudget {
-  return { ops: MAX_SCAN_OPS, entries: MAX_SCAN_ENTRIES, spent: false, cut };
+export function scanBudget(cut: (message: string) => void, mask?: TextMask): ScanBudget {
+  return { ops: MAX_SCAN_OPS, entries: MAX_SCAN_ENTRIES, spent: false, cut, mask };
 }
 
 /** Cut warnings already logged. The palette scans on every open, and one line per cut is enough. */
@@ -383,8 +395,8 @@ async function readCommandFile(
   if (!COMMAND_BODY.test(body)) return null;
   return {
     command: `/${body}`,
-    description: cleanDescription(front.description),
-    argHint: cleanDescription(front.argumentHint),
+    description: cleanDescription(front.description, budget.mask),
+    argHint: cleanDescription(front.argumentHint, budget.mask),
   };
 }
 
@@ -604,8 +616,8 @@ async function pluginRows(
       const hint = asString(entry.argumentHint);
       out.push({
         ...row,
-        description: description === undefined ? row.description : cleanDescription(description),
-        argHint: hint === undefined ? row.argHint : cleanDescription(hint),
+        description: description === undefined ? row.description : cleanDescription(description, budget.mask),
+        argHint: hint === undefined ? row.argHint : cleanDescription(hint, budget.mask),
       });
     }
   } else {
@@ -646,6 +658,8 @@ export interface DiscoverOptions {
   configDir: string;
   io?: DiscoveryIo;
   warn?: (message: string) => void;
+  /** Masks each text before it is cut to length; absent, the texts are only cut. */
+  mask?: TextMask;
 }
 
 /**
@@ -690,7 +704,7 @@ export async function discoverClaudeCommands(opts: DiscoverOptions): Promise<Cla
 
   // Scan order is the budget's priority: personal and project rows are read before any plugin row,
   // so a plugin-heavy machine cannot starve them. Precedence for a clashing name is the order below.
-  const budget: CommandScan = { ...scanBudget(opts.warn ?? warnCutOnce), visitedDirs: new Set() };
+  const budget: CommandScan = { ...scanBudget(opts.warn ?? warnCutOnce, opts.mask), visitedDirs: new Set() };
   const personal: ClaudeCommand[] = [
     ...(await skillsIn(io, join(configDir, "skills"), personalRoots, budget, warn)),
     ...(await commandsIn(io, join(configDir, "commands"), "", personalRoots, budget, warn)),

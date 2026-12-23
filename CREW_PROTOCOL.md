@@ -1677,7 +1677,9 @@ peer surface, and `CREW_PROTOCOL_VERSION` does not move.
 - **A pane's command list is masked too** *(added 2026-12-23)*. The `description` and the `argHint` of each
   row of `pane/:id/claude-commands` are lines of a file on the member's disk, so they are masked as a file's
   text is, by the member and again by the lead. The `command` is a file name, which no route masks, and it
-  is what a tap types.
+  is what a tap types. Both mask first and cut to 200 characters after, so a key at the cut is masked whole.
+  The lead passes at most 1000 rows, and only the four fields of §5's row: this is the one masked answer whose
+  unknown fields stop at the lead, because no mask would read them.
 - **Only a `2xx` with a body is read.** A `304` has none, and an error answer carries no session text
   on either side, so both stream on as themselves. Every other route, `files/image` and `blobs`
   included, is never read on the lead: a picture is bytes, not text.

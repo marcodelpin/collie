@@ -24,6 +24,7 @@ import {
   type DiscoveryIo,
   type Frontmatter,
   type ScanBudget,
+  type TextMask,
 } from "./claude-commands.ts";
 
 // The skills and prompt commands seven agents other than Claude would load for a pane, read off this
@@ -63,6 +64,8 @@ export interface SkillDiscovery {
   /** The pane's cwd as the multiplexer reported it; null reads only what is not per-project. */
   cwd: string | null;
   env: Readonly<Record<string, string | undefined>>;
+  /** Masks each text before it is cut to length; absent, the texts are only cut. */
+  mask?: TextMask;
 }
 
 const SKILL_FILE = "SKILL.md";
@@ -151,14 +154,14 @@ function nameOf(found: Parsed): string {
 }
 
 function hasDescription(front: Frontmatter): boolean {
-  return cleanDescription(front.description) !== "";
+  return cleanDescription(front.description, undefined) !== "";
 }
 
-function rowOf(command: string, front: Frontmatter, description?: string): ClaudeCommand {
+function rowOf(command: string, front: Frontmatter, budget: ScanBudget, description?: string): ClaudeCommand {
   return {
     command,
-    description: description ?? cleanDescription(front.description),
-    argHint: cleanDescription(front.argumentHint),
+    description: description ?? cleanDescription(front.description, budget.mask),
+    argHint: cleanDescription(front.argumentHint, budget.mask),
   };
 }
 
@@ -360,7 +363,7 @@ async function codexRows(
       const name = nameOf(found);
       if (!hasDescription(found.front) || !CODEX_NAME.test(name)) continue;
       if (disabled.names.has(name) || disabled.paths.has(resolve(found.path)) || disabled.paths.has(resolve(dirname(found.path)))) continue;
-      rows.push(rowOf(`$${name}`, found.front));
+      rows.push(rowOf(`$${name}`, found.front, budget));
     }
   }
   return rows;
@@ -411,7 +414,7 @@ async function opencodeRows(
     for (const found of parsed(await scan(io, root, allowedRoots, DEEP, budget))) {
       // No folder fallback: opencode skips a SKILL.md that names nothing.
       const name = found.front.name?.trim() ?? "";
-      if (TYPEABLE.test(name)) rows.push(rowOf(`/${name}`, found.front));
+      if (TYPEABLE.test(name)) rows.push(rowOf(`/${name}`, found.front, budget));
     }
   }
   // Listed order is the precedence for a clashing command name; if a future opencode release merges
@@ -426,7 +429,7 @@ async function opencodeRows(
     for (const root of [join(base, "command"), join(base, "commands")]) {
       for (const file of await markdownIn(io, root, allowedRoots, MAX_SCAN_DEPTH, budget)) {
         const name = file.rel.join("/");
-        if (TYPEABLE.test(name)) rows.push(rowOf(`/${name}`, file.front));
+        if (TYPEABLE.test(name)) rows.push(rowOf(`/${name}`, file.front, budget));
       }
     }
   }
@@ -524,7 +527,7 @@ async function piRows(
         const name = nameOf(found);
         if (!hasDescription(found.front) || !TYPEABLE.test(name)) continue;
         if (excluded.some((ancestor) => atOrUnder(found.path, ancestor))) continue;
-        rows.push(rowOf(`/skill:${name}`, found.front));
+        rows.push(rowOf(`/skill:${name}`, found.front, budget));
       }
     }
   }
@@ -539,8 +542,8 @@ async function piRows(
       const name = file.rel.join("/");
       if (!TYPEABLE.test(name)) continue;
       const firstLine = bodyOf(file.text).split(/\r?\n/).find((line) => line.trim() !== "") ?? "";
-      const fallback = cleanDescription(firstLine).slice(0, MAX_PROMPT_LINE);
-      rows.push(rowOf(`/${name}`, file.front, hasDescription(file.front) ? undefined : fallback));
+      const fallback = cleanDescription(firstLine, budget.mask).slice(0, MAX_PROMPT_LINE);
+      rows.push(rowOf(`/${name}`, file.front, budget, hasDescription(file.front) ? undefined : fallback));
     }
   }
   return rows;
@@ -584,7 +587,7 @@ async function ompRows(
       const name = nameOf(found);
       if (found.front.enabled === false || name.includes("/") || name.includes("\\") || !TYPEABLE.test(name)) continue;
       if (needsDescription && !hasDescription(found.front)) continue;
-      rows.push(rowOf(`/skill:${name}`, found.front));
+      rows.push(rowOf(`/skill:${name}`, found.front, budget));
     }
   }
   return rows;
@@ -662,12 +665,12 @@ async function grokRows(
       const name = grokName(nameOf(found));
       if (found.front.userInvocable === false || disabled.has(name) || !TYPEABLE.test(name)) continue;
       if (ignored.some((ancestor) => atOrUnder(found.path, ancestor))) continue;
-      rows.push(rowOf(`/${name}`, found.front));
+      rows.push(rowOf(`/${name}`, found.front, budget));
     }
     if (!place.commands) continue;
     for (const file of await markdownIn(io, join(place.base, "commands"), allowedRoots, 1, budget)) {
       const name = grokName(file.rel.join("/"));
-      if (file.front.userInvocable !== false && TYPEABLE.test(name)) rows.push(rowOf(`/${name}`, file.front));
+      if (file.front.userInvocable !== false && TYPEABLE.test(name)) rows.push(rowOf(`/${name}`, file.front, budget));
     }
   }
   return rows;
@@ -709,7 +712,7 @@ async function agyRows(
     for (const found of parsed(await scan(io, root, allowedRoots, ONE_LEVEL, budget))) {
       const name = nameOf(found);
       if (found.front.disableSlashCommand === true || !TYPEABLE.test(name)) continue;
-      rows.push(rowOf(`/${prefix}${name}`, found.front));
+      rows.push(rowOf(`/${prefix}${name}`, found.front, budget));
     }
   }
   return rows;
@@ -782,7 +785,7 @@ async function museRows(
     for (const found of parsed(await scan(io, root, allowedRoots, rules, budget))) {
       // The id is the folder name; a frontmatter `name` does not rename it.
       if (found.front.userInvocable === false || !MUSE_ID.test(found.name)) continue;
-      rows.push(rowOf(`/${found.name}`, found.front));
+      rows.push(rowOf(`/${found.name}`, found.front, budget));
     }
   }
   return rows;
@@ -816,7 +819,7 @@ export async function discoverAgentSkills(
   const walkCwd = realCwd === null ? null : io === undefined ? realCwd : where.cwd;
   const dirs = walkCwd === null ? [] : await projectDirs(diskIo, walkCwd, realHome);
   const projectRoots: readonly string[] = dirs.length > 0 ? [dirs.at(-1)!] : [];
-  const budget = scanBudget(warnCut);
+  const budget = scanBudget(warnCut, where.mask);
   const rows = await rowsFor(agent, { ...where, home: realHome, cwd: where.cwd }, diskIo, dirs, projectRoots, budget);
   const byCommand = new Map<string, ClaudeCommand>();
   for (const row of rows) {

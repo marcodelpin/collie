@@ -100,4 +100,12 @@ describe("fetchClaudeCommands", () => {
     expect(rows).toHaveLength(6);
     expect(rows.filter((row) => "usedRank" in row)).toEqual([{ command: "/r0", description: "", argHint: "", usedRank: 1 }]);
   });
+
+  it("cuts a list or a text past what a bridge sends", async () => {
+    const answer = Array.from({ length: 1005 }, (_, i) => ({ command: `/r${String(i)}`, description: "d".repeat(500), argHint: "h".repeat(500) }));
+    server.use(http.get("/api/pane/w1%3Ap1/claude-commands", () => HttpResponse.json({ commands: answer })));
+    const rows = await fetchClaudeCommands("w1:p1");
+    expect(rows).toHaveLength(1000);
+    expect([rows[0]?.description.length, rows[0]?.argHint.length]).toEqual([200, 200]);
+  });
 });
