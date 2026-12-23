@@ -8426,9 +8426,10 @@ function draftName(snap: Snap): string | null {
  */
 function draftShown(snap: Snap, probe: string): { readonly text: string; readonly cut: boolean } | null {
   const { frame } = snap;
-  if (frame === null || frame.placeholder || frame.scrolled === true) return null;
+  if (frame === null || frame.scrolled === true) return null;
   if (frame.secret !== undefined || snap.surface.field === "secret") return null;
-  const words = boxText(frame).split(probe).join("").trim();
+  // An empty box keeps its grey suggestion in shell mode too (Claude Code 2.1.356, read live): the mark is all it holds.
+  const words = frame.placeholder ? "" : boxText(frame).split(probe).join("").trim();
   const text = shellOf(snap) === true ? `! ${words}`.trim() : words;
   if (text.length === 0) return null;
   const points = [...text];

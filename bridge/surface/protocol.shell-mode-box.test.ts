@@ -20,8 +20,9 @@ import { DIALOG } from "./protocol.rig.ts";
 import { RequestStore } from "./requests.ts";
 
 // Claude Code paints its rules, so the read carries styling and a draft is never taken for the grey suggestion.
+// An empty box keeps the suggestion in shell mode too, after the `!` (2.1.356, read live 2026-12-23).
 const RULE = `\u001b[38;2;136;136;136m${"\u2500".repeat(80)}\u001b[0m`;
-const SUGGESTION = "\u001b[2mTry \"fix lint errors\"\u001b[0m";
+const SUGGESTION = "\u001b[2m\u001b[39mTry \"fix lint errors\"\u001b[0m";
 const TEXT = "rm the old build folder and start again";
 const LIVE = ["\u273b Working\u2026 (12s \u00b7 esc to interrupt)", ""];
 
@@ -47,7 +48,7 @@ class Pane {
 
   readGrid = (paneId: string): Promise<MuxOutcome<MuxGrid>> => {
     this.drain();
-    const inside = this.box === "" ? (this.shell ? "" : SUGGESTION) : this.box;
+    const inside = this.box === "" ? SUGGESTION : this.box;
     const bottom = this.dialog
       ? DIALOG
       : [RULE, `${this.shell ? "!" : "\u276f"}\u00a0${inside}`, RULE, "  ? for shortcuts"];
