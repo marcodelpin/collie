@@ -93,6 +93,9 @@ export function CommandPalette({ open, onClose, ...pane }: CommandPaletteProps) 
   // A pane with no agent (a plain shell) has nothing to load, and the operator's own rows replace the list
   // (ADR 0018). Every other pane asks; the bridge answers an empty list for an agent it has no loader for.
   const asks = family !== "" && paneId !== undefined && rowsFor(mine ?? [], agent, (row) => row.command).length === 0;
+  // Held until the sheet closes: the operator's rows can land while it is up, and the sheet must not shrink then.
+  const tall = useRef(false);
+  tall.current = open && (tall.current || asks);
 
   return (
     // A list that can grow has a sheet of one height from the start. The sheet stands on the bottom edge, so
@@ -101,11 +104,11 @@ export function CommandPalette({ open, onClose, ...pane }: CommandPaletteProps) 
       open={open}
       onClose={onClose}
       title={t("commands.title")}
-      className={cn("max-h-[85dvh]", asks && "h-[85dvh]")}
+      className={cn("max-h-[85dvh]", tall.current && "h-[85dvh]")}
     >
       {/* The sheet mounts its content per opening, and the key per pane: a search or an armed confirm never
           carries over, also between two machines that use the same pane id. */}
-      <PaletteBody key={key} answerKey={key} asks={asks} family={family} onClose={onClose} {...pane} />
+      <PaletteBody key={key} answerKey={key} asks={asks} tall={tall.current} family={family} onClose={onClose} {...pane} />
     </BottomSheet>
   );
 }
@@ -113,10 +116,11 @@ export function CommandPalette({ open, onClose, ...pane }: CommandPaletteProps) 
 interface PaletteBodyProps extends Omit<CommandPaletteProps, "open"> {
   answerKey: string;
   asks: boolean;
+  tall: boolean;
   family: string;
 }
 
-function PaletteBody({ answerKey, asks, family, onClose, agent, paneId, scope, mine, onInsert, onSubmit }: PaletteBodyProps) {
+function PaletteBody({ answerKey, asks, tall, family, onClose, agent, paneId, scope, mine, onInsert, onSubmit }: PaletteBodyProps) {
   // The operator's rows can land while the sheet waits for the pane; the drawing takes the ones of that moment.
   const mineRef = useRef(mine);
   mineRef.current = mine;
@@ -139,7 +143,13 @@ function PaletteBody({ answerKey, asks, family, onClose, agent, paneId, scope, m
   // Asked on every opening, because a skill installed a minute ago should be there. What it changes is the
   // search and the next opening; a row on screen stays under the finger that aims at it (DESIGN.md, section 2).
   useEffect(() => {
-    if (!asks || paneId === undefined) return;
+    if (!asks || paneId === undefined) {
+      // The operator's rows landed during the wait: nothing is asked any more, so draw now.
+      const own = commandsFor(agent, mineRef.current);
+      setNewest(own);
+      setOpening((cur) => cur ?? openingOf(own));
+      return;
+    }
     let live = true;
     const hold = setTimeout(() => {
       setOpening((cur) => cur ?? openingOf(commandsFor(agent, mineRef.current)));
@@ -262,7 +272,7 @@ function PaletteBody({ answerKey, asks, family, onClose, agent, paneId, scope, m
   return (
     // `--sheet-body-room` is set on a wide window's dialog alone: it stands in the middle, so it keeps one
     // height the same way (see the sheet's `h-[85dvh]` above).
-    <div className={cn(asks && "min-h-(--sheet-body-room)")}>
+    <div className={cn(tall && "min-h-(--sheet-body-room)")}>
       {agent && (
         <div className="mb-3 flex items-center gap-2">
           <AgentIcon agent={agent} className="size-6" />

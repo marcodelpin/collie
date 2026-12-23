@@ -148,13 +148,29 @@ describe("CommandPalette, the wait for the pane's list", () => {
     expect(shown()).toEqual(expected);
   });
 
-  it("keeps the sheet at one height when rows may still come, and only then", () => {
+  it.each([
+    ["during the wait are drawn at once", 100, ["/deploy"]],
+    ["after the drawing leave the rows on screen where they are", 700, common],
+  ])("the operator's own rows that land %s", async (_name, ms, expected) => {
     answerAfter(Infinity, []);
+    const { rerender } = render(<CommandPalette open {...props} />);
+    await wait(ms);
+    rerender(<CommandPalette open {...props} mine={[{ command: "/deploy", description: "Mine", takesArg: false, argHint: "" }]} />);
+    expect(shown()).toEqual(expected);
+  });
+
+  it("keeps the sheet at one height while rows may still come, also when the operator's own rows land meanwhile", () => {
+    answerAfter(Infinity, []);
+    const own = [{ command: "/deploy", description: "Mine", takesArg: false, argHint: "" }];
     const { rerender } = render(<CommandPalette open {...props} />);
     const panel = () => document.querySelector("[data-presentation]")!;
     expect(panel()).toHaveClass("h-[85dvh]");
-    rerender(<CommandPalette open {...props} mine={[{ command: "/deploy", description: "Mine", takesArg: false, argHint: "" }]} />);
+    rerender(<CommandPalette open {...props} mine={own} />);
+    expect(panel()).toHaveClass("h-[85dvh]");
+    rerender(<CommandPalette open={false} {...props} mine={own} />);
+    rerender(<CommandPalette open {...props} mine={own} />);
     expect(panel()).not.toHaveClass("h-[85dvh]");
+    expect(shown()).toEqual(["/deploy"]);
   });
 });
 
