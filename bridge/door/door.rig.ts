@@ -24,9 +24,7 @@ import type { AgentView } from "../types.ts";
 import type { UpdateMonitor } from "../update.ts";
 import type { TricksSurface } from "../tricks/service.ts";
 import { DoorSocket, doorSocketPath, type DoorHandler } from "./listener.ts";
-import { markDoor, runAsDoor, type DoorCaller } from "./mark.ts";
 import { loadPeerReader } from "./peer.ts";
-import { DOOR_HOST } from "./routes.ts";
 
 /** A part with exactly the named methods. */
 export function plainPart<T>(impl: Partial<T>): T {
@@ -110,20 +108,11 @@ export async function frontDoor(lead: boolean, tricks?: TricksSurface, crewLead?
     crewLead,
     crewRouter: lead ? () => () => Promise.resolve(null) : undefined,
   });
-  /** One request as the socket hands it over: marked with its caller, on the door's own handler. */
-  const ask = (path: string, init: RequestInit = {}): Promise<Response> => {
-    if (handler === null) throw new Error("the front door gave no door handler");
-    const answer = handler;
-    const caller: DoorCaller = { label: "test", pid: process.pid, uid: process.getuid?.() ?? 0, startTime: 1, exe: null, argv0: null };
-    const request = new Request(`http://${DOOR_HOST}${path}`, { ...init, headers: { ...init.headers, host: DOOR_HOST } });
-    markDoor(request, caller);
-    return runAsDoor(caller, () => answer(request));
-  };
   const stop = () => {
     void server.stop(true);
     rmSync(stateDir, { recursive: true, force: true });
   };
-  return { stateDir, server, phone, pressed, typed, handler: () => handler, ask, stop };
+  return { stateDir, server, phone, pressed, typed, handler: () => handler, stop };
 }
 
 /** {@link frontDoor} with the door open on its socket. */
