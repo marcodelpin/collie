@@ -1768,6 +1768,7 @@ export const en = {
   // --- commands (agent command palette) ---
   "commands.title": "Agent commands",
   "commands.search.placeholder": "Search {count} commands…",
+  "commands.used.heading": "Most used",
   "commands.common.hint": "Common · type to search all {count}",
   "commands.empty": "No commands match “{query}”.",
   "commands.confirm": "Confirm?",

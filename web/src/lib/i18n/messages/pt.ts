@@ -1536,6 +1536,7 @@ export const pt: Dictionary = {
   "actionSheet.save": "Salvar",
   "commands.title": "Comandos do agente",
   "commands.search.placeholder": "Buscar {count} comandos…",
+  "commands.used.heading": "Mais usados",
   "commands.common.hint": "Comuns · digite para buscar todos os {count}",
   "commands.empty": "Nenhum comando corresponde a “{query}”.",
   "commands.confirm": "Confirmar?",

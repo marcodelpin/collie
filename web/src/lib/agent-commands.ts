@@ -34,6 +34,8 @@ export interface AgentCommand {
   common: boolean;
   /** Destructive/disruptive enough to warrant a two-tap confirm (e.g. /clear wipes context). */
   dangerous: boolean;
+  /** 1 for the command this person uses most, as the pane's machine counts it; absent without a known use. */
+  usedRank?: number;
 }
 
 // ── Claude Code ──────────────────────────────────────────────────────────────
@@ -487,11 +489,16 @@ export function commandsFor(
   }));
 }
 
+function ranked(row: AgentCommand, usedRank: number | undefined): AgentCommand {
+  return usedRank === undefined ? row : { ...row, usedRank };
+}
+
 /**
  * The reference catalog with the on-disk skill and command candidates folded in.
  * Shipped built-in rows stay untouched (`common`, `dangerous`, `takesArg`, `description`); discovered
  * candidates join as searchable rows (`common: false`) with `takesArg: true` so tapping one stages
- * `/cmd ` (or `$skill `) into the composer for review rather than submitting immediately. No agent
+ * `/cmd ` (or `$skill `) into the composer for review rather than submitting immediately. A shipped
+ * row a file also names takes over that file's `usedRank` and nothing else of it. No agent
  * name is checked here: the bridge answers an empty list for an agent it has no loader for.
  */
 function withFound(
@@ -499,21 +506,44 @@ function withFound(
   found: readonly ClaudeCommand[],
 ): readonly AgentCommand[] {
   if (found.length === 0) return shipped;
+  const ranks = new Map(found.map((row) => [row.command, row.usedRank] as const));
   const seen = new Set(shipped.map((row) => row.command));
-  const merged = [...shipped];
+  const merged = shipped.map((row) => ranked(row, ranks.get(row.command)));
   for (const row of found) {
     if (seen.has(row.command)) continue;
     seen.add(row.command);
-    merged.push({
+    const entry: AgentCommand = {
       command: row.command,
       description: row.description,
       takesArg: true,
       argHint: row.argHint,
       common: false,
       dangerous: false,
-    });
+    };
+    merged.push(ranked(entry, row.usedRank));
   }
   return merged;
+}
+
+/** How many of the person's own most used commands the palette's first screen shows. */
+export const MOST_USED_LIMIT = 10;
+
+export interface FirstScreen {
+  used: readonly AgentCommand[];
+  common: readonly AgentCommand[];
+}
+
+/**
+ * The palette's first screen, before anything is typed: the commands this person uses most, most used
+ * first, then the shipped common ones without those. No known use leaves `used` empty.
+ */
+export function firstScreen(commands: readonly AgentCommand[]): FirstScreen {
+  const used = commands
+    .filter((row) => row.usedRank !== undefined)
+    .toSorted((a, b) => (a.usedRank ?? 0) - (b.usedRank ?? 0))
+    .slice(0, MOST_USED_LIMIT);
+  const shown = new Set(used.map((row) => row.command));
+  return { used, common: commands.filter((row) => row.common && !shown.has(row.command)) };
 }
 
 /** The agent names the shipped catalog is filed under — pinned against AGENT_FAMILIES in the tests. */

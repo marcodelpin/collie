@@ -20,6 +20,11 @@ export interface ClaudeCommand {
   description: string;
   /** The frontmatter `argument-hint`, or empty when the file declares none. */
   argHint: string;
+  /**
+   * 1 for the command the person uses most among these rows, 2 for the next (claude-usage.ts). Absent
+   * when there is no known use, and from a bridge older than the field.
+   */
+  usedRank?: number;
 }
 
 export interface ListOptions {
@@ -157,6 +162,10 @@ export function asObject(value: JsonValue | undefined): JsonObject | null {
 
 export function asString(value: JsonValue | undefined): string | undefined {
   return typeof value === "string" ? value : undefined;
+}
+
+export function asNumber(value: JsonValue | undefined): number | undefined {
+  return typeof value === "number" ? value : undefined;
 }
 
 function stringEntries(value: JsonValue | undefined): Map<string, OverrideState> {

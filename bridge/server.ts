@@ -143,6 +143,7 @@ import {
 import { discoverAgentSkills, skillAgentFor } from "./agent-skills.ts";
 import { canRestartNow } from "./agent-update.ts";
 import { claudeConfigDir, discoverClaudeCommands, type ClaudeCommand } from "./claude-commands.ts";
+import { rankByUse, readSkillUsage } from "./claude-usage.ts";
 import { canonicalAgent } from "../web/src/lib/operator-scope.ts";
 import { createOperatorCommands } from "./operator-commands.ts";
 import { createOperatorKeys } from "./operator-keys.ts";
@@ -3044,11 +3045,9 @@ export function startServer(opts: {
             commands = await discoverAgentSkills(skillAgent, { home, cwd, env: opts.accounts?.envOf(rt.name, pane) ?? process.env });
           }
         } else {
-          commands = await discoverClaudeCommands({
-            home,
-            cwd,
-            configDir: opts.accounts?.folderOf(rt.name, pane) ?? claudeConfigDir(cfg.journalRoots.claude, home),
-          });
+          const configDir = opts.accounts?.folderOf(rt.name, pane) ?? claudeConfigDir(cfg.journalRoots.claude, home);
+          commands = await discoverClaudeCommands({ home, cwd, configDir });
+          commands = rankByUse(commands, await readSkillUsage({ home, configDir }));
         }
       } catch (err) {
         console.warn(`[claude-commands] the scan failed, answering an empty list: ${String(err)}`);

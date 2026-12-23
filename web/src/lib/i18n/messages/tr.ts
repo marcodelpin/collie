@@ -1536,6 +1536,7 @@ export const tr: Dictionary = {
   "actionSheet.save": "Kaydet",
   "commands.title": "Aracı komutları",
   "commands.search.placeholder": "{count} komutta ara…",
+  "commands.used.heading": "En çok kullanılanlar",
   "commands.common.hint": "Ortak · {count} komutun tümünde aramak için yazın",
   "commands.empty": "“{query}” ile eşleşen komut yok.",
   "commands.confirm": "Onaylansın mı?",

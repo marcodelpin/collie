@@ -63,6 +63,10 @@ context (`/api/report/context`), and phone pairing approvals (`/api/pair/approve
 ([ADR 0086](../.adr/0086-reads-need-the-pairing-token.md)). The [Changes view](changes.md#who-may-use-it)
 asks the same right when it reads your home folder or above it.
 
+To order the command list by use, the bridge reads Claude Code's `.claude.json` (in the config folder and
+in your home). That file holds account data, so the bridge takes the `skillUsage` key alone, keeps names,
+counts and times, and sends the phone only a rank per command. Nothing else of the file is sent or logged.
+
 ```bash
 collie devices list             # what holds a credential, and when each was last seen
 collie devices revoke old-phone # effective immediately, no restart

@@ -1615,6 +1615,7 @@ export const ja: Dictionary = {
   // --- commands (agent command palette) ---
   "commands.title": "エージェントコマンド",
   "commands.search.placeholder": "{count} 件のコマンドを検索…",
+  "commands.used.heading": "よく使うコマンド",
   "commands.common.hint": "一般 · 入力して全 {count} 件を検索",
   "commands.empty": "「{query}」に一致するコマンドはありません",
   "commands.confirm": "実行しますか？",

@@ -1252,6 +1252,8 @@ export interface ClaudeCommand {
   command: string;
   description: string;
   argHint: string;
+  /** 1 for the most used of these rows; absent without a known use, and from an older bridge. */
+  usedRank?: number;
 }
 
 /** Validated shape of a discovered command or skill: `/` or `$` followed by up to 120 safe characters. */
@@ -1274,7 +1276,10 @@ export async function fetchClaudeCommands(paneId: string, scope?: Scope, signal?
     if (row === undefined) continue;
     const command = asJsonString(row.command);
     if (command === undefined || !CLAUDE_COMMAND_RE.test(command)) continue;
-    out.push({ command, description: asJsonString(row.description) ?? "", argHint: asJsonString(row.argHint) ?? "" });
+    const found: ClaudeCommand = { command, description: asJsonString(row.description) ?? "", argHint: asJsonString(row.argHint) ?? "" };
+    const rank = asJsonNumber(row.usedRank);
+    if (rank !== undefined && Number.isSafeInteger(rank) && rank > 0) found.usedRank = rank;
+    out.push(found);
   }
   return out;
 }

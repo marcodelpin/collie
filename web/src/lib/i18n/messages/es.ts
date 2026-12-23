@@ -1634,6 +1634,7 @@ export const es: Dictionary = {
   // --- commands (agent command palette) ---
   "commands.title": "Comandos del agente",
   "commands.search.placeholder": "Buscar en {count} comandos...",
+  "commands.used.heading": "Más usados",
   "commands.common.hint": "Comunes. Escriba para buscar los {count}",
   "commands.empty": "Ningún comando coincide con “{query}”.",
   "commands.confirm": "Confirmar",

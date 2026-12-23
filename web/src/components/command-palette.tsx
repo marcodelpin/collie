@@ -5,7 +5,7 @@ import { SearchField } from "@/components/ui/search-field";
 import { BottomSheet } from "@/components/ui/sheet";
 import { AgentIcon } from "@/components/agent-icon";
 import { usePendingConfirm } from "@/hooks/use-pending-confirm";
-import { commandsFor, type AgentCommand } from "@/lib/agent-commands";
+import { commandsFor, firstScreen, type AgentCommand } from "@/lib/agent-commands";
 import { fetchClaudeCommands, type ClaudeCommand } from "@/lib/api";
 import { canonicalAgent, rowsFor } from "@/lib/operator-scope";
 import type { Scope } from "@/lib/scope";
@@ -104,12 +104,14 @@ export function CommandPalette({
   }, [open, paneId, reset]);
 
   const q = query.trim().toLowerCase();
+  const first = firstScreen(all);
+  const used = q ? [] : first.used;
   const list = q
     ? all.filter(
         (c) =>
           c.command.toLowerCase().includes(q) || c.description.toLowerCase().includes(q),
       )
-    : all.filter((c) => c.common);
+    : first.common;
 
   function pick(c: AgentCommand) {
     if (c.takesArg) {
@@ -121,6 +123,45 @@ export function CommandPalette({
     reset();
     onSubmit(c.command);
     onClose();
+  }
+
+  function row(c: AgentCommand) {
+    const isPending = pending === c.command;
+    return (
+      <button
+        key={c.command}
+        type="button"
+        onClick={() => pick(c)}
+        className={cn(
+          "flex items-center gap-3 rounded-lg px-3 py-2.5 text-left transition-colors active:scale-[0.99]",
+          isPending ? "bg-destructive/10" : "hover:bg-accent",
+        )}
+      >
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-1.5">
+            <span
+              className={cn(
+                "font-mono text-sm font-semibold",
+                c.dangerous ? "text-destructive" : "text-foreground",
+              )}
+            >
+              {c.command}
+            </span>
+            {c.takesArg && (
+              <span className="font-mono text-[11px] text-muted-foreground">{c.argHint}</span>
+            )}
+          </div>
+          <p className="truncate text-xs text-muted-foreground">{c.description}</p>
+        </div>
+        {isPending ? (
+          <span className="shrink-0 text-xs font-medium text-destructive">{t("commands.confirm")}</span>
+        ) : c.takesArg ? (
+          <Icon name="command-takes-arg" className="size-4 shrink-0 text-muted-foreground" />
+        ) : (
+          <Icon name="run-command" className="size-4 shrink-0 text-muted-foreground" />
+        )}
+      </button>
+    );
   }
 
   return (
@@ -138,6 +179,13 @@ export function CommandPalette({
         placeholder={t("commands.search.placeholder", { count: all.length })}
       />
 
+      {used.length > 0 && (
+        <>
+          <p className="mb-2 text-[11px] label-caps text-muted-foreground">{t("commands.used.heading")}</p>
+          <div className="mb-3 flex flex-col gap-1">{used.map(row)}</div>
+        </>
+      )}
+
       {!q && (
         <p className="mb-2 text-[11px] label-caps text-muted-foreground">
           {t("commands.common.hint", { count: all.length })}
@@ -145,49 +193,12 @@ export function CommandPalette({
       )}
 
       <div className="flex flex-col gap-1">
-        {list.length === 0 && (
+        {list.length === 0 && used.length === 0 && (
           <p className="py-8 text-center text-sm text-muted-foreground">
             {t("commands.empty", { query })}
           </p>
         )}
-        {list.map((c) => {
-          const isPending = pending === c.command;
-          return (
-            <button
-              key={c.command}
-              type="button"
-              onClick={() => pick(c)}
-              className={cn(
-                "flex items-center gap-3 rounded-lg px-3 py-2.5 text-left transition-colors active:scale-[0.99]",
-                isPending ? "bg-destructive/10" : "hover:bg-accent",
-              )}
-            >
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-1.5">
-                  <span
-                    className={cn(
-                      "font-mono text-sm font-semibold",
-                      c.dangerous ? "text-destructive" : "text-foreground",
-                    )}
-                  >
-                    {c.command}
-                  </span>
-                  {c.takesArg && (
-                    <span className="font-mono text-[11px] text-muted-foreground">{c.argHint}</span>
-                  )}
-                </div>
-                <p className="truncate text-xs text-muted-foreground">{c.description}</p>
-              </div>
-              {isPending ? (
-                <span className="shrink-0 text-xs font-medium text-destructive">{t("commands.confirm")}</span>
-              ) : c.takesArg ? (
-                <Icon name="command-takes-arg" className="size-4 shrink-0 text-muted-foreground" />
-              ) : (
-                <Icon name="run-command" className="size-4 shrink-0 text-muted-foreground" />
-              )}
-            </button>
-          );
-        })}
+        {list.map(row)}
       </div>
     </BottomSheet>
   );

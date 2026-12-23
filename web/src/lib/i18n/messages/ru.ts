@@ -1612,6 +1612,7 @@ export const ru: Dictionary = {
   "actionSheet.save": "Сохранить",
   "commands.title": "Команды агента",
   "commands.search.placeholder": "Искать по {count} командам…",
+  "commands.used.heading": "Самые используемые",
   "commands.common.hint": "Частые · начните ввод для поиска по всем {count}",
   "commands.empty": "Нет команд по запросу «{query}».",
   "commands.confirm": "Подтвердить?",
