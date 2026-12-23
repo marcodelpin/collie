@@ -7,18 +7,23 @@ import type { JsonObject, JsonValue } from "./json.ts";
 import {
   asObject,
   asString,
+  canList,
   cleanDescription,
   discoveryDiskIo,
+  listFolder,
   MAX_COMMANDS,
-  MAX_SCAN_OPS,
   NAME_SEGMENT,
+  noteSpent,
   parseFrontmatter,
   parseJson,
   projectDirs,
   readSettingsText,
+  scanBudget,
+  warnCutOnce,
   type ClaudeCommand,
   type DiscoveryIo,
   type Frontmatter,
+  type ScanBudget,
 } from "./claude-commands.ts";
 
 // The skills and prompt commands seven agents other than Claude would load for a pane, read off this
@@ -76,10 +81,6 @@ const VALID_COMMAND = /^[/$][\p{L}\p{N}._:/-]{1,120}$/u;
 const CODEX_NAME = /^[A-Za-z0-9_:-]+$/;
 /** Muse's skill id, taken from the folder name. */
 const MUSE_ID = /^[a-z0-9][a-z0-9._-]{0,79}$/;
-
-interface ScanBudget {
-  ops: number;
-}
 
 interface Found {
   /** The SKILL.md, or the loose markdown file itself. */
@@ -187,24 +188,29 @@ async function scan(
   const out: Found[] = [];
   const visited = new Set<string>();
   const visit = async (dir: string, depth: number): Promise<void> => {
-    if (budget.ops <= 0) return;
+    if (budget.spent && !canList(budget)) return;
     const canonical = await io.realDir(dir, roots);
     if (canonical === null || visited.has(canonical)) return;
+    if (!canList(budget)) {
+      noteSpent(budget, dir);
+      return;
+    }
     visited.add(canonical);
-    budget.ops -= 1;
-    const entries = await io.list(dir, roots);
+    const entries = await listFolder(io, dir, roots, budget);
     if (entries === null) return;
-    for (const entry of entries.toSorted(byName)) {
-      if (budget.ops <= 0) break;
+    for (const [at, entry] of entries.toSorted(byName).entries()) {
       if ((rules.skipHidden && entry.name.startsWith(".")) || rules.skip.has(entry.name)) continue;
+      const loose = depth === 0 && rules.loose && entry.name.endsWith(".md") && entry.name !== SKILL_FILE;
+      if (!entry.dir && !loose) continue;
+      if (budget.ops <= 0) {
+        noteSpent(budget, dir, { done: at, total: entries.length });
+        break;
+      }
       const path = join(dir, entry.name);
       if (!entry.dir) {
-        if (depth === 0 && rules.loose && entry.name.endsWith(".md") && entry.name !== SKILL_FILE) {
-          if (budget.ops <= 0) break;
-          budget.ops -= 1;
-          const text = await io.read(path, roots);
-          if (text !== null) out.push({ path, name: entry.name.slice(0, -3), front: parseFrontmatter(text) });
-        }
+        budget.ops -= 1;
+        const text = await io.read(path, roots);
+        if (text !== null) out.push({ path, name: entry.name.slice(0, -3), front: parseFrontmatter(text) });
         continue;
       }
       const skill = await readSkillFile(io, path, roots, budget);
@@ -235,21 +241,27 @@ async function markdownIn(
   const out: MarkdownFile[] = [];
   const visited = new Set<string>();
   const visit = async (dir: string, rel: string[]): Promise<void> => {
-    if (budget.ops <= 0) return;
+    if (budget.spent && !canList(budget)) return;
     const canonical = await io.realDir(dir, roots);
     if (canonical === null || visited.has(canonical)) return;
+    if (!canList(budget)) {
+      noteSpent(budget, dir);
+      return;
+    }
     visited.add(canonical);
-    budget.ops -= 1;
-    const entries = await io.list(dir, roots);
+    const entries = await listFolder(io, dir, roots, budget);
     if (entries === null) return;
-    for (const entry of entries.toSorted(byName)) {
-      if (budget.ops <= 0) break;
+    for (const [at, entry] of entries.toSorted(byName).entries()) {
+      if (entry.dir ? rel.length + 1 >= depth : !entry.name.endsWith(".md")) continue;
+      if (budget.ops <= 0) {
+        noteSpent(budget, dir, { done: at, total: entries.length });
+        break;
+      }
       const path = join(dir, entry.name);
       if (entry.dir) {
-        if (rel.length + 1 < depth) await visit(path, [...rel, entry.name]);
+        await visit(path, [...rel, entry.name]);
         continue;
       }
-      if (!entry.name.endsWith(".md")) continue;
       budget.ops -= 1;
       const text = await io.read(path, roots);
       const front = text === null ? null : parseFrontmatter(text);
@@ -685,9 +697,8 @@ async function agyRows(
     [join(gemini, "skills"), personalRoots, ""],
   ];
   const plugins = join(gemini, "antigravity-cli", "plugins");
-  if (budget.ops > 0) {
-    budget.ops -= 1;
-    for (const plugin of ((await io.list(plugins, personalRoots)) ?? []).toSorted(byName)) {
+  if (canList(budget)) {
+    for (const plugin of ((await listFolder(io, plugins, personalRoots, budget)) ?? []).toSorted(byName)) {
       if (!plugin.dir || !NAME_SEGMENT.test(plugin.name)) continue;
       const pluginRoot = await io.realDir(join(plugins, plugin.name), personalRoots);
       if (pluginRoot !== null) tiers.push([join(pluginRoot, "skills"), [pluginRoot], `${plugin.name}:`]);
@@ -786,6 +797,8 @@ export async function discoverAgentSkills(
   agent: SkillAgent,
   where: SkillDiscovery,
   io?: DiscoveryIo,
+  /** Told when a limit leaves something out; each message is logged once without it. */
+  warnCut: (message: string) => void = warnCutOnce,
 ): Promise<ClaudeCommand[]> {
   const diskIo = io ?? discoveryDiskIo;
   const realHome = io === undefined ? await containedRealpath(where.home, where.home) : where.home;
@@ -803,12 +816,15 @@ export async function discoverAgentSkills(
   const walkCwd = realCwd === null ? null : io === undefined ? realCwd : where.cwd;
   const dirs = walkCwd === null ? [] : await projectDirs(diskIo, walkCwd, realHome);
   const projectRoots: readonly string[] = dirs.length > 0 ? [dirs.at(-1)!] : [];
-  const budget: ScanBudget = { ops: MAX_SCAN_OPS };
+  const budget = scanBudget(warnCut);
   const rows = await rowsFor(agent, { ...where, home: realHome, cwd: where.cwd }, diskIo, dirs, projectRoots, budget);
   const byCommand = new Map<string, ClaudeCommand>();
   for (const row of rows) {
     if (!VALID_COMMAND.test(row.command)) continue;
     if (!byCommand.has(row.command)) byCommand.set(row.command, row);
+  }
+  if (byCommand.size > MAX_COMMANDS) {
+    warnCut(`${realHome} and the pane's project: ${String(byCommand.size)} ${agent} commands found, only ${String(MAX_COMMANDS)} are listed`);
   }
   return [...byCommand.values()].slice(0, MAX_COMMANDS).toSorted((a, b) => (a.command < b.command ? -1 : a.command > b.command ? 1 : 0));
 }

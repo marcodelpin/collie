@@ -22,6 +22,13 @@ export interface ClaudeCommand {
   argHint: string;
 }
 
+export interface ListOptions {
+  /** Entries inspected at most; {@link MAX_DIR_ENTRIES} without it, and never more than that. */
+  limit?: number;
+  /** Told once how many entries were inspected and how many the folder holds. */
+  onCount?: (inspected: number, total: number) => void;
+}
+
 export interface ReadFileOptions {
   maxBytes?: number;
   truncate?: boolean;
@@ -34,7 +41,7 @@ export interface DiscoveryIo {
   /** True when `<dir>/.git` exists and resolves inside `roots`. */
   hasGit(dir: string, roots: readonly string[]): Promise<boolean>;
   /** The entries of `dir`, symlinks followed and sorted by name; null when absent, unreadable, or outside `roots`. */
-  list(dir: string, roots: readonly string[]): Promise<Array<{ name: string; dir: boolean }> | null>;
+  list(dir: string, roots: readonly string[], opts?: ListOptions): Promise<Array<{ name: string; dir: boolean }> | null>;
   /** The file's text, or null when absent, unreadable, not a regular file, or outside `roots`. */
   read(path: string, roots: readonly string[], opts?: ReadFileOptions): Promise<string | null>;
 }
@@ -45,10 +52,15 @@ const MAX_FILE_BYTES = 64 * 1024;
 export const MAX_SETTINGS_BYTES = 256 * 1024;
 /** Maximum commands returned in one response. */
 export const MAX_COMMANDS = 1000;
-/** Maximum directory entries inspected in a single folder. */
-const MAX_DIR_ENTRIES = 256;
-/** Shared work budget across all directory entries and file reads in a single discovery call. */
-export const MAX_SCAN_OPS = 1000;
+/** Maximum directory entries inspected in a single folder. People keep 300 skills in one; this leaves room. */
+export const MAX_DIR_ENTRIES = 1024;
+/**
+ * Shared budget of folder listings and file reads in a single discovery call. A skill costs one read,
+ * and in a loader that descends into it one listing more, plus two for each folder inside it.
+ */
+export const MAX_SCAN_OPS = 4000;
+/** Directory entries inspected in a single discovery call, over all folders: the bound on a wide AND deep tree. */
+const MAX_SCAN_ENTRIES = 16_000;
 /** How many folders the walk from the cwd to the repository root may climb. */
 const MAX_WALK = 32;
 const MAX_DESCRIPTION = 200;
@@ -85,7 +97,7 @@ export const discoveryDiskIo: DiscoveryIo = {
   async hasGit(dir, roots) {
     return (await realUnder(join(dir, ".git"), roots)) !== null;
   },
-  async list(dir, roots) {
+  async list(dir, roots, opts) {
     const realDir = await realUnder(dir, roots);
     if (realDir === null) return null;
     let names: string[];
@@ -94,8 +106,10 @@ export const discoveryDiskIo: DiscoveryIo = {
     } catch {
       return null;
     }
+    const inspected = names.toSorted((a, b) => a.localeCompare(b)).slice(0, Math.min(opts?.limit ?? MAX_DIR_ENTRIES, MAX_DIR_ENTRIES));
+    opts?.onCount?.(inspected.length, names.length);
     const out: Array<{ name: string; dir: boolean }> = [];
-    for (const name of names.toSorted((a, b) => a.localeCompare(b)).slice(0, MAX_DIR_ENTRIES)) {
+    for (const name of inspected) {
       const realEntry = await realUnder(join(realDir, name), roots);
       if (realEntry === null) continue;
       try {
@@ -265,8 +279,69 @@ export async function projectDirs(io: DiscoveryIo, cwd: string, home: string): P
   return dirs.slice(0, 1);
 }
 
-interface ScanBudget {
+export interface ScanBudget {
+  /** Listings and reads left, see {@link MAX_SCAN_OPS}. */
   ops: number;
+  /** Directory entries left, see {@link MAX_SCAN_ENTRIES}. */
+  entries: number;
+  /** The scan has already said that it ran out. */
+  spent: boolean;
+  /** Told whenever a limit leaves something out. */
+  cut: (message: string) => void;
+}
+
+export function scanBudget(cut: (message: string) => void): ScanBudget {
+  return { ops: MAX_SCAN_OPS, entries: MAX_SCAN_ENTRIES, spent: false, cut };
+}
+
+/** Cut warnings already logged. The palette scans on every open, and one line per cut is enough. */
+const toldCuts = new Set<string>();
+const MAX_TOLD_CUTS = 200;
+
+/** The default for {@link ScanBudget.cut}: each message once per run of the bridge; new counts are a new message. */
+export function warnCutOnce(message: string): void {
+  if (toldCuts.has(message)) return;
+  if (toldCuts.size >= MAX_TOLD_CUTS) toldCuts.clear();
+  toldCuts.add(message);
+  console.warn(`[claude-commands] ${message}`);
+}
+
+/** Says once per scan that the shared budget ran out, and where. */
+export function noteSpent(budget: ScanBudget, where: string, read?: { done: number; total: number }): void {
+  if (budget.spent) return;
+  budget.spent = true;
+  const counts = read === undefined ? "it was not read" : `${String(read.done)} of its ${String(read.total)} entries were read`;
+  budget.cut(
+    `${where}: ${counts} before the scan reached its limit (${String(MAX_SCAN_OPS)} reads, ${String(MAX_SCAN_ENTRIES)} entries); the rest and the folders after it are not listed`,
+  );
+}
+
+/** One folder's entries, paid from the budget; a folder cut at the per-folder limit is reported with its counts. */
+export async function listFolder(
+  io: DiscoveryIo,
+  dir: string,
+  roots: readonly string[],
+  budget: ScanBudget,
+): Promise<Array<{ name: string; dir: boolean }> | null> {
+  budget.ops -= 1;
+  let inspected: number | null = null;
+  const entries = await io.list(dir, roots, {
+    limit: Math.min(MAX_DIR_ENTRIES, budget.entries),
+    onCount: (seen, total) => {
+      inspected = seen;
+      if (seen < total) budget.cut(`${dir} holds ${String(total)} entries, only the first ${String(seen)} by name are listed`);
+    },
+  });
+  budget.entries -= inspected ?? entries?.length ?? 0;
+  return entries;
+}
+
+/** Whether another folder can be listed. */
+export function canList(budget: ScanBudget): boolean {
+  return budget.ops > 0 && budget.entries > 0;
+}
+
+interface CommandScan extends ScanBudget {
   visitedDirs: Set<string>;
 }
 
@@ -277,10 +352,13 @@ async function readCommandFile(
   prefix: string,
   useFrontName: boolean,
   roots: readonly string[],
-  budget: ScanBudget,
+  budget: CommandScan,
   warn: (m: string) => void,
 ): Promise<ClaudeCommand | null> {
-  if (budget.ops <= 0) return null;
+  if (budget.ops <= 0) {
+    noteSpent(budget, path);
+    return null;
+  }
   budget.ops -= 1;
   const text = await io.read(path, roots);
   if (text === null) return null;
@@ -306,18 +384,23 @@ async function skillsIn(
   io: DiscoveryIo,
   root: string,
   roots: readonly string[],
-  budget: ScanBudget,
+  budget: CommandScan,
   warn: (m: string) => void,
   prefix = "",
 ): Promise<ClaudeCommand[]> {
-  if (budget.ops <= 0) return [];
-  budget.ops -= 1;
-  const entries = await io.list(root, roots);
+  if (!canList(budget)) {
+    if (!budget.spent && (await io.realDir(root, roots)) !== null) noteSpent(budget, root);
+    return [];
+  }
+  const entries = await listFolder(io, root, roots, budget);
   if (entries === null) return [];
   const out: ClaudeCommand[] = [];
-  for (const entry of entries) {
-    if (budget.ops <= 0 || out.length >= MAX_COMMANDS) break;
+  for (const [at, entry] of entries.entries()) {
     if (!entry.dir || !NAME_SEGMENT.test(entry.name)) continue;
+    if (budget.ops <= 0) {
+      noteSpent(budget, root, { done: at, total: entries.length });
+      break;
+    }
     const row = await readCommandFile(io, join(root, entry.name, "SKILL.md"), entry.name, prefix, true, roots, budget, warn);
     if (row !== null) out.push(row);
   }
@@ -330,33 +413,33 @@ async function commandsIn(
   root: string,
   prefix: string,
   roots: readonly string[],
-  budget: ScanBudget,
+  budget: CommandScan,
   warn: (m: string) => void,
   depth = 0,
 ): Promise<ClaudeCommand[]> {
-  if (depth > 4 || budget.ops <= 0) return [];
+  if (depth > 4 || (budget.spent && !canList(budget))) return [];
   const canonical = await io.realDir(root, roots);
   if (canonical === null || budget.visitedDirs.has(canonical)) return [];
+  if (!canList(budget)) {
+    noteSpent(budget, root);
+    return [];
+  }
   budget.visitedDirs.add(canonical);
-  budget.ops -= 1;
-  const entries = await io.list(root, roots);
+  const entries = await listFolder(io, root, roots, budget);
   if (entries === null) return [];
   const out: ClaudeCommand[] = [];
-  for (const entry of entries) {
-    if (budget.ops <= 0 || out.length >= MAX_COMMANDS) break;
+  for (const [at, entry] of entries.entries()) {
+    const name = entry.dir ? entry.name : entry.name.slice(0, -3);
+    if ((!entry.dir && !entry.name.endsWith(".md")) || !NAME_SEGMENT.test(name)) continue;
+    if (budget.ops <= 0) {
+      noteSpent(budget, root, { done: at, total: entries.length });
+      break;
+    }
     const path = join(root, entry.name);
     if (entry.dir) {
-      if (!NAME_SEGMENT.test(entry.name)) continue;
-      const sub = await commandsIn(io, path, `${prefix}${entry.name}:`, roots, budget, warn, depth + 1);
-      for (const item of sub) {
-        if (out.length >= MAX_COMMANDS) break;
-        out.push(item);
-      }
+      out.push(...(await commandsIn(io, path, `${prefix}${name}:`, roots, budget, warn, depth + 1)));
       continue;
     }
-    if (!entry.name.endsWith(".md")) continue;
-    const name = entry.name.slice(0, -3);
-    if (!NAME_SEGMENT.test(name)) continue;
     const row = await readCommandFile(io, path, name, prefix, false, roots, budget, warn);
     if (row !== null) out.push(row);
   }
@@ -445,7 +528,7 @@ async function pluginRows(
   io: DiscoveryIo,
   plugin: InstalledPlugin,
   personalRoots: readonly string[],
-  budget: ScanBudget,
+  budget: CommandScan,
   warn: (m: string) => void,
 ): Promise<ClaudeCommand[]> {
   // The plugin folder is a personal location: it must resolve inside the config dir or the home.
@@ -491,7 +574,11 @@ async function pluginRows(
   const commands = manifest.commands;
   const commandMap = Array.isArray(commands) ? null : asObject(commands);
   if (commandMap !== null) {
-    for (const [name, spec] of Object.entries(commandMap).slice(0, MAX_DIR_ENTRIES)) {
+    const listed = Object.entries(commandMap);
+    if (listed.length > MAX_DIR_ENTRIES) {
+      budget.cut(`${manifestPath} names ${String(listed.length)} commands, only the first ${String(MAX_DIR_ENTRIES)} are listed`);
+    }
+    for (const [name, spec] of listed.slice(0, MAX_DIR_ENTRIES)) {
       const entry = asObject(spec);
       if (entry === null || !NAME_SEGMENT.test(name)) continue;
       const source = insidePlugin(root, entry.source);
@@ -594,14 +681,13 @@ export async function discoverClaudeCommands(opts: DiscoverOptions): Promise<Cla
 
   // Scan order is the budget's priority: personal and project rows are read before any plugin row,
   // so a plugin-heavy machine cannot starve them. Precedence for a clashing name is the order below.
-  const budget: ScanBudget = { ops: MAX_SCAN_OPS, visitedDirs: new Set() };
+  const budget: CommandScan = { ...scanBudget(opts.warn ?? warnCutOnce), visitedDirs: new Set() };
   const personal: ClaudeCommand[] = [
     ...(await skillsIn(io, join(configDir, "skills"), personalRoots, budget, warn)),
     ...(await commandsIn(io, join(configDir, "commands"), "", personalRoots, budget, warn)),
   ];
   const project: ClaudeCommand[] = [];
   for (const dir of dirs) {
-    if (budget.ops <= 0) break;
     const projectRoots = [root ?? dir];
     project.push(...(await skillsIn(io, join(dir, ".claude", "skills"), projectRoots, budget, warn)));
     project.push(...(await commandsIn(io, join(dir, ".claude", "commands"), "", projectRoots, budget, warn)));
@@ -616,7 +702,10 @@ export async function discoverClaudeCommands(opts: DiscoverOptions): Promise<Cla
   );
   if (installed !== null) {
     for (const item of installedPlugins(installed, enabledPlugins, dirs, warn)) {
-      if (budget.ops <= 0) break;
+      if (!canList(budget)) {
+        noteSpent(budget, item.installPath);
+        break;
+      }
       plugin.push(...(await pluginRows(io, item, personalRoots, budget, warn)));
     }
   }
@@ -632,6 +721,9 @@ export async function discoverClaudeCommands(opts: DiscoverOptions): Promise<Cla
     }
   }
   // One cap for the response: past it, plugin rows give way before personal and project rows do.
+  if (byName.size > MAX_COMMANDS) {
+    budget.cut(`${configDir} and the pane's project: ${String(byName.size)} commands found, only ${String(MAX_COMMANDS)} are listed`);
+  }
   let room = MAX_COMMANDS;
   let pluginRoom = MAX_COMMANDS - [...byName.values()].filter((e) => !e.fromPlugin).length;
   const out: ClaudeCommand[] = [];

@@ -8,6 +8,7 @@ import {
   discoverClaudeCommands,
   discoveryDiskIo,
   MAX_COMMANDS,
+  MAX_DIR_ENTRIES,
   MAX_SCAN_OPS,
   parseFrontmatter,
   type DiscoveryIo,
@@ -277,20 +278,20 @@ describe("discoverClaudeCommands: the bounds a reader of the operator's disk kee
     expect(rows.length).toBeLessThan(MAX_SCAN_OPS + 500);
   });
 
-  test("real disk: one folder lists at most 256 entries, and a file is read only to its 64 KiB head", async () => {
+  test("real disk: one folder lists at most MAX_DIR_ENTRIES entries, and a file is read only to its 64 KiB head", async () => {
     const sandbox = await mkdtemp(join(tmpdir(), "collie-claude-bounds-"));
     try {
       const home = join(sandbox, "home");
       const configDir = join(home, ".claude");
       const commands = join(configDir, "commands");
       await mkdir(commands, { recursive: true });
-      for (let i = 0; i < 300; i++) await writeFile(join(commands, `c${String(i).padStart(3, "0")}.md`), "x");
+      for (let i = 0; i < MAX_DIR_ENTRIES + 44; i++) await writeFile(join(commands, `c${String(i).padStart(4, "0")}.md`), "x");
       const big = join(commands, "zz-big.md");
       const secretBody = "SECRET-BODY-LINE ".repeat(20_000);
       await writeFile(big, `---\ndescription: head only\n---\n${secretBody}`);
 
       const listed = await discoveryDiskIo.list(commands, [configDir]);
-      expect(listed?.length).toBe(256);
+      expect(listed?.length).toBe(MAX_DIR_ENTRIES);
 
       const head = await discoveryDiskIo.read(big, [configDir]);
       expect(head).not.toBeNull();
@@ -298,7 +299,7 @@ describe("discoverClaudeCommands: the bounds a reader of the operator's disk kee
       expect(head!.length).toBeLessThan(secretBody.length);
 
       const rows = await discoverClaudeCommands({ home, cwd: null, configDir });
-      expect(rows.length).toBeLessThanOrEqual(256);
+      expect(rows.length).toBeLessThanOrEqual(MAX_COMMANDS);
       for (const row of rows) {
         expect(Object.keys(row).toSorted()).toEqual(["argHint", "command", "description"]);
         expect(JSON.stringify(row)).not.toContain("SECRET-BODY-LINE");
