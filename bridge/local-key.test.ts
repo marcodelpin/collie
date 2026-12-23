@@ -62,7 +62,7 @@ function planted(fields: readonly string[], keptValues: JsonObject): JsonObject 
 }
 
 const AGENT_VIEW = fieldsOf(TYPES, "export interface AgentView {");
-const PANE_WIRE = [...AGENT_VIEW.filter((f) => f !== "agentSession" && f !== "sessionAgent"), ...fieldsOf(TYPES, "export type PaneWire = Omit<AgentView, \"agentSession\" | \"sessionAgent\"> & {")];
+const PANE_WIRE = [...AGENT_VIEW.filter((f) => f !== "agentSession" && f !== "sessionAgent" && f !== "pendingWork"), ...fieldsOf(TYPES, "export type PaneWire = Omit<AgentView, \"agentSession\" | \"sessionAgent\" | \"pendingWork\"> & {")];
 const SNAPSHOT = fieldsOf(TYPES, "export interface SnapshotResponse {");
 const SESSION = [...fieldsOf(TYPES, "export interface SessionSummary {"), ...fieldsOf(TYPES, "export interface SessionCard {")];
 const SERVER = fieldsOf(TYPES, "export interface ServerSummary {");
