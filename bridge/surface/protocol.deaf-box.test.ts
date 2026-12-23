@@ -852,13 +852,14 @@ describe("the counsel review of 1.24.1: a pending probe's life, the truthful ref
     expect(pane.submitted).toEqual([]);
   });
 
-  test("rule 4: on a pane that is not starting, a box that keeps the probe after Backspace keeps the old words", async () => {
+  test("rule 4: on a pane that is not starting, a box that keeps the probe after Backspace says the agent does not draw", async () => {
     const pane = new OmpPane(OMP_UP);
     pane.floor = P;
     const { send } = rig(pane, { harness: "omp" });
     const answer = await send("no window");
     expect(answer.receipt).toMatchObject({ outcome: "refused", reason: "probe_failed", keys: ["probe", "Backspace"] });
-    expect(answer.receipt?.detail).toBe("Backspace did not give the box back as it was.");
+    expect(answer.receipt?.detail).toBe("The agent is not drawing yet, so nothing of your message was typed. Send it again in a moment.");
+    expect(answer.cause).toBe("not_drawing");
   });
 
   /** A plain send held on a pane the multiplexer names omp (generation `omp:-`), with holds. */

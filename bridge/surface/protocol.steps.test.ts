@@ -229,7 +229,7 @@ describe("the probe", () => {
       expect(answer.receipt).toMatchObject({ outcome: "refused", reason: "probe_failed", keys: ["probe", "Backspace"] });
       expect(answer.receipt?.gapsMs.probeWrite).toBe(600);
       expect(answer.receipt?.gapsMs.probe).toBeGreaterThan(0);
-      expect(answer.receipt?.gapsMs.probe).toBeLessThanOrEqual(BOUNDS.probe.ms);
+      expect(answer.receipt?.gapsMs.probe).toBeLessThanOrEqual(BOUNDS.probe.ms + LATE_PROBE.ms);
     });
   });
 });

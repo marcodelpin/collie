@@ -207,6 +207,14 @@
 // and takes it out, in the same box, a shell-mode box too, and an Enter from the pad meets an empty box. The
 // refusal stays `probe_failed`, with the cause `not_drawing`, and the phone may try it again by itself. A box
 // that held a draft, a pane whose harness is starting, and a last read with anything open get no such key.
+// The Backspace may be the key an agent draws late (collie-qyj, 2026-12-23): a Claude Code started three minutes
+// before on a loaded host drew the probe at once and its Backspace seconds later. The send had looked for 0.3 s
+// and refused, calling Collie's own character a draft. While the box shows exactly what S0 held plus the probe,
+// the wait for the Backspace gets the late-probe window too. When that ends as well, on a box S0 found empty, the
+// refusal is `not_drawing`: nothing of the message was typed, and the Backspace stands right behind the character
+// it takes out. The next requests on that pane, for {@link OWED_BACK_MS}, type nothing while the character still
+// stands: they wait for it to go, and then go on or refuse the same way. After that time the Backspace counts as
+// lost and the residue rule takes the character out.
 //
 // A placeholder on a read with no styling (M78 spec 06, 2026-10-30): a multiplexer that hands out plain
 // text (herdr-core) drops the faint attribute and the colour that mark an empty box's placeholder, so a
@@ -549,6 +557,11 @@ const PARTIAL_READ = "The terminal says rows may be missing from the screen it r
 
 /** The detail of a probe the agent did not draw in time and that Collie took back unseen (`not_drawing`). */
 const NOT_DRAWING = "The agent is not drawing yet, so nothing of your message was typed. Send it again in a moment.";
+/**
+ * How long a Backspace the agent did not draw is waited for before it counts as lost: longer than the phone tries
+ * a message again by itself (`AUTO_SEND_FOR_MS`, web/src/lib/auto-send.ts).
+ */
+const OWED_BACK_MS = 100_000;
 /** The {@link SendAnswer.cause} of that refusal. */
 const NOT_DRAWING_CAUSE: SendCause = "not_drawing";
 
@@ -3316,6 +3329,26 @@ function untouchedBox(s0: Snap, now: Snap, probe: string): boolean {
   return idleAndEmpty(s0) && idleAndEmpty(now) && !cueAppeared(s0, now) && countIn(now.texts, probe) === countIn(s0.texts, probe);
 }
 
+/**
+ * Whether an idle box holds exactly `prefix` and the probe character, with nothing open: the probe was drawn and
+ * its Backspace was not, yet.
+ */
+function probeStands(snap: Snap | null, prefix: string, probe: string): boolean {
+  if (snap === null || snap.frame === null || snap.otherScreen !== null) return false;
+  if (snap.surface.turn !== "idle" || snap.surface.modal !== "none") return false;
+  return wsFree(boxText(snap.frame)) === wsFree(prefix) + probe;
+}
+
+/** The refusal of a send whose probe or Backspace the agent has not drawn (`not_drawing`), over the read it names. */
+function notDrawnYet(seen: Snap): Ended {
+  return new Ended("refused", "probe_failed", sawNote(seen, { detail: NOT_DRAWING, framed: true, cause: NOT_DRAWING_CAUSE }));
+}
+
+/** One pane of one session, as a key. */
+function paneKey(state: RunState): string {
+  return `${state.target.session}\u0000${state.target.paneId}`;
+}
+
 /** The index of the last row with any non-blank character, or -1. */
 function lastFilled(rows: readonly string[]): number {
   return rows.findLastIndex((row) => row.trim().length > 0);
@@ -3851,6 +3884,8 @@ export class SendProtocol {
   private readonly startWaits = new Set<string>();
   /** The text a send of this phone or client typed and left in the box, per pane ({@link LeftTyped}, {@link finishesOwnText}). */
   private readonly leftTyped = new Map<string, LeftTyped>();
+  /** When a send ended with its probe drawn and the Backspace behind it not, per pane ({@link owedBackspace}). */
+  private readonly owedBack = new Map<string, number>();
   /** A serial for {@link retryCommandId}: two tries of one send never share a command id. */
   private dataRetries = 0;
   /**
@@ -5780,6 +5815,13 @@ export class SendProtocol {
     if (state.starting && s0.frame === null && (!state.startingNamed || askOf(s0.surface.modal) === null)) {
       throw new Ended("refused", "probe_failed", { surface: s0.surface, framed: false, detail: notStartedDetail(match) });
     }
+    if (writes) {
+      const drawn = await this.owedBackspace(state, s0);
+      if (drawn !== s0) {
+        s0 = drawn;
+        state.marks.s0 = s0;
+      }
+    }
     this.atS0(state, s0);
     // The person's override on a screen that is not free (M102 spec 12): refused only for a moved screen
     // or a menu, typed with no key on a reading that would have refused, else on as before.
@@ -7406,19 +7448,64 @@ export class SendProtocol {
     // below the floor.
     const extraMs = shownLate ? Math.min(wantedMs, Math.max(PROBE_BACK_FLOOR_MS, this.lateRoom(state))) : wantedMs;
     if (extraMs > 0) this.stretch(state, extraMs);
-    const back = await this.poll(state, "probe", { reads: backReads, ms: remainingMs + extraMs }, (snap) => {
+    const givenBack = (snap: Snap): Verdict => {
       if (s0.frame !== null) {
         if (snap.frame === null) return "wait";
         return boxText(snap.frame) === boxText(s0.frame) ? "pass" : "wait";
       }
       return snap.plain.join("\n") === s0.plain.join("\n") ? "pass" : "wait";
-    });
+    };
+    let back = await this.poll(state, "probe", { reads: backReads, ms: remainingMs + extraMs }, givenBack);
+    if (back.verdict !== "pass" && !state.starting && s0.frame !== null && probeStands(back.snap, prefix, probe)) {
+      // The agent draws the Backspace late (the header): the same window the probe gets, inside the send's own end.
+      back = await this.lateBack(state, back, givenBack);
+      if (back.verdict !== "pass" && idleAndEmpty(s0) && probeStands(back.snap, prefix, probe) && !cueAppeared(s0, back.snap!)) {
+        this.owedBack.set(paneKey(state), this.now());
+        throw notDrawnYet(s0);
+      }
+    }
     if (back.verdict !== "pass") {
       // The decision stands (refused, nothing sent); only the words follow what the reads prove.
       const unproven = state.starting || back.snap === null || (s0.frame !== null && back.snap.frame === null);
       throw failed(unproven ? unconfirmedClean(probe) : "Backspace did not give the box back as it was.", back.snap);
     }
     return { landing, base: s0 };
+  }
+
+  /** Reads on for a Backspace the agent has not drawn, for {@link LATE_PROBE} or what the send has left. */
+  private async lateBack(
+    state: RunState,
+    last: { readonly snap: Snap | null; readonly verdict: Verdict; readonly reads: number },
+    test: (snap: Snap) => Verdict,
+  ): Promise<{ readonly snap: Snap | null; readonly verdict: Verdict; readonly reads: number }> {
+    const window = Math.min(LATE_PROBE.ms, this.lateRoom(state));
+    if (window <= 0) return last;
+    const opened = this.now();
+    this.stretch(state, window);
+    const late = await this.poll(state, "probe", { ...LATE_PROBE, ms: window }, test);
+    // The part of the window nobody needed is not the request's.
+    state.deadline -= Math.max(0, window - (this.now() - opened));
+    return { snap: late.snap ?? last.snap, verdict: late.verdict, reads: last.reads + late.reads };
+  }
+
+  /**
+   * S0 of a request that would type, on a pane whose last probe is still waiting for its Backspace (the header):
+   * nothing is typed while the character stands. Once it went, the request goes on from a fresh S0; while it does
+   * not, the refusal is `not_drawing` again. A box that shows anything else ends the wait and keeps its own rules.
+   */
+  private async owedBackspace(state: RunState, s0: Snap): Promise<Snap> {
+    const key = paneKey(state);
+    const since = this.owedBack.get(key);
+    if (since === undefined) return s0;
+    if (this.now() - since > OWED_BACK_MS || this.residueOf(state, s0) !== 1) {
+      this.owedBack.delete(key);
+      return s0;
+    }
+    const late = await this.lateBack(state, { snap: s0, verdict: "wait", reads: 0 }, (snap) => (snap.frame !== null && this.residueOf(state, snap) === 0 ? "pass" : "wait"));
+    if (late.verdict !== "pass") throw notDrawnYet(s0);
+    this.owedBack.delete(key);
+    this.stretch(state, BOUNDS.s0.ms);
+    return this.stableRead(state, "s0");
   }
 
   /**
@@ -7472,7 +7559,7 @@ export class SendProtocol {
       if (!(err instanceof Ended) || err.reason === "bound") throw err;
       return new Ended("refused", "probe_failed", sawNote(seen, { detail: `The probe character did not show in the box. ${probeMayRemain(probe)}`, framed: true }));
     }
-    return new Ended("refused", "probe_failed", sawNote(seen, { detail: NOT_DRAWING, framed: true, cause: NOT_DRAWING_CAUSE }));
+    return notDrawnYet(seen);
   }
 
   /**

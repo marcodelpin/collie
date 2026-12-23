@@ -1,0 +1,162 @@
+// A send whose probe character the agent drew and whose Backspace it did not draw in time (collie-qyj, 2026-12-23).
+// The first message to a Claude Code started three minutes before, on a host with load 50, ended `probe_failed`:
+// "The box held a draft ... Backspace did not give the box back as it was". The draft was Collie's own probe
+// character: the box was empty but for the grey suggestion, and the next send went. The fake pane draws the probe
+// at once and then nothing for a while; what it is sent waits in the terminal and is drawn in order.
+
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { muxAck, muxOk, type MuxAck, type MuxGrid, type MuxOutcome } from "../mux/types.ts";
+import { profileFor } from "../../web/src/lib/surface/profile.ts";
+import type { SendAnswer } from "../../web/src/lib/surface/send.ts";
+import { KeyGate } from "./key-gate.ts";
+import { PROBE_MARKER } from "./probe-marker.ts";
+import { LATE_SEND_MAX_MS, RowRing, SendProtocol, SessionLocks } from "./protocol.ts";
+import { RequestStore } from "./requests.ts";
+
+const P = PROBE_MARKER;
+const ESC = "\u001b";
+const RULE = "\u2500".repeat(80);
+const FAINT_SUGGESTION = `${ESC}[2mTry "fix lint errors"${ESC}[0m`;
+
+/** An idle Claude Code box with its grey suggestion, which stops drawing for `freeze` ms at each Backspace it is sent. */
+class SlowPane {
+  box = "";
+  submitted: string[] = [];
+  keys: string[] = [];
+  freeze = 0;
+  /** Every Backspace is lost on the way. */
+  losesBackspace = false;
+  private frozenUntil = 0;
+  private waiting: string[] = [];
+  private reads = 0;
+
+  constructor(private readonly clock: { now: number }) {}
+
+  readGrid = (paneId: string): Promise<MuxOutcome<MuxGrid>> => {
+    this.drain();
+    const inside = this.box === "" ? FAINT_SUGGESTION : this.box;
+    const text = ["\u25cf Ready.", "", RULE, `\u276f\u00a0${inside}`, RULE, "  ? for shortcuts"].join("\n");
+    return Promise.resolve(muxOk({ paneId, text, truncated: false, revision: ++this.reads }));
+  };
+
+  typeText = (_paneId: string, text: string): Promise<MuxAck> => {
+    this.waiting.push(text);
+    this.drain();
+    return Promise.resolve(muxAck());
+  };
+
+  writeKeys = (_paneId: string, keys: readonly string[]): Promise<MuxAck> => {
+    for (const key of keys) {
+      this.keys.push(key);
+      if (key === "Backspace" && this.losesBackspace) continue;
+      if (key === "Backspace" && this.freeze > 0) {
+        this.frozenUntil = Math.max(this.frozenUntil, this.clock.now + this.freeze);
+        this.freeze = 0;
+      }
+      this.waiting.push(`<${key}>`);
+    }
+    this.drain();
+    return Promise.resolve(muxAck());
+  };
+
+  private drain(): void {
+    if (this.clock.now < this.frozenUntil) return;
+    for (const item of this.waiting.splice(0)) {
+      if (item === "<Backspace>") this.box = this.box.slice(0, -1);
+      else if (item === "<Enter>") {
+        if (this.box !== "") this.submitted.push(this.box);
+        this.box = "";
+      } else this.box += item;
+    }
+  }
+}
+
+let dir: string;
+beforeEach(() => {
+  dir = mkdtempSync(join(tmpdir(), "collie-late-backspace-"));
+});
+afterEach(() => rmSync(dir, { recursive: true, force: true }));
+
+let ids = 0;
+
+function rig() {
+  const clock = { now: 1_000_000 };
+  const now = (): number => clock.now;
+  const pane = new SlowPane(clock);
+  const protocol = new SendProtocol({
+    mux: { readGrid: pane.readGrid, typeText: pane.typeText, pasteText: pane.typeText },
+    gate: new KeyGate(pane, now),
+    store: new RequestStore(join(dir, "sends"), now),
+    locks: new SessionLocks(),
+    ring: new RowRing(),
+    profile: (harness: string) => Promise.resolve(profileFor(harness, "2.1.357", { log: () => undefined })),
+    generation: () => "gen-1",
+    now,
+    sleep: (ms: number) => {
+      clock.now += ms;
+      return Promise.resolve();
+    },
+  });
+  const send = (text: string): Promise<SendAnswer> =>
+    protocol.handle({ id: `00000000-0000-4000-8000-${String(++ids).padStart(12, "0")}`, text, mode: "send" }, { session: "main", paneId: "w2:p1", harness: "claude" });
+  return { pane, clock, send };
+}
+
+describe("a probe the agent drew, and a Backspace it draws late", () => {
+  test("the first send goes on one tap when the Backspace is drawn some seconds late", async () => {
+    for (const freeze of [0, 1_500, 4_000, 6_500]) {
+      const { pane, clock, send } = rig();
+      const from = clock.now;
+      pane.freeze = freeze;
+      expect((await send("hello there")).receipt).toMatchObject({ outcome: "sent", keys: ["probe", "Backspace", "Enter"] });
+      expect(pane.submitted).toEqual(["hello there"]);
+      expect(pane.box).toBe("");
+      expect(clock.now - from).toBeLessThan(LATE_SEND_MAX_MS);
+    }
+  });
+
+  test("an agent frozen past the wait: the refusal names the agent, not a draft, and a repeat types nothing more", async () => {
+    const { pane, clock, send } = rig();
+    pane.freeze = 40_000;
+    const from = clock.now;
+    const first = await send("hello there");
+    expect(clock.now - from).toBeLessThan(LATE_SEND_MAX_MS);
+    expect(first.receipt).toMatchObject({ outcome: "refused", reason: "probe_failed", keys: ["probe", "Backspace"] });
+    expect(first.cause).toBe("not_drawing");
+    clock.now += 3_000;
+    const second = await send("hello there");
+    expect(second.receipt).toMatchObject({ outcome: "refused", reason: "probe_failed", keys: [] });
+    expect(second.cause).toBe("not_drawing");
+    expect(pane.keys).toEqual(["Backspace"]);
+    expect(pane.submitted).toEqual([]);
+    clock.now = from + 45_000;
+    expect((await send("hello there")).receipt?.outcome).toBe("sent");
+    expect(pane.submitted).toEqual(["hello there"]);
+    expect(pane.box).toBe("");
+  });
+
+  test("an agent that wakes during the repeat takes the message once", async () => {
+    const { pane, clock, send } = rig();
+    pane.freeze = 14_000;
+    expect((await send("hello there")).cause).toBe("not_drawing");
+    clock.now += 2_000;
+    expect((await send("hello there")).receipt?.outcome).toBe("sent");
+    expect(pane.submitted).toEqual(["hello there"]);
+    expect(pane.box).toBe("");
+  });
+
+  test("a Backspace that was lost: the wait for it ends, and a later send takes the character out", async () => {
+    const { pane, clock, send } = rig();
+    pane.losesBackspace = true;
+    expect((await send("hello there")).cause).toBe("not_drawing");
+    expect(pane.box).toBe(P);
+    pane.losesBackspace = false;
+    clock.now += 120_000;
+    expect((await send("hello there")).receipt?.outcome).toBe("sent");
+    expect(pane.submitted).toEqual(["hello there"]);
+    expect(pane.box).toBe("");
+  });
+});
