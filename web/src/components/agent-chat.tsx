@@ -101,6 +101,7 @@ import { AgentTile } from "@/components/agent-tile";
 import { TabStrip } from "@/components/tab-strip";
 import { PaneStrip } from "@/components/pane-strip";
 import { StripsSummary } from "@/components/strips-summary";
+import { AgentUpdateNote } from "@/components/agent-update-mark";
 import { PaneMeta } from "@/components/pane-meta";
 import { BranchLabel } from "@/components/ui/branch-label";
 import { paneGitHead } from "@/lib/git-head";
@@ -3076,7 +3077,7 @@ export function AgentChat({
                     // ONE SIZE FOR THE LINE (2026-11-21): in a large screen's column the place, the branch, the account,
                     // the machine and the time are all 12px, and their glyphs are drawn at full strength (pane-meta.tsx).
                     // The size goes first: tailwind-merge drops a line height that comes before a font size.
-                    className={cn(inStrip ? "text-xs" : "text-[11px]", "min-w-0 shrink-[3] truncate leading-3 text-muted-foreground")}
+                    className={cn(inStrip ? "text-xs" : "text-[11px]", "min-w-0 truncate leading-3 text-muted-foreground", agent.agentUpdate === undefined ? "shrink-[3]" : "shrink-[3000]")}
                   >
                     {/* In a strip the space header names the space, so the line keeps only the pane's own. */}
                     {headerLine ?? (inStrip || doorInRow ? null : <CrossfadeText text={workspace} identity={paneSpaceKey(agent)} />)}
@@ -3084,14 +3085,18 @@ export function AgentChat({
                   {/* The branch the pane's folder is on, after the workspace and in the same 12px
                       line box, so the 36px block above holds with or without it. The workspace gives
                       way first, then the branch, keeping its tail; the meta never does. */}
-                  {gitHead !== null && <BranchLabel head={gitHead} className={cn(inStrip && "text-xs", "shrink leading-3 text-muted-foreground")} />}
+                  {gitHead !== null && <BranchLabel head={gitHead} className={cn(inStrip && "text-xs", "leading-3 text-muted-foreground", agent.agentUpdate === undefined ? "shrink" : "shrink-[1000]")} />}
                   {/* The added account the session runs under (M101), a word after the branch. It stays whole
                       before the place and the branch give way. Nothing for a pane with none. */}
                   {agent.account !== undefined && (
-                    <span data-slot="pane-account" className={cn(inStrip ? "text-xs" : "text-[11px]", "max-w-[35%] shrink-0 truncate leading-3 text-muted-foreground")}>
+                    <span data-slot="pane-account" className={cn(inStrip ? "text-xs" : "text-[11px]", "max-w-[35%] truncate leading-3 text-muted-foreground", agent.agentUpdate === undefined ? "shrink-0" : "min-w-0 shrink-[1000]")}>
                       {agent.account.label}
                     </span>
                   )}
+                  {/* The session runs an older agent than the one installed: which version a restart brings.
+                      The place, the branch and the account give way before it does (their large shrink factors), and
+                      it is cut only when it does not fit beside the meta, which never gives way. */}
+                  <AgentUpdateNote pane={agent} className={inStrip ? "text-xs" : "text-[11px]"} />
                   <PaneMeta
                     host={agent.host}
                     cache={agent.cache}

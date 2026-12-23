@@ -344,6 +344,13 @@ export interface AgentView {
    */
   usage?: PaneUsage;
   /**
+   * The version this pane's agent runs and the newer one installed on its machine: the session must restart to run
+   * the new one. Mirrors `PaneWire.agentUpdate` in bridge/types.ts. **Absent, never a placeholder**: equal versions,
+   * a version nobody could read and an older bridge or member all send no key. It only shows
+   * (components/agent-update-mark.tsx): no order, count or alert reads it.
+   */
+  agentUpdate?: { readonly running: string; readonly installed: string };
+  /**
    * The added account this session runs under (M101), present only for an ADDED account. Mirrors
    * `PaneWire.account` in bridge/types.ts. **Absent, never a placeholder**: the Default account, a
    * pane of no account-capable agent, and an older bridge all send no key, and every one of those

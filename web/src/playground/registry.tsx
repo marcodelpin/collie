@@ -113,6 +113,10 @@ export const ENTRIES: readonly SectionEntry[] = [
     load: () => import("./sections/cache").then((m) => ({ default: m.CacheSection })),
   },
   {
+    def: { id: "agent-restart", group: "Pane", title: "Agent restart", keywords: ["restart", "update", "version", "older", "installed", "AgentUpdateBadge", "AgentUpdateNote", "badge", "header", "row"] },
+    load: () => import("./sections/agent-restart").then((m) => ({ default: m.AgentRestartSection })),
+  },
+  {
     def: { id: "pane-signals", group: "Pane", title: "Pane signals", keywords: ["progress", "OSC", "ports", "port", "clipboard", "copy", "copied", "PaneSignalBar", "PaneSignalsStrip", "PortChip", "CopiedTextChip", "bell", "notification", "strip", "header", "Progress"] },
     load: () => import("./sections/pane-signals").then((m) => ({ default: m.PaneSignalsSection })),
   },
