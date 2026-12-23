@@ -1,5 +1,6 @@
 import { basename, dirname } from "node:path";
 
+import type { AgentUpdate } from "./agent-update.ts";
 import type { SendProtocol } from "./surface/protocol.ts";
 import type { SurfaceShadow } from "./surface/shadow.ts";
 import type { PaneSignalStore } from "./pane-signals-store.ts";
@@ -139,6 +140,8 @@ export interface SessionParts {
    * undefined. The pane's label weighs it against the log's (bridge/pane-model.ts).
    */
   hookModel?: (paneId: string) => ModelReading | undefined;
+  /** The pane's running and installed agent versions when a restart would update it, from memory (bridge/agent-update.ts). */
+  agentUpdate?: (paneId: string) => AgentUpdate | undefined;
   /**
    * Set with `hooks`: whether the pane's live hook source knows that no prompt has reached its session
    * yet (a new conversation, no prompt edge since). True only then; the pane's `noPromptYet` on the wire.

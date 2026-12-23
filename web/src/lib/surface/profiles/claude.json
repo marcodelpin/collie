@@ -4,6 +4,7 @@
     "binary": "claude",
     "versionCommand": ["claude", "--version"],
     "versionRegex": "\\d+\\.\\d+\\.\\d+",
+    "versionPath": "/claude/versions/(?<version>\\d+\\.\\d+\\.\\d+)$",
     "viewerInFront": { "hostFlag": "--spawned-by" }
   },
   "versions": [

@@ -2361,9 +2361,12 @@ export function startServer(opts: {
       // The added account the pane runs under (M101): from memory, a label and an id, never a folder.
       const account = opts.accounts?.paneAccount(from.name, p);
       const withAccount = account === undefined ? withUsage : { ...withUsage, account };
+      // An agent older than the one installed here: from memory, no key when there is nothing to say.
+      const agentUpdate = from.agentUpdate?.(p.paneId);
+      const withUpdate = agentUpdate === undefined ? withAccount : { ...withAccount, agentUpdate };
       // The branch rides the same way: from memory, never a wait, and no key when there is none.
       const gitHead = gitHeads?.get(p.cwd);
-      const withHead = gitHead === undefined ? withAccount : { ...withAccount, gitHead };
+      const withHead = gitHead === undefined ? withUpdate : { ...withUpdate, gitHead };
       // The project picture's version rides the same way (ADR 0160): from memory, no key when there is none.
       const picture = projectPictures?.get(p.cwd);
       return picture === undefined ? withHead : { ...withHead, picture };

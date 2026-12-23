@@ -124,6 +124,8 @@ export interface ProcessProbe {
   readonly environOf?: (pid: number, names: readonly string[]) => ProcessEnvironment | null;
   /** The file `path` names once every link is followed (`realpath`), or null. Absent: no link is followed. */
   readonly realpathOf?: (path: string) => string | null;
+  /** When the process started, in the host's own clock ticks: with the pid, it names one process. Null when it is gone. */
+  readonly startOf?: (pid: number) => string | null;
 }
 
 /** Some of a process's environment variables by name, as `/proc/<pid>/environ` holds them. */
@@ -149,6 +151,12 @@ export function argvFromCmdline(raw: string): string[] {
   const words = raw.split("\0");
   if (words.at(-1) === "") words.pop();
   return words;
+}
+
+/** The start time in `/proc/<pid>/stat`, field 22. The name in field 2 may hold spaces and brackets, so the count starts after its last `)`. */
+export function startFromStat(raw: string): string | null {
+  const start = raw.slice(raw.lastIndexOf(")") + 2).split(" ")[19];
+  return start !== undefined && /^\d+$/.test(start) ? start : null;
 }
 
 /** Linux's `/proc/<pid>/cmdline`, `exe` and `cwd`; null on every other host and on any error. */
@@ -185,7 +193,15 @@ export function procProbe(host: Host = HOST): ProcessProbe {
       return null;
     }
   };
-  return { cmdlineOf: cmdline, exeOf: (pid) => link(pid, "exe"), cwdOf: (pid) => link(pid, "cwd"), environOf: environ, realpathOf: realpath };
+  const start = (pid: number): string | null => {
+    if (host.platform !== "linux") return null;
+    try {
+      return startFromStat(readFileSync(`/proc/${pid}/stat`, "utf8"));
+    } catch {
+      return null;
+    }
+  };
+  return { startOf: start, cmdlineOf: cmdline, exeOf: (pid) => link(pid, "exe"), cwdOf: (pid) => link(pid, "cwd"), environOf: environ, realpathOf: realpath };
 }
 
 /** The program a pane runs for a harness, as the version read runs it. */

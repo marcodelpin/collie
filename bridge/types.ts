@@ -4,6 +4,7 @@
 import type { HeldRow } from "../web/src/lib/surface/send.ts";
 import type { Surface } from "../web/src/lib/surface/surface.ts";
 import type { HoldNote } from "../web/src/lib/surface/hold.ts";
+import type { AgentUpdate } from "./agent-update.ts";
 import type { Confidence } from "./cache/claims.ts";
 import type { PaneCache } from "./cache/engine.ts";
 import type { ApiErrorDetail, ErrorCode } from "./error-codes.ts";
@@ -450,6 +451,12 @@ export interface AgentView {
    * and from an older bridge. Never keyed on the pane alone: a report from the agent wins over the note.
    */
   account?: PaneAccount;
+  /**
+   * The version this pane's agent runs and the newer one installed on its machine (bridge/agent-update.ts): the
+   * session must restart to run the new one. Attached at serialise time from memory and ABSENT, NEVER A
+   * PLACEHOLDER: equal versions, a newer running one, and a version nobody could read all carry no key.
+   */
+  agentUpdate?: AgentUpdate;
   /**
    * What the checkout holding this pane's folder is on: a branch, or a detached head at a full
    * object name. Read off disk by `bridge/git-head.ts` (two small files, no git process, no lock) and

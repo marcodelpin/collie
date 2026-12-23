@@ -66,6 +66,7 @@ export const PANE_REACH = {
   effort: "read",
   usage: "read",
   account: "read",
+  agentUpdate: "read",
   gitHead: "read",
   picture: "read",
   pins: "read",

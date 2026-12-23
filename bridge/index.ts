@@ -10,6 +10,7 @@ import { viewHelpWithRules, viewRulesIdOf } from "../cli/trick-view-help.ts";
 import { packageCommand } from "../cli/package-command.ts";
 import { sendsReportRows } from "../cli/send-findings.ts";
 import { realExec, realFiles } from "../cli/sys.ts";
+import { AgentUpdateTracker, createInstalledVersion, type AgentUpdate } from "./agent-update.ts";
 import { collieBinary as collieBinaryOf, HOST, surfacePlatform } from "./host.ts";
 import { type CommandLane, stableBinaryOf } from "./instance-command.ts";
 import { installLockHolderOnDisk, installLockSentence, installRootOf } from "./install-lock-file.ts";
@@ -361,7 +362,7 @@ import { CommandQueue } from "./inside/queue.ts";
 import { PartRegistry } from "./inside/registry.ts";
 import { InsideServer, insideSocketPath } from "./inside/server.ts";
 import { WIRE_VERSION } from "./inside/wire.ts";
-import { VersionCache } from "./surface/binary-version.ts";
+import { createBinaryLocator, VersionCache } from "./surface/binary-version.ts";
 import { findProfile, loadProfiles, type Profile } from "../web/src/lib/surface/profile.ts";
 import { crewFactsWorld, FACTS_CAPS, factsWorldOf, NO_FACTS_CAPS, type FactsWorld } from "./tricks/facts.ts";
 import { answerInputsRequest, INPUT_ANSWER_BODY_MAX_BYTES, readPaneInputs, TrickInputs, type InputsBudget, type InputsCallResult, type WirePaneInputs } from "./tricks/inputs.ts";
@@ -2047,6 +2048,8 @@ const SURFACE_PLATFORM = surfacePlatform({
  * `sendProfile` is the send path's profile at that version.
  */
 const paneProbe = procProbe();
+// The installed version of an agent whose path names it, one look a minute for the whole bridge (bridge/agent-update.ts).
+const installedVersion = createInstalledVersion({ locate: createBinaryLocator({ loginPath: statusPath }), probe: paneProbe });
 const paneVersion = createPaneVersion({ versions: sendVersions, binaries: harnessBinaries, probe: paneProbe });
 // The probe also reads the pane's agent environment: under WSL it narrows SURFACE_PLATFORM per pane.
 const sendProfile = createPaneProfile({ versions: sendVersions, binaries: harnessBinaries, probe: paneProbe, platform: SURFACE_PLATFORM, paneVersion });
@@ -2340,6 +2343,10 @@ const makeSession: SessionFactory = (name, endpoint, isPrimary) => {
   // profile's version read) and by the shadow's version read; absent where the multiplexer has none
   // (tmux, zellij, tuios).
   const foregroundRead = sharedForegroundRead(herdr.foregroundProcesses?.bind(herdr));
+  // Which panes run an older agent than the one installed. It rides the poll, fired and not awaited; the snapshot
+  // reads its memory. A host that shows no process (macOS, Windows) asks the multiplexer nothing.
+  const agentUpdates = new AgentUpdateTracker({ foreground: paneProbe.startOf?.(process.pid) == null ? undefined : foregroundRead, binaries: harnessBinaries, probe: paneProbe, installed: installedVersion });
+  engine.onUpdate((s) => void agentUpdates.refresh(s.agents));
   const shadowVersion = async (profile: Profile, paneId?: string): Promise<string | null> => (await paneVersion(profile, paneId, foregroundRead)).version;
   const shadowOptions: ShadowOptions = {
     mux: herdr,
@@ -2593,7 +2600,9 @@ const makeSession: SessionFactory = (name, endpoint, isPrimary) => {
 
   engine.start();
   poker.start();
-  const parts = built.probe === undefined ? { herdr, engine, poker, notifications, signals } : { herdr, engine, poker, notifications, signals, program: built.probe };
+  const agentUpdate = (paneId: string): AgentUpdate | undefined => agentUpdates.get(paneId);
+  const base = { herdr, engine, poker, notifications, signals, agentUpdate };
+  const parts = built.probe === undefined ? base : { ...base, program: built.probe };
   // The start edge's model rides with the hook source that carried it (bridge/pane-model.ts).
   const hookModel = hooks === undefined || edgeRouter === null ? undefined : (paneId: string) => edgeRouter.modelOf(name, paneId);
   const noPromptYet = hooks === undefined || edgeRouter === null ? undefined : (paneId: string) => edgeRouter.noPromptYet(name, paneId);
