@@ -341,13 +341,22 @@ describe("the late-probe window: a probe drawn late on an idle pane (M80 spec 09
     expect(answer.receipt?.gapsMs.probe).toBe(80 + 160 + LATE_PROBE.firstGapMs * 3 + 80);
   });
 
-  test("a probe drawn 5 s late refuses after the window, gapsMs.probe holds the whole wait; once drawn, the next send takes it out", async () => {
+  test("a probe drawn 5 s late shows in the window too, and the send goes on", async () => {
     const r = rig({ version: "2.1.999" });
-    let lateBy = 5000;
+    probeShowsAt(r, (at) => at + 5000);
+    expect((await r.send("hello there")).receipt).toMatchObject({ outcome: "sent", keys: ["probe", "Backspace", "Enter"] });
+    expect(r.pane.transcript.at(-1)).toBe("> hello there");
+    expect(r.pane.box).toBe("");
+  });
+
+  // This pane draws the probe after the Backspace that followed it, which no terminal does: the worst case.
+  test("a probe drawn 9 s late refuses after the window, gapsMs.probe holds the whole wait; once drawn, the next send takes it out", async () => {
+    const r = rig({ version: "2.1.999" });
+    let lateBy = 9000;
     probeShowsAt(r, (at) => at + lateBy);
     const first = await r.send("hello there");
-    expect(first.receipt).toMatchObject({ outcome: "refused", reason: "probe_failed", keys: ["probe"] });
-    expect(first.receipt?.detail).toContain("The probe character did not show in the box.");
+    expect(first.receipt).toMatchObject({ outcome: "refused", reason: "probe_failed", keys: ["probe", "Backspace"] });
+    expect(first.cause).toBe("not_drawing");
     expect(first.receipt?.gapsMs.probe).toBeGreaterThanOrEqual(LATE_PROBE.ms);
     expect(r.pane.transcript.at(-1)).not.toBe("> hello there");
     // The agent draws the character at last and answers at once from then on: the box holds Collie's

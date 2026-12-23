@@ -357,7 +357,7 @@ describe("a drawn box that reads no keys yet, while omp is starting (headline 1)
     expect(pane.keysSeen).toEqual([]);
   });
 
-  test("past the window's bound a probe that never shows keeps today's answer, and still no blind Backspace", async () => {
+  test("past the window's bound the pane is not starting any more: a probe that never shows is taken back, as on any idle box", async () => {
     const pane = new OmpPane(OMP_UP);
     pane.deaf = true;
     const { send, window, clock } = rig(pane, { harness: "omp" });
@@ -367,9 +367,9 @@ describe("a drawn box that reads no keys yet, while omp is starting (headline 1)
     clock.now += LAUNCH_WINDOW_MS + 1;
     const answer = await send("much later");
     expect(answer.receipt).toMatchObject({ outcome: "refused", reason: "probe_failed" });
-    expect(answer.receipt?.detail).toContain("may remain in the box");
+    expect(answer.cause).toBe("not_drawing");
     expect(window.expecting("main", "%1")).toBeNull();
-    expect(pane.keysSeen).toEqual([]);
+    expect(pane.keysSeen).toEqual(["Backspace"]);
   });
 
   test("a box that reads keys ends the window with the first probe that shows, as before", async () => {

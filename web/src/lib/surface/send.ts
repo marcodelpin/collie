@@ -584,9 +584,13 @@ export interface SendAnswer {
  * names the rows and the fix, and the phone shows it under its sentence. `late_keys`: the box held only
  * Collie's earlier probe characters, which the agent drew after the probe had stopped looking, and its
  * proof did not show in time either (Claude Code 2.1.314 busy under its agents footer, #623); the
- * bridge's detail says to wait and send again, and the phone shows it under its sentence.
+ * bridge's detail says to wait and send again, and the phone shows it under its sentence. `not_drawing`: the
+ * agent drew nothing for the whole late-probe window over an idle, empty box, and Collie took its probe
+ * character back behind it, so nothing of the message was typed and nothing is left to submit (2026-12-23).
+ * It is the one refusal the phone tries again by itself. An older phone drops a cause it does not know and
+ * reads the reason and the bridge's detail.
  */
-export const SEND_CAUSES = ["notice_key", "stale_screen", "short_pane", "late_keys"] as const;
+export const SEND_CAUSES = ["notice_key", "stale_screen", "short_pane", "late_keys", "not_drawing"] as const;
 export type SendCause = (typeof SEND_CAUSES)[number];
 
 /**

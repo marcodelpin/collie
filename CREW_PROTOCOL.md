@@ -1902,6 +1902,14 @@ never crosses a crew link.
   gets §10.3's legible answer rather than a dead socket. Lead-local, never on the wire, so it is not
   a version-negotiated value (§7.1).
 
+  **A write to a pane dials longer: `PANE_WRITE_BUDGET_MS`, 18 s** *(15 s until 2026-12-23)*. A send
+  to an agent that draws late may take 16 s on the member (`LATE_SEND_MAX_MS`,
+  `bridge/surface/protocol.ts`): the lead's budget sits above it and below the phone's 20 s, so the
+  member's own answer arrives. That answer may then name the `cause` `not_drawing`
+  (additive-optional, §7.1): the member typed nothing of the message and took its probe character
+  back. The lead passes it on as it is; an older phone drops a cause it does not know and shows the
+  reason `probe_failed` with its detail.
+
   **A launch, a tab and a space create dial longer: `CREATE_WRITE_BUDGET_MS`, 18 s** *(added
   2026-11-13, M100 spec 04)*. The member does more on these than one call: the multiplexer's own
   create (5 s), a look in its snapshot when that call timed out (4 s), and for a launch its wait for

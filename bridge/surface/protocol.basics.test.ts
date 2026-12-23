@@ -881,13 +881,14 @@ describe("after a failed probe", () => {
     expect(pane.box).toBe("");
   });
 
-  test("a probe character that shows nowhere gets no key, and the detail says one may remain in the box", async () => {
+  test("a probe character that shows nowhere on an idle, empty box is taken back unseen: the detail says the agent is not drawing", async () => {
     const { pane, send } = rig({ version: "2.1.999" });
     pane.swallow = true;
     const answer = await send("hello there");
-    expect(answer.receipt).toMatchObject({ outcome: "refused", reason: "probe_failed", keys: ["probe"] });
-    expect(answer.detail).toBe(`The probe character did not show in the box. A probe character (${PROBE}) may remain in the box. Check the pane before you type.`);
-    expect(pane.keysSeen).toEqual([]);
+    expect(answer.receipt).toMatchObject({ outcome: "refused", reason: "probe_failed", keys: ["probe", "Backspace"] });
+    expect(answer.detail).toBe("The agent is not drawing yet, so nothing of your message was typed. Send it again in a moment.");
+    expect(answer.cause).toBe("not_drawing");
+    expect(pane.keysSeen).toEqual(["Backspace"]);
   });
 
   test("a probe character that shows twice (one already on screen) gets no key, and the detail says one may remain in the box", async () => {

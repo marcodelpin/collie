@@ -115,13 +115,13 @@ describe("S0", () => {
 });
 
 describe("the probe", () => {
-  test("a dialog that swallows input fails the probe, and no corrective key is sent", async () => {
+  test("a pane that swallows input behind an empty box fails the probe: one Backspace follows it, and no text and no Enter", async () => {
     const { pane, send } = rig({ version: "2.1.999" });
     pane.swallow = true;
     const answer = await send("hello there");
-    expect(answer.receipt).toMatchObject({ outcome: "refused", reason: "probe_failed", keys: ["probe"] });
+    expect(answer.receipt).toMatchObject({ outcome: "refused", reason: "probe_failed", keys: ["probe", "Backspace"] });
     expect(answer.offers).toEqual(["keys"]);
-    expect(pane.keysSeen).toEqual([]);
+    expect(pane.keysSeen).toEqual(["Backspace"]);
     expect(pane.calls).toEqual([`type:${PROBE}`]);
   });
 

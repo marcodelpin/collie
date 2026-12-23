@@ -217,7 +217,8 @@ export const PANE_READ_BUDGET_MS = 5000;
  * waits for the core twice. The member delivered the reply and answered, but past the lead's 5 s, so the
  * phone read 504 `write_outcome_unknown` over a reply that had gone in.
  *
- * 15000 ms is two sends' worth on the core. The lead never dials a write twice (a second dial would be a
+ * It was 15000 ms, two sends' worth on the core, until 2026-12-23. A send to an agent that draws late may now
+ * take 16 s on the member (`LATE_SEND_MAX_MS`, bridge/surface/protocol.ts), so it is 18000 ms: 2 s for the link. The lead never dials a write twice (a second dial would be a
  * second key), so a short budget cannot be retried away; it has to be long enough the first time. It stays
  * inside the phone's own 20 s mutation budget (`web/src/lib/api.ts` `MUTATION_TIMEOUT_MS`), so the lead's
  * deadline still fires first and the phone still gets §10.3's legible refusal. A member that is truly gone
@@ -225,7 +226,7 @@ export const PANE_READ_BUDGET_MS = 5000;
  *
  * Lead-local, never on the wire, so moving it needs no protocol bump.
  */
-export const PANE_WRITE_BUDGET_MS = 15000;
+export const PANE_WRITE_BUDGET_MS = 18000;
 
 /**
  * How long a **forwarded launch, tab or space create** (`POST /api/launch`, `/api/tab`, `/api/workspace`) may

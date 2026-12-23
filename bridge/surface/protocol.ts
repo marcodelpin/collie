@@ -12,7 +12,7 @@
 //           fails with its character standing once in the box gets one Backspace and one more read.
 //           The bound counts only the reads: the two writes are outside it (`probeWrite` in gapsMs,
 //           and the request's bound grows by them), and the Backspace half always gets time for one read.
-//           A probe that showed nowhere on a pane whose turn is idle reads on for LATE_PROBE (2, 3200)
+//           A probe that showed nowhere on a pane whose turn is idle reads on for LATE_PROBE (4, 7200)
 //           before it refuses (the late-probe window, below)
 //   write   the whole text in one write per line (a bracketed paste where the multiplexer and the
 //           profile allow it); a line break is the profile's newline key, through the gate. Where
@@ -199,6 +199,14 @@
 // no window. Its pass carries the request on from the fresh read; anything else ends as the first
 // probe did. Once per send, only after a probe the window showed; `keys` holds both probes, and
 // `gapsMs.probe` the whole wait.
+// A window that ends with the probe shown nowhere takes the probe back (2026-12-23): a Claude Code idle for
+// 25 minutes and partly swapped out drew nothing for a minute, three sends each left a probe character
+// waiting, and the Enter a person then pressed on the Keys pad submitted that one character. So on a box that
+// S0 and the last read both show idle, empty and with nothing open, one Backspace follows the probe
+// ({@link takenBackUnseen}). A terminal hands keys over in order: an agent that wakes later draws the character
+// and takes it out, in the same box, a shell-mode box too, and an Enter from the pad meets an empty box. The
+// refusal stays `probe_failed`, with the cause `not_drawing`, and the phone may try it again by itself. A box
+// that held a draft, a pane whose harness is starting, and a last read with anything open get no such key.
 //
 // A placeholder on a read with no styling (M78 spec 06, 2026-10-30): a multiplexer that hands out plain
 // text (herdr-core) drops the faint attribute and the colour that mark an empty box's placeholder, so a
@@ -374,14 +382,23 @@ export const BOUNDS = {
 
 /**
  * The late-probe window (the header, M80 spec 09): when the probe showed nowhere and the pane's turn is
- * idle, it reads twice more inside this many ms before it refuses. A busy agent takes typed keys and draws
+ * idle, it reads up to four times more inside this many ms before it refuses. A busy agent takes typed keys and draws
  * them seconds late: Claude Code 2.1.314 with a subagent running drew Collie's probes several seconds
  * after the probe's reads ended (#623), and omp 18.6.1 drew its first keys late right after its start on
- * a loaded machine (M80 spec 08). The reads come 1000 and 3000 ms after the probe's own reads ended
- * (`firstGapMs`, then twice that), and the last one has 200 ms to come back inside the window. The
- * request's bound grows by it.
+ * a loaded machine (M80 spec 08). The reads come 1000, 3000, 5000 and 7000 ms after the probe's own reads
+ * ended (`firstGapMs`, then `maxGapMs` each), and the last one has 200 ms to come back inside the window. The
+ * request's bound grows by the part of the window it used.
  */
-export const LATE_PROBE = { reads: 2, ms: 3200, firstGapMs: 1000 } as const;
+export const LATE_PROBE = { reads: 4, ms: 7200, firstGapMs: 1000, maxGapMs: 2000 } as const;
+/** The window a request already near {@link LATE_SEND_MAX_MS} still gets: the length it had until 2026-12-23. */
+const LATE_PROBE_MIN_MS = 3200;
+/**
+ * How long a send that used the late-probe window may take in all, from its start: the window and the wait for
+ * a late Backspace give way to it. The phone stops waiting at 20 s (`MUTATION_TIMEOUT_MS`, web/src/lib/api.ts)
+ * and a crew lead at 18 s (`PANE_WRITE_BUDGET_MS`, bridge/crew/peer-client.ts), and an answer nobody waits for
+ * reads as "may have arrived". Without the window a send is bounded by {@link LOCK_BOUND_MS}, 7.6 s.
+ */
+export const LATE_SEND_MAX_MS = 16_000;
 
 /** The session lock's bound: the sum of the step bounds a send can take (the notice wait stands in for S1 and S2). A request past it ends `unknown`. */
 export const LOCK_BOUND_MS = BOUNDS.s0.ms + BOUNDS.probe.ms + BOUNDS.s1.ms + BOUNDS.s2.ms;
@@ -529,6 +546,11 @@ const REREAD_GAP_MS = 120;
 
 /** The detail of a send that never got a whole screen to decide on. */
 const PARTIAL_READ = "The terminal says rows may be missing from the screen it reads, so Collie cannot prove the box is free. Nothing was typed.";
+
+/** The detail of a probe the agent did not draw in time and that Collie took back unseen (`not_drawing`). */
+const NOT_DRAWING = "The agent is not drawing yet, so nothing of your message was typed. Send it again in a moment.";
+/** The {@link SendAnswer.cause} of that refusal. */
+const NOT_DRAWING_CAUSE: SendCause = "not_drawing";
 
 /** The detail after a failed probe whose one Backspace took the character out again. */
 const PROBE_REMOVED = "One Backspace removed the probe character, so the box is clean again.";
@@ -3278,6 +3300,20 @@ export function probeInBox(s0: { readonly plain: readonly string[] }, now: { rea
   const win = bottomWindow(now.texts);
   if (row < win.first || row >= win.end) return false;
   return wsFree((now.plain[row] ?? "").replace(probe, "")) === wsFree(s0.plain[row] ?? "");
+}
+
+/** Whether a read shows the harness's own box, idle and empty, with nothing open. */
+function idleAndEmpty(snap: Snap): boolean {
+  return snap.frame !== null && snap.otherScreen === null && snap.surface.turn === "idle" && snap.surface.modal === "none" && snap.surface.composer === "empty";
+}
+
+/**
+ * Whether `now` still shows the idle, empty box S0 found, with nothing open and no probe character: the only
+ * box a probe nobody saw is taken back from ({@link SendProtocol.takenBackUnseen}). A Backspace that came with
+ * a draft in the box could take a character of the person's text.
+ */
+function untouchedBox(s0: Snap, now: Snap, probe: string): boolean {
+  return idleAndEmpty(s0) && idleAndEmpty(now) && !cueAppeared(s0, now) && countIn(now.texts, probe) === countIn(s0.texts, probe);
 }
 
 /** The index of the last row with any non-blank character, or -1. */
@@ -7137,7 +7173,7 @@ export class SendProtocol {
   private async poll(
     state: RunState,
     step: string,
-    bound: { readonly reads: number; readonly ms: number; readonly firstGapMs?: number },
+    bound: { readonly reads: number; readonly ms: number; readonly firstGapMs?: number; readonly maxGapMs?: number },
     test: (snap: Snap) => Verdict | "again",
     againMs = FIRST_GAP_MS,
   ): Promise<{ snap: Snap | null; verdict: Verdict; reads: number }> {
@@ -7153,7 +7189,7 @@ export class SendProtocol {
       // A step whose end is the request's bound, woken a hair past it (a timer fires late), ends as its
       // own bound would: its outcome (`no_evidence`, `typed_not_submitted`) says more than `bound` (#594).
       if (this.now() > state.deadline) break;
-      gap *= 2;
+      gap = Math.min(gap * 2, bound.maxGapMs ?? Infinity);
       reads++;
       let snap: Snap | null;
       try {
@@ -7317,12 +7353,18 @@ export class SendProtocol {
     }
     typed = struckEnd(typed);
     let shownLate = false;
+    let unseen = false;
     if (!again && this.lateWindowOpens(state, s0, typed, probe)) {
       // The late-probe window (the header): a busy agent draws a typed key seconds late (#623).
-      this.stretch(state, LATE_PROBE.ms);
-      const late = struckEnd(await this.poll(state, "probe", LATE_PROBE, shows));
+      const window = Math.min(LATE_PROBE.ms, Math.max(LATE_PROBE_MIN_MS, this.lateRoom(state)));
+      const opened = this.now();
+      this.stretch(state, window);
+      const late = struckEnd(await this.poll(state, "probe", { ...LATE_PROBE, ms: window }, shows));
       typed = { snap: late.snap ?? typed.snap, verdict: late.verdict, reads: typed.reads + late.reads };
       shownLate = late.verdict !== "wait";
+      unseen = late.verdict === "wait";
+      // The part of the window nobody needed is not the request's: a late Backspace may take it instead.
+      state.deadline -= Math.max(0, window - (this.now() - opened));
     }
     const spent = this.now() - typedFrom;
     // A box on screen that showed no probe at all, on a pane where its harness is starting: the box is
@@ -7332,6 +7374,7 @@ export class SendProtocol {
       if (state.released === true) state.startWait = true;
       throw new Ended("refused", "probe_failed", sawNote(typed.snap, { detail: deafDetail(state.match, probe), framed: true }));
     }
+    if (unseen && typed.snap !== null && untouchedBox(s0, typed.snap, probe)) throw await this.takenBackUnseen(state, typed.snap, probe);
     if (typed.verdict !== "pass") {
       const screen = boxOnly ? (typed.snap?.otherScreen ?? null) : null;
       const why =
@@ -7358,9 +7401,12 @@ export class SendProtocol {
     const remainingMs = Math.max(0, budget.ms - spent);
     // Give Backspace at least as many reads and at least as much time as the probe glyph took to show.
     const backMs = Math.max(PROBE_BACK_FLOOR_MS, remainingMs, spent);
-    const extraMs = Math.max(0, backMs - remainingMs);
+    const wantedMs = Math.max(0, backMs - remainingMs);
+    // After the late-probe window that time ends where the send's own end is due (LATE_SEND_MAX_MS), and never
+    // below the floor.
+    const extraMs = shownLate ? Math.min(wantedMs, Math.max(PROBE_BACK_FLOOR_MS, this.lateRoom(state))) : wantedMs;
     if (extraMs > 0) this.stretch(state, extraMs);
-    const back = await this.poll(state, "probe", { reads: backReads, ms: backMs }, (snap) => {
+    const back = await this.poll(state, "probe", { reads: backReads, ms: remainingMs + extraMs }, (snap) => {
       if (s0.frame !== null) {
         if (snap.frame === null) return "wait";
         return boxText(snap.frame) === boxText(s0.frame) ? "pass" : "wait";
@@ -7406,6 +7452,27 @@ export class SendProtocol {
     if (typed.verdict !== "wait" || typed.snap === null) return false;
     if (s0.surface.turn !== "idle" || state.queued || state.streamed) return false;
     return countIn(typed.snap.texts, probe) === countIn(s0.texts, probe);
+  }
+
+  /** How far the request's bound may still grow before a send that waited for a late probe takes too long ({@link LATE_SEND_MAX_MS}). */
+  private lateRoom(state: RunState): number {
+    return (state.record.runAt ?? state.record.acceptedAt) + LATE_SEND_MAX_MS - state.deadline;
+  }
+
+  /**
+   * The end of a probe no read showed on a box that is untouched ({@link untouchedBox}): one Backspace through
+   * the gate, right behind the probe character in the terminal's queue, and the refusal `not_drawing`. No read
+   * follows: an agent that draws nothing shows no proof either way. A Backspace the gate or the multiplexer
+   * refused, or did not confirm, promises nothing, so that end says the character may remain, as before.
+   */
+  private async takenBackUnseen(state: RunState, seen: Snap, probe: string): Promise<Ended> {
+    try {
+      await this.probeWrite(state, () => this.keysThroughGate(state, ["Backspace"], "refused"));
+    } catch (err) {
+      if (!(err instanceof Ended) || err.reason === "bound") throw err;
+      return new Ended("refused", "probe_failed", sawNote(seen, { detail: `The probe character did not show in the box. ${probeMayRemain(probe)}`, framed: true }));
+    }
+    return new Ended("refused", "probe_failed", sawNote(seen, { detail: NOT_DRAWING, framed: true, cause: NOT_DRAWING_CAUSE }));
   }
 
   /**
