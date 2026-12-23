@@ -55,8 +55,10 @@ export function useClaudeCommands(
   const session = scope?.session ?? "";
   const targetKey = `${host}\0${session}\0${paneId ?? ""}\0${family}`;
 
-  // Asked on every open, because a skill installed a minute ago should be there; a failed read
-  // (an older bridge, a crew member) clears any stale rows from an earlier open and keeps the catalog.
+  // Asked on every open, because a skill installed a minute ago should be there. The machine that owns the
+  // pane answers, a crew member included; a failed read (an older bridge or member, a member that does not
+  // answer) clears any stale rows from an earlier open and keeps the catalog. Rows show only under the
+  // `targetKey` they were read for, so one machine's skills never show on another's pane of the same id.
   useEffect(() => {
     if (!active || !readsFound || hasOperatorRows || paneId === undefined) return;
     const ac = new AbortController();
@@ -95,13 +97,14 @@ export function CommandPalette({
   const [query, setQuery] = useState("");
   const { pending, confirm, reset } = usePendingConfirm();
 
-  // Reset transient state whenever the sheet (re)opens or switches pane.
+  // Reset transient state whenever the sheet (re)opens or switches pane. Two machines can use the same pane
+  // id, so the machine and the session count too: an armed confirm never carries over to another machine.
   useEffect(() => {
     if (open) {
       setQuery("");
       reset();
     }
-  }, [open, paneId, reset]);
+  }, [open, paneId, scope?.host, scope?.session, reset]);
 
   const q = query.trim().toLowerCase();
   const first = firstScreen(all);

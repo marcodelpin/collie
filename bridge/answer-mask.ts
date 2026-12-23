@@ -189,6 +189,20 @@ export function maskSentAnswer<T extends { entries: readonly { line: string }[] 
   return { ...answer, entries: answer.entries.map((entry) => ({ ...entry, line: redactText(entry.line) })) };
 }
 
+/**
+ * A pane's command list with the text of each row masked: the description and the argument hint are lines of a
+ * file on disk, as a file's text is. The command itself stays: it is a file name, as in a Files listing, and it
+ * is what a tap types. The ranks are numbers.
+ */
+export function maskCommandList<T extends { description?: string; argHint?: string }>(rows: readonly T[]): T[] {
+  return rows.map((row) => {
+    const masked = { ...row };
+    if (row.description !== undefined) masked.description = redactText(row.description);
+    if (row.argHint !== undefined) masked.argHint = redactText(row.argHint);
+    return masked;
+  });
+}
+
 /** The words of one pin (M90): its text or, in a list, its excerpt; its anchor; and the one-line input of a tool card. */
 interface PinWords {
   text?: string;

@@ -4452,7 +4452,7 @@ describe("the update write gate — POST api/update rides the pane path's own ga
     expect(src).not.toContain('"/api/update/status"');
   });
 
-  test("GET /api/pane/:id/claude-commands: device-read-gated, local-only, and scans only for a Claude agent pane", () => {
+  test("GET /api/pane/:id/claude-commands: device-read-gated, masked, and scans only for a Claude agent pane", () => {
     const src = readFileSync(join(import.meta.dir, "server.ts"), "utf8");
     const at = src.indexOf("const claudeCommandsMatch = pathname.match(PANE_CLAUDE_COMMANDS_ROUTE);");
     expect(at).toBeGreaterThan(0);
@@ -4468,9 +4468,7 @@ describe("the update write gate — POST api/update rides the pane path's own ga
     expect(handler).toContain("rt.engine.current().agents.find");
     expect(handler).toContain('canonicalAgent(pane.agent?.toLowerCase().trim() ?? "") !== "claude"');
     expect(handler).toContain("discoverClaudeCommands(");
-    const forwardableAt = src.indexOf("const FORWARDABLE");
-    const forwardableBlock = src.slice(forwardableAt, forwardableAt + 1200);
-    expect(forwardableBlock).not.toContain("claude-commands");
+    expect(handler).toContain("cfg.redact ? maskCommandList(commands) : commands");
   });
 });
 

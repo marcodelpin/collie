@@ -256,6 +256,7 @@ import { REQUEST_ID, RETURNED_CARD_DROPPED, reservedLead, SEND_MODES, SEND_WHENS
 import { isCommand } from "../web/src/lib/send-protocol.ts";
 import {
   maskChatBody,
+  maskCommandList,
   maskDiff,
   maskFileBody,
   maskHistoryPage,
@@ -832,9 +833,11 @@ const WORKSPACE_FILES_IMAGE_ROUTE = /^\/api\/workspace\/([^/]+)\/files\/image$/;
  * this machine's disk: Claude Code's and seven other agents' (`bridge/agent-skills.ts`, which keeps
  * the route's first name). Any other agent answers an empty list. The pane id is only looked up in
  * the snapshot; the cwd the read starts from is the one the multiplexer reported, never the
- * request's. Not in `FORWARDABLE`: a pane on a crew member answers the lead's 501, and the phone
- * keeps the palette it already had. A read of this machine's disk, so it asks `device-read` like the
- * Files routes.
+ * request's. With `?host=` the phone's GET is forwarded to the member that owns the pane
+ * (`FORWARDABLE_GET_ONLY`, bridge/crew/forward.ts), which runs this same handler on its own disk; a
+ * member that predates it answers 404 and the phone keeps the palette it already had. A client token
+ * gets the list of this machine alone: with `?host=` it answers the lead's 501. A read of the disk, so
+ * it asks `device-read` like the Files routes, and its text is masked like a file's.
  */
 const PANE_CLAUDE_COMMANDS_ROUTE = /^\/api\/pane\/([^/]+)\/claude-commands$/;
 
@@ -3052,7 +3055,7 @@ export function startServer(opts: {
       } catch (err) {
         console.warn(`[claude-commands] the scan failed, answering an empty list: ${String(err)}`);
       }
-      return json({ commands }, req.headers.get("accept-encoding"));
+      return json({ commands: cfg.redact ? maskCommandList(commands) : commands }, req.headers.get("accept-encoding"));
     }
 
     // ── Worktrees: a branch from a folder (ADR 0093) ──

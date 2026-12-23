@@ -1,5 +1,6 @@
 import {
   maskChatBody,
+  maskCommandList,
   maskDiff,
   maskFileBody,
   maskHistoryPage,
@@ -77,6 +78,8 @@ function maskBody(answer: TextAnswer, body: JsonObject, raw: string): string | n
       return isSentAnswer(body) ? JSON.stringify(maskSentAnswer(body)) : null;
     case "pins":
       return isPinsAnswer(body) ? JSON.stringify(maskPinsAnswer(body)) : null;
+    case "commands":
+      return isCommandList(body) ? JSON.stringify({ ...body, commands: maskCommandList(body.commands) }) : null;
     case "clipboard": {
       // A copy's text (ADR 0206): the lead's own pipeline again, escapes and control bytes out and the mask on, and
       // the same `{ text, lines, masked? }` the lead's own route answers. `lines` is counted again over the text the
@@ -97,6 +100,11 @@ function isSentAnswer(body: JsonObject): body is JsonObject & { entries: { line:
 
 function isWord(value: JsonValue | undefined): boolean {
   return value === undefined || typeof value === "string";
+}
+
+/** A pane's command list as deep as its mask reads it: a `commands` list of objects, each text a string. */
+function isCommandList(body: JsonObject): body is JsonObject & { commands: { description?: string; argHint?: string }[] } {
+  return Array.isArray(body.commands) && body.commands.every((row) => isObject(row) && isWord(row.description) && isWord(row.argHint));
 }
 
 /** A pins answer (M90) as deep as its mask reads it: a `pins` list or one `pin`, each with its words as strings. */

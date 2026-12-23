@@ -81,6 +81,9 @@ class Mux {
   }
 }
 
+/** A fake key, built at run time so no key shape sits in this file. */
+const KEY = `sk-test-placeholder-${"0".repeat(40)}`;
+
 const RID = (n: number): string => `0b9e6a1c-3f2d-4c5e-8a7b-${String(n).padStart(12, "0")}`;
 
 function git(cwd: string, ...args: string[]): void {
@@ -115,6 +118,7 @@ describe("the owner's client on the real front door", () => {
     writeFileSync(join(filesDir, "notes.txt"), "a note\n");
     mkdirSync(join(stateDir, ".claude", "commands"), { recursive: true });
     writeFileSync(join(stateDir, ".claude", "commands", "hello.md"), "---\ndescription: Say hello\n---\nHello!\n");
+    writeFileSync(join(stateDir, ".claude", "commands", "with-key.md"), `---\ndescription: Uses ${KEY} to publish\n---\nPublish.\n`);
     const configDir = join(stateDir, "config");
     mkdirSync(configDir);
     writeFileSync(join(configDir, "launchers.toml"), '[[launchers]]\ncommand = "htop"\nlabel = "htop"\n');
@@ -417,6 +421,9 @@ describe("the owner's client on the real front door", () => {
     expect(cmdsRes.status).toBe(200);
     const cmdsBody = parseJsonObject(await cmdsRes.text());
     expect(JSON.stringify(cmdsBody?.commands)).toContain("/hello");
+    // A key in a description is masked, as in a file's text; the command itself stays.
+    expect(JSON.stringify(cmdsBody?.commands)).toContain("/with-key");
+    expect(JSON.stringify(cmdsBody?.commands)).not.toContain(KEY);
 
     // 4. Lower token levels (see, read, send, control) still get 403 on all four routes.
     for (const [who, token] of [["see", see], ["read", reader], ["send", sender], ["control", controller]] as const) {

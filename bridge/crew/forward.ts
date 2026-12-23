@@ -44,9 +44,9 @@ import type { CrewRequestInit } from "./transport.ts";
 // ── THE ONE BODY IT READS: TEXT THE PHONE WILL SHOW ──────────────────────────
 // A member masks secrets in its own text before it answers (bridge/redact.ts), but a member one
 // release behind does not, and the phone must not get a key in clear because of a member's version.
-// So five answers are masked again on the lead, with the injected {@link AnswerMask} (the same
+// So the text answers are masked again on the lead, with the injected {@link AnswerMask} (the same
 // functions the local routes use, through `bridge/crew/mask.ts`): the mirror, History, Chat, a
-// Changes diff and a Files body ({@link textAnswerOf}). The mask is idempotent, so an answer a member
+// Changes diff, a Files body, a pane's command list and the rest of {@link textAnswerOf}. The mask is idempotent, so an answer a member
 // already masked comes back byte for byte. Every other route, a picture and a blob included, still
 // streams unread. An answer that should be masked and cannot be read is refused, never passed on raw.
 //
@@ -89,6 +89,13 @@ function crosses(route: string, method: string | undefined): boolean {
 export const CLIENT_MESSAGE_CREW_ROUTE = /^pane\/[^/]+\/message$/;
 
 /**
+ * A pane's command list, `pane/<id>/claude-commands`: the skills and commands its agent would load, one line
+ * of description each, read off the disk of the member that owns the pane. Mirrors `PANE_CLAUDE_COMMANDS_ROUTE`
+ * in bridge/server.ts one-for-one.
+ */
+const COMMANDS_ROUTE = /^pane\/[^/]+\/claude-commands$/;
+
+/**
  * The routes that cross the link for a GET and for nothing else, on both sides: the lead forwards no
  * other method on them ({@link crewRouteFor}), and the member's peer surface dispatches no other method
  * on them ({@link apiPathFor}). The same local path also takes writes the crew link must never carry.
@@ -101,6 +108,12 @@ const FORWARDABLE_GET_ONLY: readonly RegExp[] = [
   // member that predates it (1.28.x) answers 404 too, which the phone reads as "no accounts here" and
   // hides the pick, as on a Windows member, which answers its own 404 `accounts.unavailable`.
   /^accounts$/,
+  // A pane's command list: the skills are on the disk of the member that owns the pane, and so are the use
+  // counts its ranks come from, so rows and ranks cross together and the lead adds none of its own. The member
+  // answers it at its own `device-read` gate, like Files (section 12). Additive-optional (section 7.1): a member
+  // that predates it answers 404, and the phone keeps the shipped commands. NOT for a client token, which the lead still
+  // refuses before any dial ({@link forwardToPeer}).
+  COMMANDS_ROUTE,
 ];
 
 /**
@@ -247,7 +260,7 @@ const FORWARDABLE: readonly RegExp[] = [
  * by pane or by space. A picture (`files/image`) and a blob are bytes, never text, and stay byte for
  * byte, and so does every write's answer.
  */
-export type TextAnswer = "pane" | "history" | "chat" | "changes" | "files" | "sent" | "pins" | "clipboard";
+export type TextAnswer = "pane" | "history" | "chat" | "changes" | "files" | "sent" | "pins" | "clipboard" | "commands";
 
 /** Which {@link TextAnswer} a crew route answers with, or `null` for a route whose answer is not text. */
 export function textAnswerOf(route: string): TextAnswer | null {
@@ -264,6 +277,8 @@ export function textAnswerOf(route: string): TextAnswer | null {
   if (/^pane\/[^/]+\/pins$/.test(route)) return "pins";
   // The text of a member's copy (ADR 0206): cleaned and masked again on the lead, as the member's screen is.
   if (/^pane\/[^/]+\/clipboard$/.test(route)) return "clipboard";
+  // A command's description and argument hint are lines of a file on the member's disk: masked again on the lead.
+  if (COMMANDS_ROUTE.test(route)) return "commands";
   return null;
 }
 
@@ -362,6 +377,8 @@ export function forwardKind(route: string, method?: string): ForwardKind {
   if (route === "launchers") return "read";
   // The member's accounts list (M101 spec 06) changes nothing there: a read, tried against a stale member too.
   if (route === "accounts") return "read";
+  // A pane's command list (a GET-only route) reads the member's disk and changes nothing: the same.
+  if (COMMANDS_ROUTE.test(route)) return "read";
   // The line check is a POST that changes nothing: attempted even against a stale member, never refused
   // before it is tried (§10.3).
   if (route === "launch/check") return "read";
@@ -425,14 +442,15 @@ export function streamsToPhone(route: string): boolean {
  * herdr-core member costs about 6.4 s), {@link WORKTREE_WRITE_BUDGET_MS} for a worktree create (git and a new
  * space), {@link CREATE_WRITE_BUDGET_MS} for a launch, a tab or a space create (the member's own waits sum
  * to more than 5 s), {@link WRITE_BUDGET_MS} for every other write, {@link PANE_READ_BUDGET_MS}
- * for a pane's screen read, none for every other read (the transport's own poll budget and bootstrap credit).
+ * for a pane's screen read and its command list (a scan of up to some thousand small files, past the poll
+ * budget on a busy member), none for every other read (the transport's own poll budget and bootstrap credit).
  */
 export function budgetOf(kind: ForwardKind, route: string): number | undefined {
   if (kind === "write" && route === "worktree") return WORKTREE_WRITE_BUDGET_MS;
   if (kind === "write" && CREATE_ROUTES.has(route)) return CREATE_WRITE_BUDGET_MS;
   // An ask answer may walk a dialog with keys on the member (ASK_LOCK_MS), so it dials on a pane write's budget.
   if (kind === "write") return route.startsWith("pane/") || ASK_ROUTE.test(route) ? PANE_WRITE_BUDGET_MS : WRITE_BUDGET_MS;
-  return PANE_SCREEN_ROUTE.test(route) ? PANE_READ_BUDGET_MS : undefined;
+  return PANE_SCREEN_ROUTE.test(route) || COMMANDS_ROUTE.test(route) ? PANE_READ_BUDGET_MS : undefined;
 }
 
 /** The route of a person's parent choice (ADR 0205), `pane/<id>/parent`. */
@@ -483,6 +501,7 @@ export function forwardAuditAction(route: string, method?: string): string | nul
   // The accounts list is a read, audited on neither side, and its rows (an email among them) are the
   // member's: the lead writes no line about them (M101 spec 06).
   if (route === "accounts") return null;
+  if (COMMANDS_ROUTE.test(route)) return null; // a read
   // The member writes the same two names for Sent's writes (ADR 0107); its list is a read.
   if (route === "sent/remove") return "sent.remove";
   if (route === "sent/clear") return "sent.clear";
@@ -920,8 +939,8 @@ export class MemberPaneReads {
  * The transport, narrowed to what forwarding needs — {@link CrewLead.forward} in production.
  *
  * `budgetMs` is the deadline for THIS dial, and it is present for two shapes of request: a
- * forwarded write, on {@link WRITE_BUDGET_MS} or {@link PANE_WRITE_BUDGET_MS} (§10.1), and a pane's screen read, on
- * {@link PANE_READ_BUDGET_MS}. Absent means "the transport's own default",
+ * forwarded write, on {@link WRITE_BUDGET_MS} or {@link PANE_WRITE_BUDGET_MS} (section 10.1), and a pane's screen read or
+ * its command list, on {@link PANE_READ_BUDGET_MS}. Absent means "the transport's own default",
  * which for `PeerClient.proxy` is the poll budget plus a cold link's bootstrap credit — i.e. every
  * forwarded read keeps the budget it has always had.
  */
@@ -1366,10 +1385,14 @@ async function placeRefusal(req: Request, deps: ForwardDeps): Promise<PlaceRefus
  */
 export async function forwardToPeer(req: Request, url: URL, deps: ForwardDeps): Promise<Response> {
   const route = crewRouteFor(url.pathname, req.method);
-  if (route === null) {
+  // A pane's command list crosses for the phone and never for a client token, an owner's included (#938, ADR
+  // 0184): the lead's rights table gives a token this machine's list alone, and section 12's one exception for tokens,
+  // the client path, carries writes only. The token gets the answer it always had, and nothing is dialled.
+  const tokenCommands = route !== null && COMMANDS_ROUTE.test(route) && (deps.client ?? null) !== null;
+  if (route === null || tokenCommands) {
     // Not a federated route. Reached only if a caller wires a route into the host gate without
     // adding it to §5's table — a bug, answered legibly rather than by forwarding something the
-    // peer surface does not expose.
+    // peer surface does not expose, or for a token's read of the command list, above.
     return forwardError("route_not_federated", `route ${url.pathname} is not available across a crew link`, 501, {
       host: deps.link.memberId,
     });
@@ -1561,6 +1584,9 @@ export async function forwardToPeer(req: Request, url: URL, deps: ForwardDeps): 
   );
   const action = forwardAuditAction(route, req.method);
   const paneId = forwardPaneId(route) ?? askPane;
+  // The log of pane reads that fail is about the pane's screen and text. An older member answers every command
+  // list 404, which is its normal answer, and its line would say that the pane cannot be read.
+  const paneReads = COMMANDS_ROUTE.test(route) ? undefined : deps.paneReads;
   const session = url.searchParams.get("session");
   const record = (result: string, refusal?: { readonly reason: RefusalReason; readonly by: "lead" | "member" }): void => {
     if (action === null || deps.audit === undefined) return;
@@ -1593,7 +1619,7 @@ export async function forwardToPeer(req: Request, url: URL, deps: ForwardDeps): 
     record(learned, { reason: why, by: "lead" });
     // An ask answer that may have landed comes back in the ask route's own shape, which the phone reads.
     if (kind === "write" && learned === "unknown" && ASK_ROUTE.test(route)) return askUnknownAnswer(route, why);
-    if (kind === "read" && paneId !== undefined) deps.paneReads?.record(deps.link.memberId, paneId, response.status, `${outcome.state}: ${outcome.reason}`);
+    if (kind === "read" && paneId !== undefined) paneReads?.record(deps.link.memberId, paneId, response.status, `${outcome.state}: ${outcome.reason}`);
     return withRefusal(response, "lead", why);
   }
 
@@ -1604,7 +1630,7 @@ export async function forwardToPeer(req: Request, url: URL, deps: ForwardDeps): 
   const memberReason = outcome.value.headers.get(REASON_HEADER);
   const memberRefusal = memberReason !== null && isRefusalReason(memberReason) ? { reason: memberReason, by: "member" as const } : undefined;
   record(`http ${outcome.value.status}`, memberRefusal);
-  if (kind === "read" && paneId !== undefined) deps.paneReads?.record(deps.link.memberId, paneId, outcome.value.status, "the member answered it");
+  if (kind === "read" && paneId !== undefined) paneReads?.record(deps.link.memberId, paneId, outcome.value.status, "the member answered it");
   // A streamed answer the lead's bounds cut off later gets a second audit line that says so (V3).
   const status = outcome.value.status;
   const answered =

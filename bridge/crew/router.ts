@@ -1736,7 +1736,8 @@ export function createCrewRouter(deps: CrewRouterDeps): CrewHandler {
     // Three rules hold this together, and each is one line below:
     //   1. The route must be on the allowlist (`apiPathFor`), so a route §5 excludes — subscribe,
     //      notifications, update/check — is not reachable across a link merely because it exists.
-    //      It takes the method, so a GET-only route (the accounts list) dispatches nothing else.
+    //      It takes the method, so a GET-only route (the accounts list, a pane's command list) dispatches
+    //      nothing else.
     //   2. `host=` is REFUSED, never forwarded. A peer has no peers (§4); accepting one would be the
     //      first hop of a chain this protocol does not have.
     //   3. The dispatched response is stamped with the crew headers §6 requires. That is not

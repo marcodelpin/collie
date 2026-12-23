@@ -144,7 +144,7 @@ export const HTTP_ROUTES: readonly HttpRoute[] = [
   { methods: ["GET"], path: new RegExp(`^/api/pane/${ID}/changes$`, "u"), level: "device", owner: true, op: "device", reason: "the Changes view of a pane: its repos, its diffs and its last commit" },
   { methods: ["GET"], path: new RegExp(`^/api/workspace/${ID}/changes$`, "u"), level: "device", owner: true, op: "device", reason: "the Changes view of a space: its repos, its diffs and its last commit" },
   { methods: ["POST"], path: new RegExp(`^/api/pane/${ID}/upload$`, "u"), level: "device", owner: true, op: "send", reason: "upload an attachment for a pane (multipart form data, saved in the uploads folder and swept after 48 hours)" },
-  { methods: ["GET"], path: new RegExp(`^/api/pane/${ID}/claude-commands$`, "u"), level: "device", owner: true, op: "chat", reason: "the composer's command and skill list for a pane; this machine only" },
+  { methods: ["GET"], path: new RegExp(`^/api/pane/${ID}/claude-commands$`, "u"), level: "device", owner: true, op: "chat", reason: "the composer's command and skill list for a pane; with a token, this machine only" },
 
   // ── A paired device only ───────────────────────────────────────────────────────────────────────────
   { methods: "*", path: /^\/api\/pair(?:\/.*)?$/u, level: "device", op: "pair", reason: "pairing: open routes for an unpaired phone, and the approve of a paired one; never a client" },

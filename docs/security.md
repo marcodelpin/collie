@@ -63,6 +63,10 @@ context (`/api/report/context`), and phone pairing approvals (`/api/pair/approve
 ([ADR 0086](../.adr/0086-reads-need-the-pairing-token.md)). The [Changes view](changes.md#who-may-use-it)
 asks the same right when it reads your home folder or above it.
 
+On a crew lead, your phone also gets the command list of a member's pane. The member reads its own disk, by its
+own device rule, and sends the name, one line of description and a rank per command, never a file's
+content. A client token does not get a member's list, an owner token included.
+
 To order the command list by use, the bridge reads Claude Code's `.claude.json` (in the config folder and
 in your home). That file holds account data, so the bridge takes the `skillUsage` key alone, keeps names,
 counts and times, and sends the phone only a rank per command. Nothing else of the file is sent or logged.
@@ -653,7 +657,7 @@ time a pane shows masked text, a short line on the phone says so, once per devic
 masked text into a reply, a caution under the box says the pane gets the dots, not the secret.
 
 In a crew, each member masks its own text, and the lead masks it again before your phone gets it.
-The lead masks a member's mirror, Chat, History, diffs, file text and pane titles with the same mask
+The lead masks a member's mirror, Chat, History, diffs, file text, command descriptions and pane titles with the same mask
 it uses for its own, so a member that still runs 1.17.x cannot send a key to your phone in clear.
 Masked text stays as it is when it is masked again. Text reaches the phone unmasked only when
 `COLLIE_REDACT=off` is set on both the lead and the member. One edge: a member on 1.17.x masks

@@ -128,7 +128,7 @@ describe("the lead's forward of a client token's write", () => {
     expect(audit).toEqual([{ action: "upload", host: "laptop", outcome: "old_member", reason: "member_old", by: "lead", paneId: "w1:p1" }]);
   });
 
-  test("an owner token's Changes reads stay on the plain path and are lead-masked, and claude-commands stays local-only (#938)", async () => {
+  test("an owner token's Changes reads stay on the plain path and are lead-masked, and claude-commands stays on the lead's own machine for a token (#938)", async () => {
     const maskedAnswers: string[] = [];
     const dial = transportOf();
     for (const [path, expectedRoute] of [
@@ -153,7 +153,7 @@ describe("the lead's forward of a client token's write", () => {
     }
     expect(maskedAnswers).toEqual(["changes", "changes"]);
 
-    // claude-commands is local-only and never forwarded over the crew link.
+    // The command list crosses for the phone (commands-forward.test.ts) and never for a client token.
     const cmdUrl = new URL("https://lead.example/api/pane/w1%3Ap1/claude-commands?host=laptop");
     const cmdRes = await forward(new Request(cmdUrl), cmdUrl, { transport: dial.transport, client: OWNER, clientForward: true });
     expect(cmdRes.status).toBe(501);

@@ -69,8 +69,9 @@ token also gets the listening ports that are not loopback-only (`ports`, each a 
 link). No token gets the copy mark (`clipboard`) or the copy's text (`POST /api/pane/<id>/clipboard`), at
 any level, the owner's included: a copy can hold anything a person selected.
 
-The pane's command list for the composer (`…/claude-commands`) reads this machine's disk, so `see`,
+The pane's command list for the composer (`…/claude-commands`) reads the machine's disk, so `see`,
 `read`, `send` and `control` tokens get `403` there; only an owner token and a paired device reach it.
+An owner token gets the list of this machine only, a paired device also a crew member's.
 
 An unknown, revoked, switched-off or expired token answers `403` over HTTP and `401` on the MCP server.
 The pairing routes are open routes for an unpaired phone and ignore a bearer token, so a token gains
@@ -342,9 +343,9 @@ Changes reads forward with `X-Crew-Device: token:<name>`, so on a member whose
 `COLLIE_DEVICE_ALLOWLIST` is set and does not name `token:<name>`, `wide` repo discovery narrows to
 the workspace root.
 
-`GET /api/pane/<id>/claude-commands` is local-only: passing `?host=` returns `501`
-(`route_not_federated`), matching paired phones, so clients should skip it for remote panes rather
-than treating it as an auth error. A send from an owner token is your own turn, as from the phone,
+`GET /api/pane/<id>/claude-commands` is for this machine only with a token: passing `?host=` returns
+`501` (`route_not_federated`), so clients should skip it for remote panes rather than treating it as an
+auth error. A paired phone does get a member's list. A send from an owner token is your own turn, as from the phone,
 and the receipts and the audit log name the token, on the lead and on the member.
 [The API over HTTP](api.md#the-owners-client) lists its routes and the request id each one needs.
 

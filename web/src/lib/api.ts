@@ -1260,9 +1260,9 @@ export interface ClaudeCommand {
 const CLAUDE_COMMAND_RE = /^[/$][\p{L}\p{N}._:/-]{1,120}$/u;
 
 /**
- * The commands this pane's Claude Code would offer, from the skills and command files on its machine.
- * Throws on a fault, including a crew member's 501 and an older bridge's 404; the palette then shows
- * what it had before this read existed.
+ * The commands this pane's agent would offer, from the skills and command files on its machine: a pane on a
+ * crew member is answered by that member, through the lead. Throws on a fault, including an older lead's 501
+ * and an older bridge's or member's 404; the palette then shows what it had before this read existed.
  */
 export async function fetchClaudeCommands(paneId: string, scope?: Scope, signal?: AbortSignal): Promise<ClaudeCommand[]> {
   const got = await doReq<JsonObject>(withScope(`/api/pane/${encodeURIComponent(paneId)}/claude-commands`, scope), {
