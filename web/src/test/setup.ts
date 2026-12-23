@@ -13,6 +13,7 @@ import { __resetHiddenMachines } from "@/lib/hidden-machines";
 import { __resetAuthedUrls } from "@/lib/authed-url";
 import { __resetStore } from "@/lib/store";
 import { __resetChatTail } from "@/lib/chat-tail";
+import { __resetCommandAnswers } from "@/lib/command-answers";
 import { resetFoldersCacheForTests } from "@/lib/folders";
 import { __resetSessionCards } from "@/lib/session-cards";
 import { __resetReport } from "@/lib/report/store";
@@ -78,6 +79,8 @@ Object.defineProperty(URL, "revokeObjectURL", { configurable: true, writable: tr
 beforeEach(() => __resetAuthedUrls());
 // The New page's folder cache is module-scoped: one test's list must not open the next test's page.
 beforeEach(() => resetFoldersCacheForTests());
+// The last command list of each pane is too (lib/command-answers.ts): it would open the next case's sheet.
+beforeEach(() => __resetCommandAnswers());
 // The session cards are module-scoped (lib/session-cards.ts): one case's program session would
 // otherwise answer the next case's capability reads.
 beforeEach(() => __resetSessionCards());

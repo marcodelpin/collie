@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type MouseEvent } from "react";
 
 import { cn } from "@/lib/utils";
 import { SearchField } from "@/components/ui/search-field";
@@ -6,7 +6,8 @@ import { BottomSheet } from "@/components/ui/sheet";
 import { AgentIcon } from "@/components/agent-icon";
 import { usePendingConfirm } from "@/hooks/use-pending-confirm";
 import { commandsFor, firstScreen, type AgentCommand } from "@/lib/agent-commands";
-import { fetchClaudeCommands, type ClaudeCommand } from "@/lib/api";
+import { fetchClaudeCommands } from "@/lib/api";
+import { askCommands, lastCommandAnswer } from "@/lib/command-answers";
 import { canonicalAgent, rowsFor } from "@/lib/operator-scope";
 import type { Scope } from "@/lib/scope";
 import type { OperatorCommand } from "@/lib/types";
@@ -23,8 +24,6 @@ interface CommandPaletteProps {
   scope?: Scope;
   /** The operator's own rows (`commands.toml`); they replace the catalog on panes they address. */
   mine?: readonly OperatorCommand[];
-  /** On-disk skills already read for this pane by the composer. */
-  found?: readonly ClaudeCommand[];
   /** Insert "/cmd " into the composer for the user to complete (arg-taking commands). */
   onInsert: (text: string) => void;
   /** Send "/cmd" immediately and submit (no-arg commands). */
@@ -32,89 +31,154 @@ interface CommandPaletteProps {
 }
 
 /**
- * Reads the skills and commands the pane's agent would load off disk whenever `active` turns on
- * and no operator `commands.toml` rows replace the palette for this pane (ADR 0018).
+ * How long an opening waits for the pane's list before it draws the shipped commands alone. The rows are
+ * not there yet, so nothing moves: after this the answer goes below them.
  */
-export function useClaudeCommands(
-  active: boolean,
-  agent: string | undefined | null,
-  paneId: string | undefined,
-  scope?: Scope,
-  mine: readonly OperatorCommand[] = [],
-): readonly ClaudeCommand[] {
-  const [state, setState] = useState<{ key: string; rows: readonly ClaudeCommand[] }>({
-    key: "",
-    rows: [],
-  });
+export const HOLD_MS = 600;
+
+/** The rows of one opening's first screen. Once drawn, a row keeps its place until the sheet closes. */
+interface Opening {
+  used: readonly AgentCommand[];
+  common: readonly AgentCommand[];
+  /** The used commands of an answer that came after the drawing: below the rest, on top at the next opening. */
+  late: readonly AgentCommand[];
+  /** The number in the heading over the common rows; it stays too, a longer one could wrap the line. */
+  count: number;
+}
+
+function openingOf(all: readonly AgentCommand[]): Opening {
+  return { ...firstScreen(all), late: [], count: all.length };
+}
+
+function withLate(opening: Opening, all: readonly AgentCommand[]): Opening {
+  const shown = new Set([...opening.used, ...opening.common].map((c) => c.command));
+  return { ...opening, late: firstScreen(all).used.filter((c) => !shown.has(c.command)) };
+}
+
+function matching(all: readonly AgentCommand[], q: string): readonly AgentCommand[] {
+  return all.filter((c) => c.command.toLowerCase().includes(q) || c.description.toLowerCase().includes(q));
+}
+
+/** The rows a search already shows stay where they are; what a newer list adds goes below them. */
+function withNewHits(hits: readonly AgentCommand[], all: readonly AgentCommand[], q: string): readonly AgentCommand[] {
+  const shown = new Set(hits.map((c) => c.command));
+  return [...hits, ...matching(all, q).filter((c) => !shown.has(c.command))];
+}
+
+const NO_ROWS: readonly AgentCommand[] = [];
+const SKELETON_WIDTHS = ["38%", "52%", "30%", "46%", "34%", "56%", "42%", "36%"] as const;
+
+/** Stands in the rows' place while an opening waits. No button in it: there is nothing to tap yet. */
+function RowsSkeleton() {
+  return (
+    <div aria-hidden data-slot="commands-skeleton">
+      <span className="count-skeleton mb-3 block h-2.5 w-24 rounded-sm bg-muted" />
+      <div className="flex flex-col gap-1">
+        {SKELETON_WIDTHS.map((width) => (
+          <div key={width} className="flex h-14 flex-col justify-center gap-2 px-3">
+            <span className="count-skeleton h-3 rounded-sm bg-muted" style={{ width }} />
+            <span className="count-skeleton h-2.5 w-3/4 rounded-sm bg-muted" />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export function CommandPalette({ open, onClose, ...pane }: CommandPaletteProps) {
+  useLocale();
+  const { agent, paneId, scope, mine } = pane;
   const family = canonicalAgent(agent?.toLowerCase().trim() ?? "");
-  // A pane with no agent (a plain shell) has nothing to load; every agent pane asks, and the bridge
-  // answers an empty list for one it has no loader for.
-  const readsFound = family !== "";
-  const hasOperatorRows = rowsFor(mine, agent, (row) => row.command).length > 0;
+  const key = `${scope?.host ?? ""}\0${scope?.session ?? ""}\0${paneId ?? ""}\0${family}`;
+  // A pane with no agent (a plain shell) has nothing to load, and the operator's own rows replace the list
+  // (ADR 0018). Every other pane asks; the bridge answers an empty list for an agent it has no loader for.
+  const asks = family !== "" && paneId !== undefined && rowsFor(mine ?? [], agent, (row) => row.command).length === 0;
+
+  return (
+    // A list that can grow has a sheet of one height from the start. The sheet stands on the bottom edge, so
+    // rows added below would push the ones above them up.
+    <BottomSheet
+      open={open}
+      onClose={onClose}
+      title={t("commands.title")}
+      className={cn("max-h-[85dvh]", asks && "h-[85dvh]")}
+    >
+      {/* The sheet mounts its content per opening, and the key per pane: a search or an armed confirm never
+          carries over, also between two machines that use the same pane id. */}
+      <PaletteBody key={key} answerKey={key} asks={asks} family={family} onClose={onClose} {...pane} />
+    </BottomSheet>
+  );
+}
+
+interface PaletteBodyProps extends Omit<CommandPaletteProps, "open"> {
+  answerKey: string;
+  asks: boolean;
+  family: string;
+}
+
+function PaletteBody({ answerKey, asks, family, onClose, agent, paneId, scope, mine, onInsert, onSubmit }: PaletteBodyProps) {
+  // The operator's rows can land while the sheet waits for the pane; the drawing takes the ones of that moment.
+  const mineRef = useRef(mine);
+  mineRef.current = mine;
+  const [known] = useState(() => (asks ? lastCommandAnswer(answerKey) : undefined));
+  const [newest, setNewest] = useState(() => commandsFor(agent, mine, known));
+  // Only Claude Code counts what a person uses, so only its answer can change the first screen: no other
+  // agent's pane waits. Null while it does.
+  const [opening, setOpening] = useState<Opening | null>(() =>
+    asks && known === undefined && family === "claude" ? null : openingOf(newest),
+  );
+  const [query, setQuery] = useState("");
+  const [hits, setHits] = useState(NO_ROWS);
+  const { pending, confirm, reset } = usePendingConfirm();
+  const q = query.trim().toLowerCase();
+  const qRef = useRef(q);
+  qRef.current = q;
+
   const host = scope?.host ?? "";
   const session = scope?.session ?? "";
-  const targetKey = `${host}\0${session}\0${paneId ?? ""}\0${family}`;
-
-  // Asked on every open, because a skill installed a minute ago should be there. The machine that owns the
-  // pane answers, a crew member included; a failed read (an older bridge or member, a member that does not
-  // answer) clears any stale rows from an earlier open and keeps the catalog. Rows show only under the
-  // `targetKey` they were read for, so one machine's skills never show on another's pane of the same id.
+  // Asked on every opening, because a skill installed a minute ago should be there. What it changes is the
+  // search and the next opening; a row on screen stays under the finger that aims at it (DESIGN.md, section 2).
   useEffect(() => {
-    if (!active || !readsFound || hasOperatorRows || paneId === undefined) return;
-    const ac = new AbortController();
+    if (!asks || paneId === undefined) return;
+    let live = true;
+    const hold = setTimeout(() => {
+      setOpening((cur) => cur ?? openingOf(commandsFor(agent, mineRef.current)));
+    }, HOLD_MS);
     const requestScope: Scope = {};
     if (host !== "") requestScope.host = host;
     if (session !== "") requestScope.session = session;
     const run = async () => {
-      try {
-        const rows = await fetchClaudeCommands(paneId, requestScope, ac.signal);
-        if (!ac.signal.aborted) setState({ key: targetKey, rows });
-      } catch {
-        if (!ac.signal.aborted) setState({ key: targetKey, rows: [] });
-      }
+      const rows = await askCommands(answerKey, () => fetchClaudeCommands(paneId, requestScope));
+      if (!live) return;
+      clearTimeout(hold);
+      const all = commandsFor(agent, mineRef.current, rows ?? []);
+      setNewest(all);
+      setHits((cur) => (qRef.current === "" ? cur : withNewHits(cur, all, qRef.current)));
+      setOpening((cur) => {
+        if (cur === null) return openingOf(all);
+        return known === undefined ? withLate(cur, all) : cur;
+      });
     };
     void run();
-    return () => ac.abort();
-  }, [active, readsFound, hasOperatorRows, paneId, host, session, targetKey]);
+    return () => {
+      live = false;
+      clearTimeout(hold);
+    };
+  }, [asks, answerKey, agent, paneId, host, session, known]);
 
-  return !hasOperatorRows && state.key === targetKey ? state.rows : [];
-}
+  function search(value: string) {
+    setQuery(value);
+    const next = value.trim().toLowerCase();
+    setHits(next === "" ? NO_ROWS : matching(newest, next));
+  }
 
-export function CommandPalette({
-  open,
-  onClose,
-  agent,
-  paneId,
-  scope,
-  mine,
-  found: foundProp,
-  onInsert,
-  onSubmit,
-}: CommandPaletteProps) {
-  useLocale();
-  const fetched = useClaudeCommands(open && foundProp === undefined, agent, paneId, scope, mine);
-  const all = commandsFor(agent, mine, foundProp ?? fetched);
-  const [query, setQuery] = useState("");
-  const { pending, confirm, reset } = usePendingConfirm();
-
-  // Reset transient state whenever the sheet (re)opens or switches pane. Two machines can use the same pane
-  // id, so the machine and the session count too: an armed confirm never carries over to another machine.
-  useEffect(() => {
-    if (open) {
-      setQuery("");
-      reset();
-    }
-  }, [open, paneId, scope?.host, scope?.session, reset]);
-
-  const q = query.trim().toLowerCase();
-  const first = firstScreen(all);
-  const used = q ? [] : first.used;
-  const list = q
-    ? all.filter(
-        (c) =>
-          c.command.toLowerCase().includes(q) || c.description.toLowerCase().includes(q),
-      )
-    : first.common;
+  // A finger that came down while the rows were not there aimed at none of them, so its click, which lands
+  // on whatever is drawn by then, does nothing. A key press (`detail` 0) has no finger.
+  const downOnNothing = useRef(false);
+  function dropBlindTap(e: MouseEvent) {
+    if (e.detail !== 0 && downOnNothing.current) e.stopPropagation();
+    downOnNothing.current = false;
+  }
 
   function pick(c: AgentCommand) {
     if (c.takesArg) {
@@ -167,8 +231,38 @@ export function CommandPalette({
     );
   }
 
+  function section(heading: string, rows: readonly AgentCommand[]) {
+    return (
+      <>
+        <p className="mb-2 text-[11px] label-caps text-muted-foreground">{heading}</p>
+        <div className="mb-3 flex flex-col gap-1">{rows.map(row)}</div>
+      </>
+    );
+  }
+
+  function content() {
+    if (opening === null) return <RowsSkeleton />;
+    const { used, common, late, count } = opening;
+    const none = q ? hits.length === 0 : used.length + common.length + late.length === 0;
+    return (
+      <>
+        {!q && used.length > 0 && section(t("commands.used.heading"), used)}
+        {!q && section(t("commands.common.hint", { count }), common)}
+        {!q && late.length > 0 && section(t("commands.used.heading"), late)}
+        {q && <div className="flex flex-col gap-1">{hits.map(row)}</div>}
+        {none && (
+          <p className="py-8 text-center text-sm text-muted-foreground">
+            {t("commands.empty", { query })}
+          </p>
+        )}
+      </>
+    );
+  }
+
   return (
-    <BottomSheet open={open} onClose={onClose} title={t("commands.title")} className="max-h-[85dvh]">
+    // `--sheet-body-room` is set on a wide window's dialog alone: it stands in the middle, so it keeps one
+    // height the same way (see the sheet's `h-[85dvh]` above).
+    <div className={cn(asks && "min-h-(--sheet-body-room)")}>
       {agent && (
         <div className="mb-3 flex items-center gap-2">
           <AgentIcon agent={agent} className="size-6" />
@@ -178,31 +272,18 @@ export function CommandPalette({
       <SearchField
         className="mb-3"
         value={query}
-        onChange={setQuery}
-        placeholder={t("commands.search.placeholder", { count: all.length })}
+        onChange={search}
+        placeholder={t("commands.search.placeholder", { count: newest.length })}
       />
-
-      {used.length > 0 && (
-        <>
-          <p className="mb-2 text-[11px] label-caps text-muted-foreground">{t("commands.used.heading")}</p>
-          <div className="mb-3 flex flex-col gap-1">{used.map(row)}</div>
-        </>
-      )}
-
-      {!q && (
-        <p className="mb-2 text-[11px] label-caps text-muted-foreground">
-          {t("commands.common.hint", { count: all.length })}
-        </p>
-      )}
-
-      <div className="flex flex-col gap-1">
-        {list.length === 0 && used.length === 0 && (
-          <p className="py-8 text-center text-sm text-muted-foreground">
-            {t("commands.empty", { query })}
-          </p>
-        )}
-        {list.map(row)}
+      <div
+        aria-busy={opening === null}
+        onPointerDownCapture={() => {
+          downOnNothing.current = opening === null;
+        }}
+        onClickCapture={dropBlindTap}
+      >
+        {content()}
       </div>
-    </BottomSheet>
+    </div>
   );
 }

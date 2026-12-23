@@ -299,6 +299,13 @@ because its height was its children's (§6). The status word that moved a host n
 sideways (§2, the slot). The border gained in a state (§2, the technique). And a pill withdrawn
 instead of greyed, which moves every pill after it.
 
+**A list whose rows arrive late keeps the order it was opened with.** The command sheet
+(`command-palette.tsx`) waits up to 600ms with a skeleton in the rows' place, and draws once. An
+answer after that goes below the rows already there, and on top at the next opening; an answer that
+changes a list drawn from the last one serves the next opening. A search adds late hits below the
+ones it shows. The sheet has one height from the start, because it stands on the bottom edge and a
+row added below would lift every row above it. A tap that began on the skeleton does nothing.
+
 How to catch one before it ships. In a unit test: render the two states and compare
 `textContent` and the child count of the box, the way `harness-bar.test.tsx` "keeps the word
 under the ✓ so the belt does not move" does. A state that changes either has changed the box. In
