@@ -411,7 +411,7 @@ jobs:
   report:
     name: nightly report
     needs: [changes, check, web-tests, crew, bun-floor, durable-example, e2e, e2e-swap, quarantine]
-    if: always() && github.event_name == 'schedule'
+    if: always() && github.event_name == 'schedule' && github.repository == 'AltanS/collie'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
