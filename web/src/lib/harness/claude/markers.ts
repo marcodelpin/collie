@@ -272,19 +272,23 @@ export function hasSeveralQuestions(texts: string[], last: number, fi: number): 
 /**
  * The ask form's header row (ASK_FORM_HEADER) above `row`: the first non-blank row under the nearest rule, which
  * must sit within `window` rows. Its line index, or -1. Shared by the pick-one and the pick-many reader.
+ *
+ * A question or a description may hold a row of line characters of its own. The form indents its text and never
+ * its border, so a rule that stands in from the edge is stepped over, and the header found above it counts only
+ * under a rule further out than every one stepped over.
  */
 export function askHeaderAbove(texts: string[], row: number, window: number, header: RegExp = ASK_FORM_HEADER): number {
-  let rule = -1;
+  let inner = Infinity;
   for (let i = row - 1; i >= 0 && i >= row - window; i--) {
-    if (isRuleRow(texts, i)) {
-      rule = i;
-      break;
+    if (!isRuleRow(texts, i)) continue;
+    const at = texts[i]!.search(/\S/);
+    let under = i + 1;
+    while (under < row && isBlank(texts[under]!)) under++;
+    if (under < row && at < inner && header.test(texts[under]!.trim())) {
+      return inner === Infinity || texts[under]!.search(/\S/) <= inner ? under : -1;
     }
-  }
-  if (rule < 0) return -1;
-  for (let i = rule + 1; i < row; i++) {
-    if (isBlank(texts[i]!)) continue;
-    return header.test(texts[i]!.trim()) ? i : -1;
+    if (at === 0) return -1;
+    inner = Math.min(inner, at);
   }
   return -1;
 }
