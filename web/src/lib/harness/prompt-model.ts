@@ -388,7 +388,7 @@ function tickSteadyRow(row: string): string {
 }
 
 /** A signature with each of its rows read by {@link tickSteadyRow}. Same row count, same order. */
-function tickSteadySignature(signature: string): string {
+export function tickSteadySignature(signature: string): string {
   return signature.split("\n").map(tickSteadyRow).join("\n");
 }
 

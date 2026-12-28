@@ -31,6 +31,7 @@ const CHEVRON_CLASS =
  * tap types.
  */
 export function WizardStepper({
+  dialogKey,
   steps,
   locked,
   submitCurrent = false,
@@ -41,6 +42,8 @@ export function WizardStepper({
   onBack,
   onNext,
 }: {
+  /** The dialog the chevrons act on: another one is another pair of buttons, so no press ends on it (collie-tq9). */
+  dialogKey: string;
   steps: WizardStepChip[];
   locked: boolean;
   /** The wizard's review step: the trailing Submit pill is the current one. */
@@ -75,6 +78,7 @@ export function WizardStepper({
     <div className="flex items-center gap-1.5">
       <output className="sr-only">{position}</output>
       <button
+        key={`back:${dialogKey}`}
         type="button"
         aria-label={t("dialog.previousStepAria")}
         disabled={locked || atFirstQuestion}
@@ -106,6 +110,7 @@ export function WizardStepper({
         </li>
       </ol>
       <button
+        key={`next:${dialogKey}`}
         type="button"
         aria-label={t("dialog.nextStepAria")}
         disabled={locked || nextDisabled}

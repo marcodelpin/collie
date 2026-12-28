@@ -12,6 +12,7 @@ import {
   QuestionHeading,
 } from "@/components/option-button";
 import { NOTE_MAX_LENGTH } from "@/lib/preview-action";
+import { previewDialogKey } from "@/lib/harness/preview-model";
 import { WIZARD_BACK_KEYS, WIZARD_NEXT_KEYS } from "@/lib/harness/wizard-model";
 import { t } from "@/lib/i18n";
 import { useLocale } from "@/hooks/use-locale";
@@ -81,6 +82,8 @@ export function PreviewSelectBlock({ preview, lines, onAction, disabled }: Previ
   }
 
   const wizard = preview.steps !== null;
+  // A press begun on one question never ends on another: another question is other buttons (collie-tq9).
+  const dialogKey = previewDialogKey(preview);
   const pointedLabel = preview.options.find((o) => o.pointed)?.label;
   const busyIcon = (
     <Icon name="busy" className="size-3.5 shrink-0 animate-spin text-muted-foreground" aria-label={t("dialog.sendingAria")} />
@@ -93,6 +96,7 @@ export function PreviewSelectBlock({ preview, lines, onAction, disabled }: Previ
           their question/chip line in the raw mirror above, so neither renders here. */}
       {wizard && (
         <WizardStepper
+          dialogKey={dialogKey}
           steps={preview.steps!}
           locked={locked}
           busyBack={sending === "nav-back"}
@@ -115,7 +119,7 @@ export function PreviewSelectBlock({ preview, lines, onAction, disabled }: Previ
           const tone = busy ? "busy" : option.chosen ? "selected" : "default";
           return (
             <button
-              key={i}
+              key={`${dialogKey}:${String(i)}`}
               type="button"
               disabled={locked}
               onClick={() => press(id, { kind: "option", option })}
@@ -227,6 +231,7 @@ export function PreviewSelectBlock({ preview, lines, onAction, disabled }: Previ
             <Icon name="edit" className="size-3.5" />
           </button>
           <button
+            key={`note-remove:${dialogKey}`}
             type="button"
             aria-label={t("dialog.preview.removeNoteAria")}
             disabled={locked}

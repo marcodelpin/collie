@@ -14,6 +14,7 @@
 // guard compares any adapter's dialog through them (harness/dialog-contract.ts wires kind → comparator).
 
 import type { WizardStepChip } from "./wizard-model";
+import { tickSteadySignature } from "./prompt-model";
 
 /** The per-question note, parsed off the `Notes:` line + the footer's focus marker. */
 export interface PreviewNote {
@@ -127,4 +128,12 @@ export function previewCoreEqual(a: PreviewSelectModel, b: PreviewSelectModel): 
 /** Core identity plus the note's visible state — everything except the pointer/preview. */
 export function previewStructureEqual(a: PreviewSelectModel, b: PreviewSelectModel): boolean {
   return previewCoreEqual(a, b) && a.note.state === b.note.state && a.note.text === b.note.text;
+}
+
+/**
+ * A key for the question a preview card answers, as `wizardDialogKey` is for a wizard step. The pointer and the note
+ * are not in `coreSignature`, so moving either keeps the buttons.
+ */
+export function previewDialogKey(p: PreviewSelectModel): string {
+  return JSON.stringify([p.question, p.steps?.findIndex((s) => s.current) ?? null, tickSteadySignature(p.coreSignature)]);
 }

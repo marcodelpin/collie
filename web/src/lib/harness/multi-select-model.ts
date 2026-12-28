@@ -12,7 +12,7 @@
 // models, so `lib/blocks.ts` can re-export it without a cycle. The identity comparators at the bottom
 // are part of the same contract (harness/dialog-contract.ts wires kind → comparator).
 
-import { sameKeys, sameOptionalKeys, type AnswerFieldPointer } from "./prompt-model";
+import { sameKeys, sameOptionalKeys, tickSteadySignature, type AnswerFieldPointer } from "./prompt-model";
 import type { WizardAnswer, WizardStepChip } from "./wizard-model";
 
 /**
@@ -360,4 +360,13 @@ export function multiSelectIdentity(a: MultiSelectModel, b: MultiSelectModel): b
   }
   if (a.phase === "review" && b.phase === "review") return sameReview(a, b);
   return false;
+}
+
+/**
+ * A key for the question a multi-select card answers, as `wizardDialogKey` is for a wizard step. The pointer and the
+ * ticks are not in `signature`, so a redraw after a toggle keeps the buttons.
+ */
+export function multiSelectDialogKey(m: MultiSelectModel): string {
+  const step = m.phase === "checkbox" ? (m.steps?.findIndex((s) => s.current) ?? null) : null;
+  return JSON.stringify([m.phase, step, tickSteadySignature(m.signature)]);
 }

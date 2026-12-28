@@ -10,7 +10,7 @@
 // comparator from its sibling prompt model, so `lib/blocks.ts` can re-export it without a cycle. The
 // identity comparator below is wired to this kind by dialog-contract.ts.
 
-import { sameOptionalKeys, type AnswerFieldPointer } from "./prompt-model";
+import { sameOptionalKeys, tickSteadySignature, type AnswerFieldPointer } from "./prompt-model";
 
 /** One question chip in the stepper header (the Submit chip is implicit — see `WizardModel`). */
 export interface WizardStepChip {
@@ -213,4 +213,13 @@ export function wizardsSameIdentity(a: WizardModel, b: WizardModel): boolean {
     sameQuestion(a, b) &&
     a.field?.key === b.field?.key
   );
+}
+
+/**
+ * A key for the step a wizard card answers, as `promptDialogKey` is for a prompt card (collie-tq9): the card keys
+ * its buttons by it, so a press begun on one step never ends on the next one's button. The rows and their colours
+ * are in it, because a colour alone can say which of two like questions is open. A ticking row keeps the key.
+ */
+export function wizardDialogKey(w: WizardModel): string {
+  return JSON.stringify([w.phase, w.steps.findIndex((s) => s.current), tickSteadySignature(w.signature), tickSteadySignature(w.styledSignature ?? "")]);
 }

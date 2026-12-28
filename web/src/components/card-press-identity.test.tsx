@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { act, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen } from "@testing-library/react";
+import type { ReactElement } from "react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
@@ -13,7 +14,10 @@ import { holdHash, type HoldNote } from "@/lib/surface/hold";
 import { stripSgr } from "@/lib/surface/plain";
 import { HOLD_TAP_GUARD_MS, HookHoldCard } from "./hook-hold-card";
 import { MenuBlock } from "./menu-block";
+import { MultiSelectBlock } from "./multi-select-block";
+import { PreviewSelectBlock } from "./preview-select-block";
 import { PromptSelectBlock } from "./prompt-select-block";
+import { WizardBlock } from "./wizard-block";
 
 // A press begun on one dialog never ends on another (collie-tq9). A poll can redraw the card between
 // the press and the release: another permission with the same `1. Yes` row. Were the button reused by
@@ -23,6 +27,11 @@ import { PromptSelectBlock } from "./prompt-select-block";
 // comparison reads (every label and description, the dialog's rows with the pointer in them), so a
 // press across a pointer move fires nothing either, and the next tap answers. A ticking row the commit
 // comparison holds still keeps the key, and the buttons with it.
+
+// covers: web/src/components/wizard-stepper.tsx
+// covers: web/src/lib/harness/wizard-model.ts
+// covers: web/src/lib/harness/multi-select-model.ts
+// covers: web/src/lib/harness/preview-model.ts
 
 const PANES_DIR = join(import.meta.dirname, "..", "fixtures", "panes");
 const PERM_A_TEXT = stripSgr(readFileSync(join(PANES_DIR, "claude--permission-bash.txt"), "utf8"));
@@ -215,6 +224,79 @@ describe("MenuBlock: a press across a redraw (collie-tq9)", () => {
     await user.pointer({ keys: "[MouseLeft>]", target: approve() });
     act(() => rerender(<MenuBlock menu={menuOf(ALERT_TEXT).menu} lines={tmp.lines} onAction={onAction} />));
     await user.pointer({ keys: "[/MouseLeft]", target: approve() });
+    expect(onAction).toHaveBeenCalledTimes(1);
+  });
+});
+
+/** The first card of one kind that Claude's reader lifts from a capture. */
+function cardOf<K extends "wizard" | "multi-select" | "preview-select">(text: string, kind: K): Extract<ReturnType<typeof readerBlocks>[number], { kind: K }> {
+  const block = readerBlocks(splitLines(parseAnsi(text)), "claude").find((b) => b.kind === kind);
+  if (block === undefined) throw new Error(`the fixture lifts no ${kind} card`);
+  // SAFETY: the find above matched this kind.
+  return block as Extract<ReturnType<typeof readerBlocks>[number], { kind: K }>;
+}
+const golden = (name: string): string => readFileSync(join(PANES_DIR, "..", "ask-several-golden", name), "utf8");
+const pane = (name: string): string => readFileSync(join(PANES_DIR, name), "utf8");
+
+/** Press `target()` on the first card, draw the second, release where the finger is: the button there now. */
+async function pressAcross(first: ReactElement, second: ReactElement, target: () => HTMLElement): Promise<void> {
+  const user = userEvent.setup();
+  const { rerender } = render(first);
+  await user.pointer({ keys: "[MouseLeft>]", target: target() });
+  act(() => rerender(second));
+  await user.pointer({ keys: "[/MouseLeft]", target: target() });
+}
+/** Row 1 of the answers: the button after the stepper's two chevrons. */
+const firstOption = (): HTMLElement => screen.getAllByRole("button")[2]!;
+const nextStep = (): HTMLElement => screen.getByRole("button", { name: "Next step" });
+
+describe("the cards of a form with several questions: a press across a redraw (collie-9r3 F8)", () => {
+  const pairs: [string, string, string][] = [
+    ["Staging, then Production under one header", golden("C-same-header-staging.ansi"), golden("C-same-header-production.ansi")],
+    ["question 1, then question 2", pane("claude--v2-1-353-ask-several-live-q1-first--w120.txt"), pane("claude--v2-1-353-ask-several-live-q2-after-digit--w120.txt")],
+  ];
+
+  it.each(pairs)("%s: a press on option 1 or on Next begun on the first answers nothing", async (_name, a, b) => {
+    const [one, two] = [cardOf(a, "wizard").wizard, cardOf(b, "wizard").wizard];
+    for (const target of [firstOption, nextStep]) {
+      const onAction = vi.fn();
+      await pressAcross(<WizardBlock wizard={one} onAction={onAction} />, <WizardBlock wizard={two} onAction={onAction} />, target);
+      expect(onAction).not.toHaveBeenCalled();
+      cleanup();
+    }
+  });
+
+  it("the same question redraws: the tap answers it", async () => {
+    const text = pairs[1]![1];
+    const onAction = vi.fn();
+    await pressAcross(<WizardBlock wizard={cardOf(text, "wizard").wizard} onAction={onAction} />, <WizardBlock wizard={cardOf(text, "wizard").wizard} onAction={onAction} />, firstOption);
+    expect(onAction).toHaveBeenCalledTimes(1);
+  });
+
+  it("a multi-select question gives way to another one with a row 1 of its own: nothing is ticked; a tick redrawn keeps the tap", async () => {
+    const { multi } = cardOf(pane("claude--wizard-multiselect-q1.txt"), "multi-select");
+    if (multi.phase !== "checkbox") throw new Error("the fixture is no checkbox screen");
+    const other = { ...multi, signature: `${multi.signature}\nanother question` };
+    const ticked = { ...multi, options: multi.options.map((o, i) => (i === 1 ? { ...o, checked: !o.checked } : o)) };
+    const rowOne = (): HTMLElement => screen.getAllByRole("checkbox")[0]!;
+    const onAction = vi.fn();
+    await pressAcross(<MultiSelectBlock multi={multi} onAction={onAction} />, <MultiSelectBlock multi={other} onAction={onAction} />, rowOne);
+    expect(onAction).not.toHaveBeenCalled();
+    cleanup();
+    await pressAcross(<MultiSelectBlock multi={multi} onAction={onAction} />, <MultiSelectBlock multi={ticked} onAction={onAction} />, rowOne);
+    expect(onAction).toHaveBeenCalledTimes(1);
+  });
+
+  it("a question with a preview gives way to another one: nothing is answered; the pointer moved keeps the tap", async () => {
+    const { preview } = cardOf(pane("claude--wizard-preview-q1.txt"), "preview-select");
+    const other = { ...preview, coreSignature: `${preview.coreSignature}\nanother question` };
+    const moved = { ...preview, options: preview.options.map((o, i) => ({ ...o, pointed: i === 1 })) };
+    const optionOne = (): HTMLElement => screen.getByRole("button", { name: new RegExp(preview.options[0]!.label) });
+    const onAction = vi.fn();
+    await pressAcross(<PreviewSelectBlock preview={preview} onAction={onAction} />, <PreviewSelectBlock preview={other} onAction={onAction} />, optionOne);
+    expect(onAction).not.toHaveBeenCalled();
+    cleanup();
+    await pressAcross(<PreviewSelectBlock preview={preview} onAction={onAction} />, <PreviewSelectBlock preview={moved} onAction={onAction} />, optionOne);
     expect(onAction).toHaveBeenCalledTimes(1);
   });
 });
