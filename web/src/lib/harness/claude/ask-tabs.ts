@@ -1,5 +1,5 @@
-// The tab row of an AskUserQuestion form with SEVERAL questions, Claude Code 2.1.353
-// (claude--v2-1-353-ask-several-*.txt):
+// The tab row of an AskUserQuestion form with SEVERAL questions, Claude Code 2.1.353 to
+// 2.1.358 (claude--v2-1-353-ask-several-*.txt, claude--v2358-ask-tabs-*.txt):
 //
 //   `  Ask  Color \u2714   Size   Day   Submit`
 //
@@ -10,7 +10,8 @@
 
 import type { StyledLine } from "../../blocks";
 import type { WizardStepChip } from "../wizard-model";
-import { ASK_TABS_HEADER, isRuleRow, lineText } from "./markers";
+import type { KeyHintFooter } from "../menu-hints";
+import { ASK_TABS_HEADER, isBlank, isRuleRow, lineText } from "./markers";
 
 const ASK_WORD = /^\s*Ask {2}/;
 /** The space between two labels. Two spaces are a label's own, so a header that holds them stays one label. */
@@ -21,54 +22,64 @@ export interface AskTabs {
   chips: WizardStepChip[];
   /** The `Submit` tab is the current one: the review is on the screen. */
   submitCurrent: boolean;
+  /** The last row the tabs fill: the question starts under it. */
+  to: number;
 }
 
 /**
- * Parse the tab row, or null when it is not one read whole: at least two questions, then `Submit`. A row that a
- * narrow pane cut or wrapped has no `Submit` at its end and is refused here; that it still means several questions
- * is `hasSeveralQuestions` in markers.ts. On a read with no styling no chip is `current`, as with the older stepper.
+ * Parse the tabs on the rows [`from` ... `to`], or null when they are not read whole: at least two questions, then
+ * `Submit`. A narrow pane wraps them between two labels, never inside one (2.1.358 at 56 columns). Tabs that are
+ * cut have no `Submit` at their end and are refused here; that they still mean several questions is
+ * `hasSeveralQuestions` in markers.ts. On a read with no styling no chip is `current`, as with the older stepper.
  */
-export function parseAskTabs(line: StyledLine): AskTabs | null {
-  const text = lineText(line);
-  if (!ASK_TABS_HEADER.test(text.trim())) return null;
-  const start = ASK_WORD.exec(text)?.[0].length;
-  if (start === undefined) return null;
-  const tabs: { label: string; at: number }[] = [];
-  let at = start;
-  for (const label of text.slice(start).trimEnd().split(BETWEEN_TABS)) {
-    const found = text.indexOf(label, at);
-    tabs.push({ label, at: found });
-    at = found + label.length;
+export function parseAskTabs(lines: readonly StyledLine[], from = 0, to = lines.length - 1): AskTabs | null {
+  if (!ASK_TABS_HEADER.test(lineText(lines[from]!).trim())) return null;
+  const tabs: { label: string; current: boolean }[] = [];
+  for (let i = from; i <= to; i++) {
+    const text = lineText(lines[i]!);
+    let at = i === from ? ASK_WORD.exec(text)![0].length : text.search(/\S/);
+    const marked = markedColumns(lines[i]!);
+    for (const label of text.slice(at).trimEnd().split(BETWEEN_TABS)) {
+      // By column, not by the words: two questions may share a header.
+      const found = text.indexOf(label, at);
+      tabs.push({ label, current: marked.some(([start, end]) => found >= start && found < end) });
+      at = found + label.length;
+    }
   }
   const submit = tabs.pop();
   if (submit?.label !== "Submit" || tabs.length < 2) return null;
-  // By column, not by the words: two questions may share a header.
-  const marked = markedColumns(line);
-  const isMarked = (tab: { at: number }) => marked.some(([from, to]) => tab.at >= from && tab.at < to);
-  const chips = tabs.map((tab) => ({ label: tab.label.replace(ANSWERED, ""), answered: ANSWERED.test(tab.label), current: isMarked(tab) }));
+  const chips = tabs.map((tab) => ({ label: tab.label.replace(ANSWERED, ""), answered: ANSWERED.test(tab.label), current: tab.current }));
   if (chips.some((chip) => chip.label === "")) return null;
   // How many tabs are current is the claim rule's question (claimAskTabs).
-  return { chips, submitCurrent: isMarked(submit) };
+  return { chips, submitCurrent: submit.current, to };
 }
 
-/** The footer of this form when it stands on one row: what a footer is from its first hint to its last. */
-const ONE_ROW_FOOTER = /^\u2191\/\u2193 to navigate \u00b7 .+ \u00b7 esc to cancel$/u;
+/** The hints this form's footer is made of. A narrow pane leaves some out, or wraps them onto a second row. */
+const FOOTER_HINT = /^(?:\u2191\/\u2193 to navigate|\u2190\/\u2192 to switch|enter to (?:select|submit|confirm)|space to toggle|ctrl\+g to edit in .+|esc to cancel)$/u;
 const POINTER_ROW = /^\s*\u276f/u;
 
+/** Whether `footer` is this form's own: its hints and no other, `esc to cancel` last. */
+function isTabbedFooter(footer: KeyHintFooter): boolean {
+  const hints = footer.text.split(" \u00b7 ").map((hint) => hint.trim());
+  return hints.length > 1 && hints.at(-1) === "esc to cancel" && hints.every((hint) => FOOTER_HINT.test(hint));
+}
+
 /**
- * The one claim rule of the three cards of this form (pick one, pick many, the review). The tab row at `header` is
+ * The one claim rule of the three cards of this form (pick one, pick many, the review). The tabs at `header` are
  * read whole with `Submit` last, exactly one tab is in reverse video, the dialog's rule is the row directly above
- * it, the footer is row `fi` alone, and one row between them carries the pointer. Anything else, a plain read
+ * them, the footer is the form's own, and one row between them carries the pointer. Anything else, a plain read
  * included, is not read with certainty: null, and the screen goes to the readers of 4f3ad8860 (collie-4as).
  */
-export function claimAskTabs(lines: StyledLine[], texts: string[], header: number, fi: number): AskTabs | null {
-  const tabs = parseAskTabs(lines[header]!);
+export function claimAskTabs(lines: StyledLine[], texts: string[], header: number, footer: KeyHintFooter): AskTabs | null {
+  let to = header;
+  while (to + 1 < footer.startLine && !isBlank(texts[to + 1]!)) to++;
+  const tabs = parseAskTabs(lines, header, to);
   if (tabs === null) return null;
   if (tabs.chips.filter((chip) => chip.current).length + Number(tabs.submitCurrent) !== 1) return null;
   if (header < 1 || !isRuleRow(texts, header - 1)) return null;
-  if (!ONE_ROW_FOOTER.test(texts[fi]!.trim())) return null;
+  if (!isTabbedFooter(footer)) return null;
   let pointers = 0;
-  for (let i = header + 1; i < fi; i++) if (POINTER_ROW.test(texts[i]!)) pointers++;
+  for (let i = to + 1; i < footer.startLine; i++) if (POINTER_ROW.test(texts[i]!)) pointers++;
   return pointers === 1 ? tabs : null;
 }
 

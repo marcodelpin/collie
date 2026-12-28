@@ -53,7 +53,7 @@ describe("a pick-one ask form with the pointer on its free-text row (Claude Code
     expect(m.family).toBe("select");
     expect(m.question).toContain("Where should the nightly job run first?");
     expect(m.options.map((o) => o.label)).toEqual(OPTIONS);
-    expect(m.options.map((o) => o.keys)).toEqual([1, 2, 3, 4].map((n) => [String(n), "Enter"]));
+    expect(m.options.map((o) => o.keys)).toEqual([1, 2, 3, 4].map((n) => [String(n)]));
     expect(m.feedback).toEqual({ key: "5", purpose: "answer", ...field });
     const ask = liftAsk(readerBlocks(linesOf(text), "claude"), 1)!;
     expect(ask.kind).toBe("question");

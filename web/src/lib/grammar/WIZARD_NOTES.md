@@ -37,10 +37,10 @@ Enter to select · Tab/Arrow keys to navigate · Esc to cancel
   chip and no ←/→** — that stays prompt-select territory (T2). The wizard grammar requires ≥2
   question chips AND the Submit chip.
 
-## The tabbed form (Claude Code 2.1.353)
+## The tabbed form (Claude Code 2.1.353 to 2.1.358)
 
 The same dialog with a row of tabs in place of the stepper (`claude--v2-1-353-ask-several-*.txt`, captured
-2026-12-20; the tab row is read by `harness/claude/ask-tabs.ts`):
+2026-12-20, and `claude--v2358-ask-tabs-*.txt`; the tab row is read by `harness/claude/ask-tabs.ts`):
 
 ```
   Ask  Color ✔   Size   Day   Submit
@@ -55,9 +55,14 @@ The same dialog with a row of tabs in place of the stepper (`claude--v2-1-353-as
 - The `Submit` tab lists `<label>:  <answer>` and has `1. Submit answers` and `2. Cancel`. Unlike the older review it
   has the footer of a question (`enter to select`), so the two rows tell it apart.
 - The cards of this form are claimed only on a screen read with certainty (`claimAskTabs` in ask-tabs.ts): the tab
-  row whole with `Submit` last, exactly one tab in reverse video, the dialog's rule directly above it, the footer on
-  one row, and one pointer. Every other screen, a plain read and a tab row that a narrow pane cut included, gets the
-  card it got before these readers (4f3ad8860), as `ask-several-golden.test.ts` pins it.
+  row whole with `Submit` last, exactly one tab in reverse video, the dialog's rule directly above it, a
+  footer made of this form's own hints with `esc to cancel` last, and one pointer. Every other screen, a plain read
+  and a tab row cut before `Submit` included, gets the card it got before these readers (4f3ad8860), as
+  `ask-several-golden.test.ts` pins it.
+- A narrow pane (2.1.358 at 56 columns) wraps the tabs between two labels and the footer at a space, and leaves some
+  hints out. Both are read whole over their rows, and the cards are the same.
+- 2.1.358 answers with the digit alone on a question that is alone in its call too (one header, no tabs), so no `Enter`
+  follows a digit on any ask form. 2.1.353 was measured for several questions only, 2.1.339 to 2.1.352 not at all.
 
 - The text row is the last row of a pick-one question and the last box of a pick-many one, whatever it says. The
   pointer on it changes the footer (`enter to submit` or `enter to confirm`, then `ctrl+g to edit in Vim`). On these
@@ -65,8 +70,9 @@ The same dialog with a row of tabs in place of the stepper (`claude--v2-1-353-as
   measured here. A tap on an option or an arrow while the pointer is on it goes `Up` first (`submitWizardKeys`).
 
 The review with a question open (`Notify:  Not answered`) and a typed text on a tabbed form were captured later
-(`claude--v2-1-353-ask-several-live-*.txt`). Not captured: a wrapped text on a tabbed form, and a footer that a
-narrow pane wrapped under a pick-many question (read as before these readers).
+(`claude--v2-1-353-ask-several-live-*.txt`). In the 2.1.358 review the words typed into the text row of
+a question answered with an option stand on a `Note:` row under its answer. A question with no answer is left out of
+the card's list, as on the older review; its tab and the "incomplete" line say it.
 
 ## Navigation model (all verified live)
 
@@ -173,3 +179,14 @@ Why incremental wins here:
 
 Plus T2's `claude--select-multi.txt` (a mid-flight question phase) and `claude--select-menu.txt`
 (single-question — must keep detecting as prompt-select, never as wizard).
+
+## The ask form (Claude Code 2.1.354 and later)
+
+The stepper of `☐`/`☒` chips is gone: the row under the top rule reads `Ask  Phone ✔   Colour   Submit`
+(`claude--v2358-ask-tabs-*.txt`, described in `fixtures/panes/README.md`). The keys measured on 2.1.358:
+
+- A digit alone selects and advances, as before. A pick-one question asked alone takes it the same way, so an
+  `Enter` after it would answer whatever comes next.
+- The review takes `1` (submit) and `2` (cancel).
+- On a pick-many step a digit toggles while `❯` is on an option, types while it is on the field, and does
+  nothing on `Next`, where Left moves onto the field.

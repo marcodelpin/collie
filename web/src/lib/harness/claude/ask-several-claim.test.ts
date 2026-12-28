@@ -8,10 +8,11 @@ import { buildBlocks } from "../index";
 import { stripSgr } from "../../surface/plain";
 import { claimAskTabs } from "./ask-tabs";
 import { lineText } from "./markers";
+import { readKeyHintFooter } from "../menu-hints";
 
 // The one claim rule of the cards of a form with several questions (ask-tabs.ts, claimAskTabs): the tab row read
-// whole with `Submit` last, exactly one tab in reverse video, the dialog's rule directly above it, the footer on
-// one row, and one pointer. Each screen below breaks ONE of the five on a real 2.1.353 capture, and then none of
+// whole with `Submit` last, exactly one tab in reverse video, the dialog's rule directly above it, the form's
+// own footer, and one pointer. Each screen below breaks ONE of the five on a real 2.1.353 capture, and then none of
 // the new cards is offered: the screen is read as 4f3ad8860 read it (ask-several-golden.test.ts) (collie-4as).
 
 const PANES_DIR = join(import.meta.dirname, "..", "..", "..", "fixtures", "panes");
@@ -40,7 +41,7 @@ const secondCurrent = {
 } satisfies Record<Form, (row: string) => string>;
 
 /** The same screen with its footer wrapped onto two rows before the hint that names what the keys do. */
-const wrapFooter = (text: string): string => text.replace(/ \u00b7 (enter to select|space to toggle)/, "\n  $1");
+const wrapFooter = (text: string): string => text.replace(/ \u00b7 (enter to select|space to toggle)/, " \u00b7\n  $1");
 
 /** The same screen with a second pointer: on the first option's description, or on a second box. */
 const secondPointer = {
@@ -78,9 +79,15 @@ describe("a form with several questions: the cards are claimed only on a screen 
     expect(newCards(text)).toEqual([]);
   });
 
-  it.each(FORMS)("%s, the footer wrapped onto two rows: none of the new cards", (form) => {
+  it.each(FORMS)("%s, the footer wrapped onto two rows, as 2.1.358 draws it in a narrow pane: the same card", (form) => {
     const text = wrapFooter(raw(form));
-    expect(stripSgr(text)).toMatch(/to switch\n {2}(enter to select|space to toggle) \u00b7 esc to cancel/);
+    expect(stripSgr(text)).toMatch(/to switch \u00b7\n {2}(enter to select|space to toggle) \u00b7 esc to cancel/);
+    expect(newCards(text).map((card) => card.kind)).toEqual(newCards(raw(form)).map((card) => card.kind));
+  });
+
+  it.each(FORMS)("%s, a footer that names a key this form does not have: none of the new cards", (form) => {
+    const text = raw(form).replace("esc to cancel", "x to clear \u00b7 esc to cancel");
+    expect(text).not.toBe(raw(form));
     expect(newCards(text)).toEqual([]);
   });
 
@@ -93,14 +100,12 @@ describe("a form with several questions: the cards are claimed only on a screen 
 });
 
 describe("claimAskTabs, the rule itself", () => {
-  /** The claim on `text`: its tab row, and its last non-blank row as the footer. */
+  /** The claim on `text`: its tab row, and its key-hint footer. */
   function claim(text: string) {
     const lines = splitLines(parseAnsi(text));
     const texts = lines.map(lineText);
     const header = texts.findIndex((row) => /^\s*Ask {2}/.test(row));
-    let fi = texts.length - 1;
-    while (fi > 0 && texts[fi]!.trim() === "") fi--;
-    return claimAskTabs(lines, texts, header, fi);
+    return claimAskTabs(lines, texts, header, readKeyHintFooter(texts)!);
   }
 
   it.each(FORMS)("%s as captured: claimed", (form) => {
@@ -112,8 +117,6 @@ describe("claimAskTabs, the rule itself", () => {
     expect(claim(onTabRow(raw(form), (row) => row.replaceAll("\u001b[7m", "").replaceAll("\u001b[1;7m", "\u001b[1m")))).toBeNull();
     expect(claim(onTabRow(raw(form), secondCurrent[form]))).toBeNull();
     expect(claim(onTabRow(raw(form), (row) => `\n${row}`))).toBeNull();
-    // Wrapped: the last row is the footer's second one. The readers refuse this layout as well, by its rows.
-    expect(claim(wrapFooter(raw(form)))).toBeNull();
     expect(claim(secondPointer[form](raw(form)))).toBeNull();
   });
 });

@@ -14,7 +14,7 @@ import type { WizardAnswer, WizardAnswerField, WizardStepChip } from "../wizard-
 // claimAskTabs). On every other screen the card kind, its keys, its field and the rows a tap binds to are
 // those of 4f3ad8860, the release before the tabbed readers (collie-4as, review exit of 2026-12-20).
 // The screens are built from the 2.1.353 captures: a tab row cut or doubled, a plain read, a rule inside the
-// question, a wrapped footer, a numbered continuation, a checkbox-like label, and a menu under prose that looks
+// question, a numbered continuation, a checkbox-like label, and a menu under prose that looks
 // like a tab row. golden.json holds what 4f3ad8860 read on each of them, with the same summary as below.
 
 const DIR = join(import.meta.dirname, "..", "..", "..", "fixtures", "ask-several-golden");
@@ -80,8 +80,8 @@ function cardsOf(name: string): CardSummary[] {
 }
 
 describe("a form with several questions not read with certainty keeps the cards of 4f3ad8860", () => {
-  it("holds 17 screens", () => {
-    expect(Object.keys(GOLDEN)).toHaveLength(17);
+  it("holds 15 screens", () => {
+    expect(Object.keys(GOLDEN)).toHaveLength(15);
   });
 
   it.each(Object.keys(GOLDEN))("%s: card kind, keys, field and bound rows as 4f3ad8860", (name) => {

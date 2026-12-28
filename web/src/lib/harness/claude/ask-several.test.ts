@@ -48,10 +48,10 @@ describe("a form with several questions: no tap reaches a question the card did 
     expect(liftDialog(blocksOf(raw("first")))?.region).toContain("Which color?");
   });
 
-  it("the same question alone in its call still takes the digit and Enter", () => {
+  it("the same question alone in its call takes the digit alone too", () => {
     const one = raw("first").replace(/Ask .*Submit/, "Ask\u001b[0m \u00b7 Color").replace("\u2190/\u2192 to switch \u00b7 ", "");
     expect(one).toContain("\u00b7 Color");
-    expect(blocksOf(one).flatMap(keyLists)).toEqual([["1", "Enter"], ["2", "Enter"]]);
+    expect(blocksOf(one).flatMap(keyLists)).toEqual([["1"], ["2"]]);
   });
 
   it("the review: Cancel is a button, never a text row whose digit would cancel the form", () => {

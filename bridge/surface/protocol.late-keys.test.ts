@@ -30,7 +30,7 @@ import { STALE_SCREEN, type SendAnswer } from "../../web/src/lib/surface/send.ts
 import { PANE_WRITE_BUDGET_MS } from "../crew/peer-client.ts";
 import { KeyGate } from "./key-gate.ts";
 import { PROBE_MARKER } from "./probe-marker.ts";
-import { LATE_PROBE, LATE_SEND_MAX_MS, LOCK_BOUND_MS, RowRing, SendProtocol, SessionLocks, type SendRequest } from "./protocol.ts";
+import { BOUNDS, LATE_PROBE, LATE_READS, LATE_SEND_MAX_MS, LOCK_BOUND_MS, RowRing, S0_USUAL_MS, SendProtocol, SessionLocks, type SendRequest } from "./protocol.ts";
 import { RequestStore } from "./requests.ts";
 
 const SURFACE = join(import.meta.dir, "..", "..", "web", "src", "fixtures", "surface");
@@ -58,6 +58,12 @@ class BusyClaudePane {
   under: () => readonly string[] = () => [];
   /** The multiplexer refuses every key press. */
   refuseKeys = false;
+  /** The status row of a running turn stands over the box. */
+  running = false;
+  /** The agent goes quiet for this long when the first Backspace arrives, before it draws it. */
+  busyAfterBackspaceMs = 0;
+  /** What one read of the pane costs on the clock: a loaded machine. */
+  readMs = 0;
   private readonly head: string[];
   private readonly rule: string;
   private readonly modeRow: string;
@@ -90,7 +96,8 @@ class BusyClaudePane {
   }
 
   private render(): string {
-    return [...this.head, this.rule, `${this.shell ? "!" : "\u276f"} ${this.box}`, this.rule, this.mode(), ...this.footer, ...this.under()].join("\n");
+    const head = this.running ? [...this.head, "\u273b Wibbling\u2026 (4s \u00b7 \u2193 304 tokens \u00b7 esc to interrupt)", ""] : this.head;
+    return [...head, this.rule, `${this.shell ? "!" : "\u276f"} ${this.box}`, this.rule, this.mode(), ...this.footer, ...this.under()].join("\n");
   }
 
   /** Once the agent is free, it draws what waited in the terminal, in order. */
@@ -118,6 +125,7 @@ class BusyClaudePane {
   readGrid = (paneId: string, request: MuxGridRequest): Promise<MuxOutcome<MuxGrid>> => {
     void request;
     this.reads++;
+    this.clock.now += this.readMs;
     this.drain();
     return Promise.resolve(muxOk({ paneId, text: this.render(), truncated: false, revision: this.reads }));
   };
@@ -135,6 +143,10 @@ class BusyClaudePane {
     void paneId;
     if (this.refuseKeys) return Promise.resolve(muxRefused("no"));
     for (const key of keys) {
+      if (key === "Backspace" && this.busyAfterBackspaceMs > 0) {
+        this.busyUntil = this.clock.now + this.busyAfterBackspaceMs;
+        this.busyAfterBackspaceMs = 0;
+      }
       this.keysSeen.push(key);
       this.buffered.push({ key });
     }
@@ -272,7 +284,9 @@ describe("Claude Code 2.1.314 under its agents footer, a box that shows keys lat
   test("a send that waited for a late probe answers inside the phone's and the crew lead's own limits", async () => {
     expect(LATE_SEND_MAX_MS).toBeLessThan(PANE_WRITE_BUDGET_MS);
     expect(PANE_WRITE_BUDGET_MS).toBeLessThan(20_000);
-    expect(LOCK_BOUND_MS + LATE_PROBE.ms).toBeLessThanOrEqual(LATE_SEND_MAX_MS);
+    // S0's bound is long for a slow machine; a send whose S0 was quick gives the rest of it to the late window.
+    expect(LOCK_BOUND_MS - (BOUNDS.s0.ms - S0_USUAL_MS) + LATE_PROBE.ms).toBeLessThanOrEqual(LATE_SEND_MAX_MS);
+    expect(LOCK_BOUND_MS + LATE_READS.ms).toBeLessThanOrEqual(LATE_SEND_MAX_MS);
     // The whole wait, on the clock: the refusal, and a send whose agent wakes at the end of the window.
     for (const busy of [30_000, 6_900]) {
       const { pane, clock, send } = rig("");
@@ -282,6 +296,22 @@ describe("Claude Code 2.1.314 under its agents footer, a box that shows keys lat
       expect(clock.now - from).toBeLessThan(LATE_SEND_MAX_MS);
     }
   });
+
+  for (const readMs of [600, 1_200, 1_900]) {
+    test(`reads of ${String(readMs)} ms each and an agent that draws late: the send still ends in time, and types nothing twice`, async () => {
+      for (const busy of [30_000, 6_900, 2_000]) {
+        const { pane, clock, send } = rig("");
+        pane.readMs = readMs;
+        const from = clock.now;
+        pane.busyUntil = from + busy;
+        const answer = await send("hello there");
+        expect(clock.now - from).toBeLessThan(LATE_SEND_MAX_MS + 2 * readMs);
+        clock.now = Math.max(clock.now, pane.busyUntil);
+        await send("", { mode: "prepare" });
+        expect(pane.submitted).toEqual(answer.receipt?.outcome === "sent" ? ["hello there"] : []);
+      }
+    });
+  }
 
   test("probe characters an older send left in the box, on an agent busy again: the refusal says to wait, not to redraw", async () => {
     const { pane, clock, send } = rig(`${P}${P}${P}`);
@@ -310,5 +340,53 @@ describe("Claude Code 2.1.314 under its agents footer, a box that shows keys lat
     expect(answer.cause).toBe("stale_screen");
     expect(answer.receipt?.detail).toContain(STALE_SCREEN);
     expect(pane.submitted).toEqual([]);
+  });
+
+  // A busy machine, not a busy agent: the bridge's own reads come back late, in a running turn too.
+  for (const lateMs of [1_000, 2_500]) {
+    test(`in a running turn, a probe drawn ${String(lateMs)} ms late still sends on the first tap`, async () => {
+      const { pane, clock, send } = rig("");
+      pane.running = true;
+      expect((await send("", { mode: "prepare" })).surface).toMatchObject({ turn: "running", composer: "empty" });
+      pane.busyUntil = clock.now + lateMs;
+      const answer = await send("wait, not that file");
+      expect(answer.receipt).toMatchObject({ outcome: "sent", keys: ["probe", "Backspace", "Enter"] });
+      expect(pane.submitted).toEqual(["wait, not that file"]);
+      expect(pane.box).toBe("");
+    });
+  }
+
+  test("a Backspace drawn 2.5 s late still sends, and only the message is submitted", async () => {
+    const { pane, clock, send } = rig("");
+    pane.running = true;
+    pane.busyAfterBackspaceMs = 2_500;
+    const answer = await send("hello there");
+    void clock;
+    expect(answer.receipt).toMatchObject({ outcome: "sent", keys: ["probe", "Backspace", "Enter"] });
+    expect(pane.submitted).toEqual(["hello there"]);
+  });
+
+  test("a probe that never shows in a running turn is refused, with nothing but the probe typed", async () => {
+    const { pane, clock, send } = rig("");
+    pane.running = true;
+    pane.busyUntil = clock.now + 30_000;
+    const answer = await send("hello there");
+    expect(answer.receipt).toMatchObject({ outcome: "refused", reason: "probe_failed", keys: ["probe"] });
+    expect(pane.submitted).toEqual([]);
+  });
+
+  test("a dialog that opens while the Backspace is late gets nothing of the message", async () => {
+    for (const running of [true, false]) {
+      const { pane, clock, send } = rig("");
+      pane.running = running;
+      pane.busyAfterBackspaceMs = 2_500;
+      const asked = clock.now + 1_500;
+      pane.under = () => (clock.now < asked ? [] : [" Do you want to proceed?", " \u276f 1. Yes", "   2. No", "", " Enter to confirm \u00b7 Esc to cancel"]);
+      const answer = await send("hello there");
+      expect(answer.receipt?.outcome).toBe("refused");
+      expect(pane.keysSeen).toEqual(["Backspace"]);
+      expect(pane.submitted).toEqual([]);
+      expect(pane.box).toBe("");
+    }
   });
 });

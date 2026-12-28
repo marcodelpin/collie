@@ -788,13 +788,6 @@ const WORKTREE_ROUTE_BUDGET_S = 90;
 const UPDATE_ROUTE_BUDGET_S = 40;
 
 /**
- * How long a send or a key press may hold its connection, in seconds. A send to an agent that draws late takes
- * up to 16 s (`LATE_SEND_MAX_MS`, bridge/surface/protocol.ts) and a lead waits 18 s for a member's answer
- * (`PANE_WRITE_BUDGET_MS`), both past the 10 s Bun promises an idle connection. The phone gives up at 20 s.
- */
-const PANE_WRITE_ROUTE_BUDGET_S = 25;
-
-/**
  * `GET /api/workspace/<id>/changes` — the Changes view asked by workspace rather than by pane
  * (ADR 0065). The same list every pane of that workspace shows. A READ, forwarded with `?host=` like
  * the pane route: `bridge/crew/forward.ts` mirrors this shape and `forward.test.ts` pins it.
@@ -3167,8 +3160,6 @@ export function startServer(opts: {
       // because the push it governs is sent by this collie (bridge/push.ts, rules 1 and 2).
       const viewer = !action && req.method === "GET" ? pairedLabel(req, pairingGate) : null;
       if (viewer !== null) push.notePoll(viewer);
-      // Before `resolve`: a lead forwards a member's send inside it, and waits there.
-      if (req.method === "POST" && (action === "reply" || action === "keys")) server.timeout(req, PANE_WRITE_ROUTE_BUDGET_S);
       const rt = await caller.resolve();
       if (rt instanceof Response) {
         if (viewer !== null) noteSeenSlot(viewer, req, rt, url, paneId, null);
@@ -3647,6 +3638,11 @@ export function startServer(opts: {
     // Runtime cap on any request body — a chunked/lying client is cut off here even if its
     // Content-Length is absent or false. The upload handler still does its own precise check.
     maxRequestBodySize: requestBodyCap(cfg),
+    // Above the page's own longest wait for an answer (MUTATION_TIMEOUT_MS, 20 s, web/src/lib/api.ts). Bun's
+    // default of 10 s cut a slow send's connection while the send still ran, and the phone read a lost
+    // connection where there was only a busy machine. It also holds a send to an agent that draws late (up to 16 s,
+    // LATE_SEND_MAX_MS) and a lead that waits for a member's answer (18 s, PANE_WRITE_BUDGET_MS).
+    idleTimeout: 30,
     // When TLS is present the handshake itself is the first factor: an unpinned or absent client
     // certificate never reaches `fetch` at all, so nothing below has to defend against it.
     tls: listenerTls,

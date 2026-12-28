@@ -88,26 +88,6 @@
       "region": "  Color:  ☐ Build  ☐ Test  ✔ Submit\n  Day:    Friday\n\n  ❯ 1. Submit answers\n    2. Cancel\n\n  ↑/↓ to navigate · ←/→ to switch · enter to select · esc to cancel"
     }
   ],
-  "I-first-footer-wrapped.ansi": [
-    {
-      "kind": "prompt-select",
-      "question": "Which color?",
-      "family": "select",
-      "options": [
-        "Red=[\"1\"]",
-        "Green=[\"2\"]"
-      ],
-      "field": {
-        "key": "3",
-        "focused": false,
-        "text": "Type something else ↑/↓ to navigate · ←/→ to switch ·",
-        "purpose": "answer",
-        "pointer": "above",
-        "lines": 3
-      },
-      "region": "────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────\n  Ask  Color   Size   Day   Submit\n\n  Which color?\n  ❯ 1. Red\n       Red\n    2. Green\n       Green\n    3. Type something else\n\n  ↑/↓ to navigate · ←/→ to switch ·\n  enter to select · esc to cancel"
-    }
-  ],
   "J-checkbox-like-label.ansi": [
     {
       "kind": "prompt-select",
@@ -212,15 +192,6 @@
         "pointer": "above"
       },
       "region": " ▐▛███▛█   Claude Code v2.1.353\n\n❯ ask\n\n\n────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────\n  Ask  Color   Size   Day   Submit\n\n  About the colour\n  ────────────────────────────────────────\n  Which color?\n  ❯ 1. Red\n       Red\n    2. Green\n       Green\n    3. Type something else\n\n  ↑/↓ to navigate · ←/→ to switch · enter to select · esc to cancel"
-    }
-  ],
-  "U-many-footer-wrapped.ansi": [
-    {
-      "kind": "menu",
-      "actions": [
-        "Cancel=[\"Escape\"]"
-      ],
-      "region": "────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────\n  Ask  Color ✔   Size   Day   Submit\n\n  Which sizes?\n  ❯ 1. [ ] Small\n    2. [ ] Large\n    3. [ ] Type something else\n       Next\n\n  ↑/↓ to navigate · ←/→ to switch ·\n  space to toggle · esc to cancel"
     }
   ],
   "U-plain-last-on-field.ansi": [

@@ -18,6 +18,7 @@ import { detectMenu } from "./claude/menu";
 import { detectResumePicker } from "./claude/resume";
 import { detectMarketplaces } from "./claude/marketplaces";
 import { detectAbovePromptNotice } from "./claude/above-prompt-notice";
+import { detectDialogOverBox } from "./claude/dialog-over-box";
 
 // The client half of the prompt-binding contract. See the sibling test in
 // bridge/prompt-binding.test.ts for the full reasoning; in short:
@@ -67,10 +68,11 @@ function detectRegion(input: StyledLine[]): FoundRegion | null {
   // claude/closing-rule.ts), so the region the phone binds to is the one an unnamed session shows.
   // The task checklist 2.1.299 draws below that rule (claude/task-checklist.ts) goes before it.
   const lines = dropClosingRule(dropTaskChecklist(input));
-  const prompt = detectPromptSelect(lines);
-  if (prompt) return { detector: "prompt-select", region: prompt.signature };
+  // The wizard goes before the pick-one reader, as in claudeBuildBlocks: that reader also takes a tabbed question.
   const wizard = detectWizard(lines);
   if (wizard) return { detector: "wizard", region: wizard.signature };
+  const prompt = detectPromptSelect(lines);
+  if (prompt) return { detector: "prompt-select", region: prompt.signature };
   const preview = detectPreviewSelect(lines);
   if (preview) return { detector: "preview-select", region: preview.regionSignature };
   const multi = detectMultiSelect(lines);
@@ -86,6 +88,9 @@ function detectRegion(input: StyledLine[]): FoundRegion | null {
   // Last, exactly as claudeBuildBlocks orders it: the generic menu only claims what all six declined.
   const menu = detectMenu(lines);
   if (menu) return { detector: "menu", region: menu.signature };
+  // A select dialog drawn over the live box lifts as a menu, after the generic menu declined it.
+  const overBox = detectDialogOverBox(lines);
+  if (overBox) return { detector: "menu", region: overBox.model.signature };
   // A notice above the live box (ADR 0109) lifts as a menu too, after every grammar above declined.
   const notice = detectAbovePromptNotice(lines);
   if (notice) return { detector: "menu", region: notice.model.signature };

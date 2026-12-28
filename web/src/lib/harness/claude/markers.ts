@@ -7,7 +7,7 @@
 import { hasQuestionMark, isBlank, lineText } from "../../blocks";
 import { CLAUDE_RULE_GLYPH_CLASS } from "../../rule-glyphs";
 import { displayWidth } from "../../text-width";
-import { MAX_FOOTER_ROWS, readKeyHintFooter } from "../menu-hints";
+import { MAX_FOOTER_ROWS, readKeyHintFooter, type KeyHintFooter } from "../menu-hints";
 import type { PromptFamily } from "../prompt-model";
 import { frameAt, frameEdge, plainRows, type IdleProfile } from "../../surface/frame";
 import { requireProfile } from "../../surface/profile";
@@ -250,11 +250,11 @@ export function isMultiStepHeader(text: string): boolean {
 // plain read keeps the words only. Tested on the trimmed row.
 export const ASK_FORM_HEADER = /^Ask · \S/;
 
-// ONE CALL WITH SEVERAL QUESTIONS (Claude Code 2.1.353). Its form is headed by a tab for each question and then
-// `Submit` (`Ask  Color   Size   Submit`), and its footer offers `\u2190/\u2192 to switch`. A digit answers the question
+// ONE CALL WITH SEVERAL QUESTIONS (Claude Code 2.1.353 to 2.1.358). Its form is headed by a tab for each question and
+// then `Submit` (`Ask  Color   Size   Submit`), on two rows or more in a narrow pane, and its footer offers `\u2190/\u2192 to switch`. A digit answers the question
 // and the form goes to the next one at once. Either sign is enough: a rule inside the question hides the tabs, and
 // with the pointer on the text row the footer drops the hint.
-export const ASK_TABS_HEADER = /^Ask {2,}\S.* {2,}\S/;
+export const ASK_TABS_HEADER = /^Ask {2,}\S/;
 /** The hint with its spaces taken out: a narrow pane cuts the footer inside a word. */
 const ASK_SWITCH_HINT = /\u2190\/\u2192toswitch/u;
 
@@ -287,6 +287,15 @@ export function askHeaderAbove(texts: string[], row: number, window: number, hea
     return header.test(texts[i]!.trim()) ? i : -1;
   }
   return -1;
+}
+
+const ASK_ANY_HEADER = /^Ask(?: \u00b7| {2,}) ?\S/u;
+
+/** The ask form's key-hint footer at the tail of `texts`, whole however a narrow pane wrapped it, under either
+ *  header of the form, or null when the screen does not end in an ask form. */
+export function askFormFooter(texts: string[]): KeyHintFooter | null {
+  const footer = readKeyHintFooter(texts);
+  return footer !== null && askHeaderAbove(texts, footer.startLine, ASK_FORM_ROWS, ASK_ANY_HEADER) >= 0 ? footer : null;
 }
 
 // The dialog families are part of the NEUTRAL prompt-select contract (harness/prompt-model.ts) —
@@ -585,8 +594,10 @@ function askFieldFooter(texts: string[]): { startLine: number; lastRow: string }
  * bind the same rows.
  */
 export function selectFooterStart(texts: string[], fi: number): number {
+  const ask = askFormFooter(texts);
+  if (ask !== null) return ask.startLine;
   if (/\benter to select\b/i.test(texts[fi]!)) return fi;
-  return (wrappedSelectFooter(texts) ?? askFieldFooter(texts))?.startLine ?? fi;
+  return wrappedSelectFooter(texts)?.startLine ?? fi;
 }
 
 /**

@@ -67,7 +67,11 @@ class AskPane {
       this.caret = Math.max(0, this.caret - 1);
     } else if (/^\d$/.test(key)) {
       if (on) this.rows = [...this.rows.slice(0, -1), (this.rows.at(-1) ?? "") + key];
-      else this.pointer = Number(key);
+      else {
+        // An option's digit answers by itself (2.1.358); the empty text row's digit only moves the pointer there.
+        this.pointer = Number(key);
+        if (this.pointer !== FIELD) this.answered = OPTIONS[this.pointer - 1]!;
+      }
     } else if (key === "Enter") {
       this.answered = on ? this.rows.join(" ") : OPTIONS[this.pointer - 1]!;
     }
@@ -100,10 +104,10 @@ beforeEach(() => {
 });
 
 describe("picking an option while the pointer is on the free-text row", () => {
-  it("field empty: one Up off the row, then the option's digit and Enter", async () => {
+  it("field empty: one Up off the row, then the option's digit", async () => {
     const prompt = model();
     expect(await submitPromptOption({ ...base, prompt, option: prompt.options[1]! })).toEqual({ status: "sent" });
-    expect(pane.keys).toEqual(["Up", "2", "Enter"]);
+    expect(pane.keys).toEqual(["Up", "2"]);
     expect(pane.answered).toBe("Production");
     expect(pane.rows).toEqual([]);
   });
@@ -112,7 +116,7 @@ describe("picking an option while the pointer is on the free-text row", () => {
     pane.rows = ["only after lunch"];
     const prompt = model();
     expect(await submitPromptOption({ ...base, prompt, option: prompt.options[0]! })).toEqual({ status: "sent" });
-    expect(pane.keys).toEqual(["Up", "1", "Enter"]);
+    expect(pane.keys).toEqual(["Up", "1"]);
     expect(pane.answered).toBe("Staging");
     expect(pane.rows).toEqual(["only after lunch"]);
   });
@@ -122,7 +126,7 @@ describe("picking an option while the pointer is on the free-text row", () => {
     pane.caret = 2;
     const prompt = model();
     expect(await submitPromptOption({ ...base, prompt, option: prompt.options[2]! })).toEqual({ status: "sent" });
-    expect(pane.keys).toEqual(["Up", "Up", "Up", "3", "Enter"]);
+    expect(pane.keys).toEqual(["Up", "Up", "Up", "3"]);
     expect(pane.rows).toEqual(["first row of it", "second row of it", "third row of it"]);
   });
 
@@ -140,7 +144,7 @@ describe("picking an option while the pointer is on the free-text row", () => {
     };
     const prompt = model();
     expect(await submitPromptOption({ ...base, prompt, option: prompt.options[1]! })).toEqual({ status: "sent" });
-    expect(pane.keys).toEqual(["Up", "2", "Enter"]);
+    expect(pane.keys).toEqual(["Up", "2"]);
   });
 
   it("a read with the pointer on an option AND on the field is not proof: no digit on that read", async () => {
@@ -151,7 +155,7 @@ describe("picking an option while the pointer is on the free-text row", () => {
     const prompt = model();
     const reads = vi.mocked(fetchPane).mock.calls.length;
     expect(await submitPromptOption({ ...base, prompt, option: prompt.options[1]! })).toEqual({ status: "sent" });
-    expect(pane.keys).toEqual(["Up", "2", "Enter"]);
+    expect(pane.keys).toEqual(["Up", "2"]);
     // The entry guard's read, the two half redraws, then the read that shows the field without the pointer.
     expect(vi.mocked(fetchPane).mock.calls.length - reads).toBe(4);
   });
@@ -184,7 +188,7 @@ describe("picking an option while the pointer is on the free-text row", () => {
     pane.caret = 2;
     const prompt = model();
     expect(await submitPromptOption({ ...base, prompt, option: prompt.options[0]! })).toEqual({ status: "sent" });
-    expect(pane.keys).toEqual(["Up", "Up", "Up", "1", "Enter"]);
+    expect(pane.keys).toEqual(["Up", "Up", "Up", "1"]);
     expect(pane.rows).toEqual(rows);
   });
 

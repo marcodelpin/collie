@@ -23,11 +23,13 @@
 // claude--v2299-ask-field-*multi-*.txt), and never touches a pane or the network.
 
 import type { StyledLine } from "../../blocks";
+import type { KeyHintFooter } from "../menu-hints";
 import type { AnswerFieldPointer } from "../prompt-model";
 import { askTabsIdentity, claimAskTabs } from "./ask-tabs";
 import {
   ASK_FORM_ROWS,
   ASK_TABS_HEADER,
+  askFormFooter,
   askHeaderAbove,
   atAskOptionColumn,
   classifyFooter,
@@ -38,7 +40,7 @@ import {
   questionRowText,
   ruleTop,
 } from "./markers";
-import { checkboxState, isFreeTextLabel, OPTION_SCAN_WINDOW, parseOptionRow, trailingMenuRows } from "./prompt-select";
+import { checkboxState, isFreeTextLabel, maxFooterGap, OPTION_SCAN_WINDOW, parseOptionRow, trailingMenuRows } from "./prompt-select";
 import { parseStepperLine } from "./wizard";
 import type { WizardStepChip } from "../wizard-model";
 import type {
@@ -61,7 +63,6 @@ export interface MultiSelectRegion {
   startLine: number;
 }
 
-const MAX_FOOTER_GAP = 3;
 // How far above its anchor the stepper is looked for: above the "Ready…" prompt on the review screen,
 // or above the Submit row where Claude Code prints no prompt (the answers and warning sit between), and above the first option on the checkbox screen, whose
 // question wraps to as many rows as it needs at a narrow width. The dialog's top rule, not this
@@ -85,7 +86,8 @@ const READY_PROMPT = /^ready to submit your answers\?/i;
 // `Chat about this` escape: `Submit` is the last row above the footer. Its footer names no
 // `Enter to select`: it reads `↑/↓ to navigate · Space to toggle · Esc to cancel` while `❯` is on an
 // option, and `… Enter to confirm …` while it is on the answer field or on Submit. A digit still
-// toggles its row whatever the pointer (measured on 2.1.339), so the choreography stays `digit`. Both
+// toggles its row whatever the pointer (measured on 2.1.339; on 2.1.358 not from the advance row, which
+// lib/multi-select-action.ts leaves first), so the choreography stays `digit`. Both
 // footer phrases are ordinary words, so this form is claimed only with its header, its checkbox rows
 // and its Submit row all in place.
 //
@@ -133,24 +135,31 @@ function findCheckboxStepper(
   texts: string[],
   start: number,
   floor: number,
-): { index: number; steps: WizardStepChip[] | null } | null {
+): CheckboxAnchor | null {
   for (let i = start; i >= 0 && i >= floor; i--) {
     if (isRuleRow(texts, i)) return null;
-    if (isSingleQuestionStepper(lines[i]!)) return { index: i, steps: null };
+    if (isSingleQuestionStepper(lines[i]!)) return { index: i, steps: null, bodyAt: i + 1 };
     const wizardStepper = parseStepperLine(lines[i]!);
-    if (wizardStepper) return { index: i, steps: wizardStepper.chips };
+    if (wizardStepper) return { index: i, steps: wizardStepper.chips, bodyAt: i + 1 };
   }
   return null;
 }
 
+/** The row above a checkbox question: its line, its steps, and the first line under it. */
+interface CheckboxAnchor {
+  index: number;
+  steps: WizardStepChip[] | null;
+  bodyAt: number;
+}
+
 /** askHeaderAbove in findCheckboxStepper's shape: a standalone question has no steps, a tabbed one has its tabs. */
-function askFormAnchor(lines: StyledLine[], texts: string[], firstOpt: number, fi: number): { index: number; steps: WizardStepChip[] | null } | null {
+function askFormAnchor(lines: StyledLine[], texts: string[], firstOpt: number, footer: KeyHintFooter): CheckboxAnchor | null {
   const index = askHeaderAbove(texts, firstOpt, REVIEW_SCAN_WINDOW);
-  if (index >= 0) return { index, steps: null };
+  if (index >= 0) return { index, steps: null, bodyAt: index + 1 };
   const tabsAt = askHeaderAbove(texts, firstOpt, REVIEW_SCAN_WINDOW, ASK_TABS_HEADER);
   // The tabs only on a screen read with certainty (claimAskTabs), and the current one a question.
-  const tabs = tabsAt < 0 ? null : claimAskTabs(lines, texts, tabsAt, fi);
-  return tabs === null || tabs.submitCurrent ? null : { index: tabsAt, steps: tabs.chips };
+  const tabs = tabsAt < 0 ? null : claimAskTabs(lines, texts, tabsAt, footer);
+  return tabs === null || tabs.submitCurrent ? null : { index: tabsAt, steps: tabs.chips, bodyAt: tabs.to + 1 };
 }
 
 /** Scan upward from `start` down to `floor` for the single-question stepper, stopping at a horizontal
@@ -305,10 +314,11 @@ function detectCheckboxPhase(
   // Two layouts, told apart by the footer: the select footer of the stepper form (up to 2.1.337), or
   // the ask form's own footer (2.1.339, see the ASK FORM above).
   const askForm = classifyFooter(texts[fi]!, texts) !== "select";
-  if (askForm && !ASK_FORM_FOOTER.test(texts[fi]!)) return null;
+  const askFooter = askForm ? askFormFooter(texts) : null;
+  if (askForm && (askFooter === null || !ASK_FORM_FOOTER.test(askFooter.text))) return null;
   // The footer's first row: a footer a narrow pane wrapped onto two rows starts above `fi`, and the
   // option rows are measured to that row (`fi` stays on the last row for the pointer read).
-  const footerAt = askForm ? fi : selectFooterStart(texts, fi);
+  const footerAt = askFooter?.startLine ?? selectFooterStart(texts, fi);
 
   // Numbered rows near the footer — the trailing 1,2,…,m run (the checkbox options + the numbered
   // "Chat about this" escape); a numbered body above it drops out (same hazard as prompt-select).
@@ -326,7 +336,7 @@ function detectCheckboxPhase(
   if (menu.length < 2) return null;
   if (menu.length > 9) return null; // a row ≥10 needs the unsendable digit "10"
   const firstOpt = menu[0]!.index;
-  if (footerAt - menu[menu.length - 1]!.index > MAX_FOOTER_GAP) return null;
+  if (footerAt - menu[menu.length - 1]!.index > maxFooterGap(askForm)) return null;
 
   // The screen MUST carry the navigable advance row, and we locate it by POSITION, not by scanning
   // for the first line that reads "Submit"/"Next". Claude Code draws it in exactly one place: last
@@ -366,8 +376,8 @@ function detectCheckboxPhase(
   const advanceLabel = advanceMatch[1]!;
 
   // The anchor above the question: the stepper, or the ask form's header row (no steps) or tabs.
-  const stepper = askForm
-    ? askFormAnchor(lines, texts, firstOpt, fi)
+  const stepper = askFooter !== null
+    ? askFormAnchor(lines, texts, firstOpt, askFooter)
     : findCheckboxStepper(lines, texts, firstOpt - 1, firstOpt - REVIEW_SCAN_WINDOW);
   if (!stepper) return null;
   const stepperIdx = stepper.index;
@@ -389,7 +399,7 @@ function detectCheckboxPhase(
   // The question: every non-blank line between the stepper and the first option, joined, without the
   // `│` gutter Claude paints down a question of more than one row.
   const questionLines: string[] = [];
-  for (let i = stepperIdx + 1; i < firstOpt; i++) {
+  for (let i = stepper.bodyAt; i < firstOpt; i++) {
     if (!isBlank(texts[i]!)) questionLines.push(questionRowText(texts[i]!));
   }
   if (questionLines.length === 0) return null;
@@ -430,7 +440,7 @@ function detectCheckboxPhase(
   // takes it from what it was read as. Every other row is taken as it stands.
   const lastRow = menu[menu.length - 1]!.index;
   const signature = tabbed
-    ? `${askTabsIdentity(stepper.steps!)}\n${coreSignature(texts, stepperIdx + 1, lastRow, fieldLines)}`
+    ? `${askTabsIdentity(stepper.steps!)}\n${coreSignature(texts, stepper.bodyAt, lastRow, fieldLines)}`
     : coreSignature(texts, stepperIdx, lastRow, fieldLines);
 
   const model: Extract<MultiSelectModel, { phase: "checkbox" }> = {

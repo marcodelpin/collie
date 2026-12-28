@@ -52,8 +52,8 @@ what follows applies the 2.1.299 table above to this form and still needs a walk
 
 - The field is found by position, the last row, once its placeholder is gone.
 - A choice picked while the pointer is on the field: `Up` until a read shows the pointer on another row
-  (one `Up` for each display row of a wrapped value), then the option's digit and `Enter`, bound to that
-  read. A digit is never sent while the pointer is on the field (`leaveAnswerField`, `lib/answer-field.ts`).
+  (one `Up` for each display row of a wrapped value), then the option's digit alone, bound to that read (measured
+  on 2.1.358: the digit answers, and an `Enter` behind it would go to whatever comes next). A digit is never sent while the pointer is on the field (`leaveAnswerField`, `lib/answer-field.ts`).
 - An answer written while the pointer is on the field: the clear rounds if it holds text, the paste, `Enter`.
 
 ## Wizard (several questions)

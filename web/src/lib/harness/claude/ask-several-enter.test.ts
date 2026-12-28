@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { parseAnsi } from "../../ansi";
@@ -8,6 +10,7 @@ import { buildBlocks } from "../index";
 // question and the form goes to the next one at once. An Enter behind the digit answers that next question, or
 // submits the review, and nobody has seen it.
 
+const PANES_DIR = join(import.meta.dirname, "..", "..", "..", "fixtures", "panes");
 const HINTS = "\u2191/\u2193 to navigate \u00b7 \u2190/\u2192 to switch \u00b7 enter to select \u00b7 esc to cancel";
 const WRAPPED = [HINTS.slice(0, HINTS.indexOf("enter")).trimEnd(), HINTS.slice(HINTS.indexOf("enter"))];
 
@@ -68,15 +71,24 @@ describe("the keys of a question that is one of several", () => {
     expect(cards.flatMap(keyLists)).toEqual([]);
   });
 
-  it("words in the answer or in a description do not make one question several", () => {
+  it("words in the answer or in a description leave the keys of one question alone", () => {
     const single = form("Ask \u00b7 Color", ["Which color?"], ["\u2191/\u2193 to navigate \u00b7 enter to select \u00b7 esc to cancel"]);
     const typed = single.replace("3. Type something else", "3. Blue, and use\n       \u2190/\u2192 to switch tabs");
     const described = single.replace("       Warm", "       \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\n       Ask  before applying this color");
-    for (const text of [typed, described]) expect(keysOf(text)?.slice(0, 2)).toEqual([["1", "Enter"], ["2", "Enter"]]);
+    for (const text of [typed, described]) expect(keysOf(text)?.slice(0, 2)).toEqual([["1"], ["2"]]);
   });
 
-  it("a single question keeps its digit and Enter", () => {
+  it("a single question takes the digit alone, as every ask form does", () => {
     const single = form("Ask \u00b7 Color", ["Which color?"], ["\u2191/\u2193 to navigate \u00b7 enter to select \u00b7 esc to cancel"]);
-    expect(keysOf(single)).toEqual([["1", "Enter"], ["2", "Enter"]]);
+    expect(keysOf(single)).toEqual([["1"], ["2"]]);
   });
+
+  it.each(["ask-single-field--w428", "ask-tabs-open--w428", "ask-tabs-open--w56", "ask-tabs-revisit--w428", "ask-tabs-field-typed--w56"])(
+    "%s as 2.1.358 draws it: a card, and every answer is one digit with no key behind it",
+    (name) => {
+      const lists = keysOf(readFileSync(join(PANES_DIR, `claude--v2358-${name}.txt`), "utf8"));
+      expect(lists.length).toBeGreaterThan(1);
+      for (const [k, keys] of lists.entries()) expect(keys).toEqual([String(k + 1)]);
+    },
+  );
 });

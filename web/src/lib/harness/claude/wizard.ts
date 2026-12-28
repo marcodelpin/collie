@@ -16,10 +16,12 @@
 // marked only by a background highlight, not by a distinct glyph.
 
 import type { StyledLine } from "../../blocks";
+import type { KeyHintFooter } from "../menu-hints";
 import { askTabsIdentity, claimAskTabs, type AskTabs } from "./ask-tabs";
 import {
   ASK_TABS_HEADER,
   askFormAbove,
+  askFormFooter,
   classifyFooter,
   selectFooterStart,
   isBlank,
@@ -162,7 +164,7 @@ interface OptionRow {
  * stepper header) or the Submit review step (which has NO footer — anchored on its
  * "1. Submit answers / 2. Cancel" tail rows instead). Returns null when the tail is anything else;
  * single-question dialogs never have the stepper, so they fall through to prompt-select untouched.
- * Claude Code 2.1.353 draws the same form with a row of tabs and a footer on every screen (detectTabbedForm).
+ * Claude Code 2.1.353 and later draw the same form with tabs and a footer on every screen (detectTabbedForm).
  * Pure; the caller owns pane access.
  */
 export function detectWizardRegion(lines: StyledLine[]): WizardRegion | null {
@@ -172,7 +174,7 @@ export function detectWizardRegion(lines: StyledLine[]): WizardRegion | null {
   while (fi >= 0 && isBlank(texts[fi]!)) fi--;
   if (fi < 0) return null;
 
-  return detectTabbedForm(lines, texts, fi) ?? detectQuestionPhase(lines, texts, fi) ?? detectReviewPhase(lines, texts, fi);
+  return detectTabbedForm(lines, texts) ?? detectQuestionPhase(lines, texts, fi) ?? detectReviewPhase(lines, texts, fi);
 }
 
 /** Just the model (or null) — the race guard's re-derivation entry point. */
@@ -181,16 +183,17 @@ export function detectWizard(lines: StyledLine[]): WizardModel | null {
 }
 
 /**
- * The form of Claude Code 2.1.353 (ask-tabs.ts), read by its layout: the tab row under the dialog's rule, then a
+ * The form of Claude Code 2.1.353 and later (ask-tabs.ts), read by its layout: the tabs under the dialog's rule, then a
  * pick-one question with its options and, last, its text row; or, on the `Submit` tab, the answers with `1. Submit
  * answers` and `2. Cancel`. Both have the same footer, so the rows tell them apart, and the current tab must not
  * say otherwise. The digit on an option answers and goes to the next tab, as on the older form.
  */
-function detectTabbedForm(lines: StyledLine[], texts: string[], fi: number): WizardRegion | null {
-  if (!TABBED_FOOTER.test(texts[fi]!)) return null;
-  const form = askFormAbove(texts, fi, ASK_TABS_HEADER);
+function detectTabbedForm(lines: StyledLine[], texts: string[]): WizardRegion | null {
+  const footer = askFormFooter(texts);
+  if (footer === null || !TABBED_FOOTER.test(footer.text)) return null;
+  const form = askFormAbove(texts, footer.startLine, ASK_TABS_HEADER);
   if (form === null || form.rows.length < 2) return null;
-  const tabs = claimAskTabs(lines, texts, form.header, fi);
+  const tabs = claimAskTabs(lines, texts, form.header, footer);
   if (tabs === null) return null;
   // The pointer is on one of the form's own rows. Rows that look like one with no pointer are prose.
   if (form.rows.filter((row) => row.pointed).length !== 1) return null;
@@ -198,24 +201,15 @@ function detectTabbedForm(lines: StyledLine[], texts: string[], fi: number): Wiz
   const review = form.rows.length === 2 && first!.label === "Submit answers" && second!.label === "Cancel";
   // The form's own footer: `enter to submit` with the pointer on the text row, `enter to select` on any other row.
   const onField = !review && form.rows.at(-1)!.pointed;
-  if (!(onField ? FIELD_ENTER : SELECT_ENTER).test(texts[fi]!)) return null;
-  const model = review ? tabbedReview(texts, form, tabs, fi) : tabbedQuestion(texts, form, tabs, fi);
+  if (!(onField ? FIELD_ENTER : SELECT_ENTER).test(footer.text)) return null;
+  const model = review ? tabbedReview(texts, form, tabs, footer) : tabbedQuestion(texts, form, tabs, footer);
   return model === null ? null : { model, startLine: form.header };
 }
 
-/** What Enter does on the tabbed form, as its footer says it. The footer is on one row (claimAskTabs). */
+/** What Enter does on the tabbed form, as its footer says it. */
 const TABBED_FOOTER = /\benter to (?:select|submit)\b/i;
 const SELECT_ENTER = /\benter to select\b/i;
 const FIELD_ENTER = /\benter to submit\b/i;
-
-/** The tabbed form says how to switch tabs while the pointer is off its text row only: not part of the identity. */
-const SWITCH_HINT = /\u2190\/\u2192 to switch \u00b7 /u;
-
-/** The core signature without the switch hint, which only its last row, the footer, can hold. */
-function withoutSwitchHint(core: string): string {
-  const at = core.lastIndexOf("\n") + 1;
-  return core.slice(0, at) + core.slice(at).replace(SWITCH_HINT, "");
-}
 
 interface TabbedForm {
   header: number;
@@ -223,23 +217,24 @@ interface TabbedForm {
 }
 
 /** A pick-one question of the tabbed form. Its last row is the text row, whatever it says, and never an option. */
-function tabbedQuestion(texts: string[], form: TabbedForm, tabs: AskTabs, fi: number): WizardModel | null {
-  const signature = texts.slice(form.header, fi + 1).join("\n");
+function tabbedQuestion(texts: string[], form: TabbedForm, tabs: AskTabs, footer: KeyHintFooter): WizardModel | null {
+  const end = footer.startLine;
+  const signature = texts.slice(form.header, footer.endLine + 1).join("\n");
   const choices = form.rows.slice(0, -1);
   // Checkboxes are the pick-many question: there a digit toggles, and the multi-select reader has it.
   if (tabs.submitCurrent || choices.some((row) => checkboxState(row.label) !== null)) return null;
-  const question = questionBetween(texts, form.header, form.rows[0]!.index);
+  const question = questionBetween(texts, tabs.to, form.rows[0]!.index);
   if (question === "") return null;
-  const options = choices.map((row, r) => optionOf(texts, row, form.rows[r + 1]?.index ?? fi));
+  const options = choices.map((row, r) => optionOf(texts, row, form.rows[r + 1]?.index ?? end));
   const fieldLines = new Set<number>();
-  const field = readField(texts, form.rows, choices.length, fi, fieldLines, true);
+  const field = readField(texts, form.rows, choices.length, end, fieldLines, true);
   return {
     phase: "question",
     steps: tabs.chips,
     question,
     options,
     field: { ...field, lines: fieldLines.size, byArrows: true },
-    coreSignature: `${askTabsIdentity(tabs.chips)}\n${withoutSwitchHint(coreRegionSignature(texts, form.header + 1, fi, fieldLines, fi))}`,
+    coreSignature: `${askTabsIdentity(tabs.chips)}\n${coreRegionSignature(texts, tabs.to + 1, end - 1, fieldLines)}`,
     askText: askTextOf(signature, tabs),
     signature,
   };
@@ -252,14 +247,14 @@ const askTextOf = (signature: string, tabs: AskTabs): string => `${signature}\n$
  * The `Submit` tab: one `<label>:  <answer>` row for each question, in the order of the tabs, then the two buttons.
  * A checked tab with no row of its own is a layout we do not know, and a review that hides an answer is not shown.
  */
-function tabbedReview(texts: string[], form: TabbedForm, tabs: AskTabs, fi: number): WizardModel | null {
+function tabbedReview(texts: string[], form: TabbedForm, tabs: AskTabs, footer: KeyHintFooter): WizardModel | null {
   const { chips } = tabs;
   if (!tabs.submitCurrent) return null;
   const column = texts[form.header]!.search(/\S/);
   const rows = chips.map(() => "");
   let open = -1;
   let warned = false;
-  for (let i = form.header + 1; i < form.rows[0]!.index; i++) {
+  for (let i = tabs.to + 1; i < form.rows[0]!.index; i++) {
     const t = texts[i]!;
     if (isBlank(t)) continue;
     // A row at the labels' column is a label or the warning; a deeper one is the open answer wrapped, whatever it
@@ -270,16 +265,20 @@ function tabbedReview(texts: string[], form: TabbedForm, tabs: AskTabs, fi: numb
     else if (label >= 0) {
       open = label;
       rows[label] = t.slice(column + chips[label]!.label.length + 1).trim();
-    } else if (open >= 0 && at > column) rows[open] = `${rows[open]!} ${t.trim()}`.trim();
-    else return null;
+    } else if (open >= 0 && at > column) {
+      // `Note: ...` holds the words typed into the text row of a question answered with an option (2.1.358).
+      const note = rows[open] !== "" && t.trim().startsWith("Note: ");
+      rows[open] = `${rows[open]!}${note ? " \u00b7 " : " "}${t.trim()}`.trim();
+    } else return null;
   }
   if (chips.some((chip, k) => chip.answered && rows[k] === "")) return null;
   return {
     phase: "review",
     steps: chips,
-    answers: chips.flatMap((chip, k) => (rows[k] === "" ? [] : [{ question: chip.label, answer: rows[k]! }])),
+    // An open question's `Not answered` is left out, as on the older form: its tab and `incomplete` say it.
+    answers: chips.flatMap((chip, k) => (chip.answered ? [{ question: chip.label, answer: rows[k]! }] : [])),
     incomplete: warned || chips.some((chip) => !chip.answered),
-    signature: texts.slice(form.header, fi + 1).join("\n"),
+    signature: texts.slice(form.header, footer.endLine + 1).join("\n"),
   };
 }
 

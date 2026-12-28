@@ -120,10 +120,10 @@ describe("AgentChat: a question on the card, a hook-held permission on the Surfa
   });
 
   it.each([
-    ["the pointer on its text row", ON_FIELD, false, [["Up"], ["1", "Enter"]]],
-    ["the pointer on an option", ON_OPTION, false, [["1", "Enter"]]],
-    ["the pointer on its text row, the hold adopted", ON_FIELD, true, [["Up"], ["1", "Enter"]]],
-    ["the pointer on an option, the hold adopted", ON_OPTION, true, [["1", "Enter"]]],
+    ["the pointer on its text row", ON_FIELD, false, [["Up"], ["1"]]],
+    ["the pointer on an option", ON_OPTION, false, [["1"]]],
+    ["the pointer on its text row, the hold adopted", ON_FIELD, true, [["Up"], ["1"]]],
+    ["the pointer on an option, the hold adopted", ON_OPTION, true, [["1"]]],
   ])("a live question with %s: a stale hold does not block the tap", async (_, live, adopted, keys) => {
     const sent = mount(live, live, noteOf(adopted));
     await tapYes(QUESTION_YES);
