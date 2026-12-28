@@ -137,7 +137,7 @@ import { writeRefusal } from "@/lib/host-health";
 import { StatusArea } from "@/components/status-area";
 import { ToastViewport } from "@/components/ui/toast-viewport";
 import { StatusDot } from "@/components/status-badge";
-import { answersByDigit, questionStillOpen, submitPromptFeedback, submitPromptOption } from "@/lib/prompt-action";
+import { submitPromptFeedback, submitPromptOption } from "@/lib/prompt-action";
 import { submitWizardAnswer, submitWizardKeys } from "@/lib/wizard-action";
 import { submitPreviewKeys, submitPreviewNote, submitPreviewOption } from "@/lib/preview-action";
 import { submitMultiSelectIntent, type MultiSelectIntent } from "@/lib/multi-select-action";
@@ -1899,15 +1899,8 @@ export function AgentChat({
             : prompt.feedback?.purpose === "answer"
               ? t("chat.status.answerSent")
               : t("chat.status.feedbackSent");
-        if (action.kind === "option" && answersByDigit(prompt, action.option)) {
-          // The digit went out; whether it answered is on the screen. The card stays for another tap.
-          await showAfterSend();
-          const open = await questionStillOpen(base);
-          setStatus(open ? t("chat.status.askUnknown") : sentStatus, open ? "warn" : "success");
-        } else {
-          setStatus(sentStatus, "success");
-          await showAfterSend();
-        }
+        setStatus(sentStatus, "success");
+        await showAfterSend();
       } else if (result.status === "changed") {
         // Which step refused, for a person with the console open (`why` is a diagnosis, never UI
         // text). A harness drift shows up here as the one field that differed.

@@ -67,8 +67,6 @@ function mount(card: string, live: string, note: HoldNote) {
       const body = (await request.json()) as { keys: string[] };
       keys.push(body.keys);
       if (showing === ON_FIELD && body.keys.join() === "Up") showing = OFF_FIELD;
-      // The digit answers the question, and the form leaves the screen.
-      if (body.keys.join() === "1") showing = "\u25cf Yes, red.\n";
       return HttpResponse.json({ ok: true });
     }),
     http.post(/\/api\/ask\/[^/]+$/, ({ request }) => {

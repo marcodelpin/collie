@@ -44,7 +44,7 @@ import {
   splitWalk,
 } from "./harness/prompt-model";
 import { t } from "./i18n";
-import { defaultSleep, sanitizeTypedText, type ActionResult, type Sleep } from "./harness/guard";
+import { sanitizeTypedText, type ActionResult, type Sleep } from "./harness/guard";
 import type { Scope } from "./scope";
 
 /** The prompt-select identity comparators, part of the neutral contract (harness/prompt-model.ts).
@@ -108,35 +108,6 @@ export async function submitPromptOption(
     return sendGuardedKeys(target(args), keys);
   }
   return walkVerifyCommit(args, option, plan);
-}
-
-/** Reads after a digit that should have answered: a repaint can show the pointer on the row before the form closes. */
-const STILL_OPEN_READS = 3;
-const STILL_OPEN_PAUSE_MS = 250;
-
-/** Whether `option` answers a question by its digit alone, with no Enter after it. */
-export function answersByDigit(prompt: PromptModel, option: PromptOption): boolean {
-  return prompt.family === "select" && option.keys.length === 1 && /^\d$/.test(option.keys[0]!);
-}
-
-/**
- * Whether the question a digit alone was sent to is still on the screen, by its own words. The digit answers a
- * question of Claude's newer form; a version where it only moves the pointer leaves the question open, and the
- * phone must not call that sent. False when a read fails or shows no dialog: only a screen that shows the question
- * says it is open. Sends nothing.
- */
-export async function questionStillOpen(args: GuardArgs): Promise<boolean> {
-  const sleep = args.sleep ?? defaultSleep;
-  try {
-    for (let read = 0; read < STILL_OPEN_READS; read++) {
-      if (read > 0) await sleep(STILL_OPEN_PAUSE_MS);
-      const { model } = await readDialog(target(args));
-      if (model === null || !promptsSameIdentity(model, args.prompt)) return false;
-    }
-    return true;
-  } catch {
-    return false;
-  }
 }
 
 /**
