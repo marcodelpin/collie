@@ -801,6 +801,16 @@ describe("dialogs are refused by the border and blank checks — not by the row 
     "claude--v2-1-339-select-multi-pointer-submit--w120.txt",
     "claude--v2-1-339-select-one--w120.txt",
     "claude--v2-1-339-core-select-one--w200.txt",
+    "claude--v2358-ask-tabs-open--w428.txt",
+    "claude--v2358-ask-tabs-revisit--w428.txt",
+    "claude--v2358-ask-tabs-open--w56.txt",
+    "claude--v2358-ask-tabs-field-typed--w56.txt",
+    "claude--v2358-ask-tabs-multi-option--w56.txt",
+    "claude--v2358-ask-tabs-multi-field--w56.txt",
+    "claude--v2358-ask-tabs-multi-advance--w56.txt",
+    "claude--v2358-ask-tabs-review--w56.txt",
+    "claude--v2358-ask-tabs-review-unanswered--w428.txt",
+    "claude--v2358-ask-single-field--w428.txt",
   ];
 
   it.each(DIALOG_FIXTURES)("%s surfaces no box, so no chrome is stripped from it", (name) => {
@@ -1209,6 +1219,20 @@ describe("real corpus — pinned so any change to the walk shows up as a diff", 
     // A draft taller than the box (2.1.331): the `↑ 5 more` edge, no `❯` row. The visible tail is no
     // whole draft, so no draft is read (wholeDraft), as before the box was read at all.
     { fixture: "v2331-draft-scrolled-up--w59", statusRows: 0, draft: null, stripped: 8 },
+    // Claude Code 2.1.348's auto mode setup prompt, a select dialog drawn over the live box: the box and
+    // the rows under it go as on any idle screen.
+    { fixture: "v2348-dialog-over-box--w57", statusRows: 1, draft: null, stripped: 4 },
+    { fixture: "v2348-dialog-over-box-statusline--w119", statusRows: 5, draft: null, stripped: 8 },
+    { fixture: "v2348-dialog-over-box-statusline-moved--w119", statusRows: 5, draft: null, stripped: 8 },
+    // Claude Code 2.1.351's auto mode setup screens after "Yes" (full-screen, no box), and the offer over a box
+    // with six rows under it.
+    { fixture: "v2351-auto-mode-setup-form--w94", statusRows: 0, draft: null, stripped: 0 },
+    { fixture: "v2351-auto-mode-setup-form-toggled--w94", statusRows: 0, draft: null, stripped: 0 },
+    { fixture: "v2351-auto-mode-setup-pick--w94", statusRows: 0, draft: null, stripped: 0 },
+    { fixture: "v2351-auto-mode-setup-pick-toggled--w94", statusRows: 0, draft: null, stripped: 0 },
+    { fixture: "v2351-dialog-over-box-six-rows-under--w94", statusRows: 6, draft: null, stripped: 9 },
+    { fixture: "v2351-auto-mode-setup-review--w94", statusRows: 0, draft: null, stripped: 0 },
+    { fixture: "v2351-auto-mode-setup-review-cut--w54", statusRows: 0, draft: null, stripped: 0 },
     { fixture: "v2323-rc-on-idle-joined--w100", statusRows: 1, draft: null, stripped: 14 },
     { fixture: "v2323-rc-on-idle-notice--w100", statusRows: 3, draft: null, stripped: 30 },
     { fixture: "v2323-rc-on-idle-usage--w100", statusRows: 3, draft: null, stripped: 30 },
@@ -1337,6 +1361,17 @@ describe("real corpus — pinned so any change to the walk shows up as a diff", 
     // The ask form of a pick-one question, on Herdr and on herdr-core's plain 200-column screen.
     { fixture: "v2-1-339-select-one--w120", statusRows: 0, draft: null, stripped: 0 },
     { fixture: "v2-1-339-core-select-one--w200", statusRows: 0, draft: null, stripped: 0 },
+    // Claude Code 2.1.358, the ask form whose title names several questions as tabs.
+    { fixture: "v2358-ask-tabs-open--w428", statusRows: 0, draft: null, stripped: 0 },
+    { fixture: "v2358-ask-tabs-revisit--w428", statusRows: 0, draft: null, stripped: 0 },
+    { fixture: "v2358-ask-tabs-open--w56", statusRows: 0, draft: null, stripped: 0 },
+    { fixture: "v2358-ask-tabs-field-typed--w56", statusRows: 0, draft: null, stripped: 0 },
+    { fixture: "v2358-ask-tabs-multi-option--w56", statusRows: 0, draft: null, stripped: 0 },
+    { fixture: "v2358-ask-tabs-multi-field--w56", statusRows: 0, draft: null, stripped: 0 },
+    { fixture: "v2358-ask-tabs-multi-advance--w56", statusRows: 0, draft: null, stripped: 0 },
+    { fixture: "v2358-ask-tabs-review--w56", statusRows: 0, draft: null, stripped: 0 },
+    { fixture: "v2358-ask-tabs-review-unanswered--w428", statusRows: 0, draft: null, stripped: 0 },
+    { fixture: "v2358-ask-single-field--w428", statusRows: 0, draft: null, stripped: 0 },
   ];
 
   it("pins every claude fixture on disk, so a new capture can't slip past this table", () => {

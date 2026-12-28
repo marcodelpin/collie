@@ -55,10 +55,60 @@ describe("the herdr-core status record", () => {
     expect(working.programStatus).toEqual({ state: "working", app: "codex", progress: 40, title: "atask" });
   });
 
+  test("a Devin report names the pane and keeps the program's own words", () => {
+    const pane = paneOf(terminal({ status: { state: "done", app: "devin", kind: "", msg: "Devin finished" } }));
+    expect(pane.agent).toBe("devin");
+    expect(pane.status).toBe("done");
+    expect(pane.programStatus).toEqual({ state: "done", app: "devin", msg: "Devin finished" });
+  });
+
   test("a pane named from its process, a shell and a status the core cleared carry no record", () => {
     expect(paneOf(terminal({ status: null, foreground: { name: "claude", cwd: "/home/dev" } })).programStatus).toBeUndefined();
     expect(paneOf(terminal({ status: null })).programStatus).toBeUndefined();
-    // A report of a program Collie has no harness for names a shell, which carries no record.
+    // A report of a program Collie does not know names a shell, which carries no record.
     expect(paneOf(terminal({ status: { state: "error", app: "some-other-tool", kind: "", msg: "x" } })).programStatus).toBeUndefined();
+  });
+});
+
+// The Devin CLI (issue 969): a name with no reader and no profile (MUX_NAME_ONLY_AGENT_NAMES). The
+// terminal is the one the issue shows, as `terminal.list` answered it.
+describe("a Devin CLI terminal", () => {
+  const WIRE = {
+    address: "t2",
+    name: "scratch",
+    state: "live",
+    status: { app: "devin", msg: "Devin finished", state: "done" },
+    foreground: { argv: ["devin", "--permission-mode", "smart", "--model", "swe-2-1-high"], name: "devin", pid: 2527274 },
+  };
+
+  test("its report names it, with its state and its own words", () => {
+    const pane = paneOf(parseTerminal(WIRE));
+    expect(pane.agent).toBe("devin");
+    expect(pane.status).toBe("done");
+    expect(pane.programStatus).toEqual({ state: "done", app: "devin", msg: "Devin finished" });
+    expect(pane.foregroundCommand).toBe("devin");
+  });
+
+  test.each([
+    ["working", "working"],
+    ["blocked", "blocked"],
+    ["idle", "idle"],
+    ["done", "done"],
+  ] as const)("its %s state reads as %s", (state, status) => {
+    const pane = paneOf(parseTerminal({ ...WIRE, status: { app: "devin", msg: "a word", state } }));
+    expect([pane.agent, pane.status, pane.blockedBy]).toEqual(["devin", status, undefined]);
+    expect(pane.programStatus).toEqual({ state, app: "devin", msg: "a word" });
+  });
+
+  test("an error report blocks it for a look, not an answer", () => {
+    const pane = paneOf(parseTerminal({ ...WIRE, status: { app: "devin", msg: "out of credits", state: "error" } }));
+    expect([pane.status, pane.blockedBy]).toEqual(["blocked", "error"]);
+  });
+
+  test("with no report the foreground process names it, with no status and no words", () => {
+    for (const name of ["devin", "devin.exe"]) {
+      const pane = paneOf(parseTerminal({ ...WIRE, status: null, foreground: { ...WIRE.foreground, name } }));
+      expect([pane.agent, pane.status, pane.programStatus]).toEqual(["devin", "unknown", undefined]);
+    }
   });
 });

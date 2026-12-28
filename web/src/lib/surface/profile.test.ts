@@ -332,6 +332,12 @@ describe("the codex profile (M56 spec 13)", () => {
     expect(ticking.toSorted()).toEqual(["omp", "pi"]);
   });
 
+  it("claude: snow may fall over the box; no other profile says so (PR 975)", () => {
+    const profiles = loadProfiles();
+    const snowing = [...profiles.values()].filter((profile) => profile.idle.volatile.above.snow === true).map((profile) => profile.id);
+    expect(snowing).toEqual(["claude"]);
+  });
+
   it("codex: the rows above may lose text, and the hint rows under the box are named (lab, 0.163.0)", () => {
     const codex = parseProfile(rawCodex());
     expect(codex.idle.volatile.above.losesText).toBe(true);
@@ -410,6 +416,7 @@ describe("the codex profile (M56 spec 13)", () => {
     ["codex: a running row that is no expression", ["idle", "runningRows", 0], "[unclosed", "idle.runningRows[0]"],
     ["codex: losesText that is not true", ["idle", "volatile", "above", "losesText"], false, "idle.volatile.above.losesText"],
     ["codex: ticks that is not true", ["idle", "volatile", "above", "ticks"], false, "idle.volatile.above.ticks"],
+    ["codex: snow that is not true", ["idle", "volatile", "above", "snow"], false, "idle.volatile.above.snow"],
     ["codex: a hint row that is no expression", ["idle", "volatile", "below", "hints", 0], "[unclosed", "idle.volatile.below.hints[0]"],
     ["codex: hint rows that are no list", ["idle", "volatile", "below", "hints"], "? for shortcuts", "idle.volatile.below.hints"],
     ["codex: no command that runs in a turn", ["keys", "commandsRunInTurn"], [], "keys.commandsRunInTurn"],
@@ -1123,7 +1130,10 @@ describe("parseProfile names the failing field", () => {
     ["no placeholder colour", ["idle", "placeholders", "fg"], [], "idle.placeholders.fg"],
     ["a placeholder colour written as hex", ["idle", "placeholders", "fg"], ["#afb1b3"], "idle.placeholders.fg[0]"],
     ["a placeholder colour out of range", ["idle", "placeholders", "fg"], ["rgb(175,177,256)"], "idle.placeholders.fg[0]"],
+    ["a placeholder colour with indexed ANSI out of range", ["idle", "placeholders", "fg"], ["var(--ansi-16)"], "idle.placeholders.fg[0]"],
+    ["a placeholder colour with leading zero ANSI index", ["idle", "placeholders", "fg"], ["var(--ansi-08)"], "idle.placeholders.fg[0]"],
     ["a placeholder colour named twice", ["idle", "placeholders", "fg"], ["rgb(1,2,3)", "rgb(1,2,3)"], "idle.placeholders.fg[1]"],
+    ["a placeholder ANSI colour named twice", ["idle", "placeholders", "fg"], ["var(--ansi-8)", "var(--ansi-8)"], "idle.placeholders.fg[1]"],
     ["a hold on an event hooks does not list as an ask", ["hold", "event"], "Stop", "hold.event"],
     ["a hold tool event hooks does not list as an edge", ["hold", "toolEvent"], "PermissionRequest", "hold.toolEvent"],
     ["a hold limit at the hook timeout", ["hold", "limitMs"], 300000, "hold.limitMs"],

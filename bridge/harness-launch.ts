@@ -59,7 +59,8 @@ export const HARNESS_LAUNCHES: readonly HarnessLaunch[] = [
  * Contract names the sheet does not offer, each with its reason. `antigravity` is the desktop app's
  * name; the agent that runs in a terminal is `agy`, listed above. `openclaw` is read (its history,
  * #401) but not started: its TUI is a client of a gateway the operator runs, not one binary to call.
- * `cursor` has an input profile and no launch entry.
+ * `cursor` has an input profile and no launch entry. Name-only agents (`MUX_NAME_ONLY_AGENT_NAMES`)
+ * sit outside `MUX_AGENT_NAMES` and have no launch entry.
  */
 export const NOT_STARTED = {
   antigravity: "the desktop app; its terminal agent is agy",
