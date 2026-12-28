@@ -11,6 +11,7 @@
 import type { StyledLine } from "../../blocks";
 import type { WizardStepChip } from "../wizard-model";
 import type { KeyHintFooter } from "../menu-hints";
+import { canonicalStyledLines, encodeStyledRegion } from "../../styled-region";
 import { ASK_TABS_HEADER, isBlank, isRuleRow, lineText } from "./markers";
 
 const ASK_WORD = /^\s*Ask {2}/;
@@ -93,6 +94,21 @@ function markedColumns(line: StyledLine): [from: number, to: number][] {
     at = end;
   }
   return out;
+}
+
+/**
+ * The rows [`from` ... `to`], tabs included, as a tap binds them (`expected_styled`). Two questions of one form can
+ * have the same words, and then only the reverse video on the tabs says which one a key would answer (collie-9r3).
+ */
+export function boundTabs(lines: StyledLine[], from: number, to: number): string {
+  return encodeStyledRegion(canonicalStyledLines(lines.slice(from, to + 1)));
+}
+
+/** The tab rows under `header` with their colours, or null when none of them is marked: the current tab is unknown. */
+export function markedTabs(lines: StyledLine[], header: number): string | null {
+  let to = header;
+  while (to + 1 < lines.length && !isBlank(lineText(lines[to + 1]!))) to++;
+  return lines.slice(header, to + 1).some((line) => markedColumns(line).length > 0) ? boundTabs(lines, header, to) : null;
 }
 
 /**

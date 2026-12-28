@@ -85,6 +85,7 @@ interface Lifted {
  * and the bridge refuses a tap. A grammar whose signature starts at the dialog binds its region.
  */
 function promptBinding(m: PromptModel, region: string, signature: string): Pick<Lifted, "region" | "hashText"> {
+  if (m.askText !== undefined) return { region, hashText: m.askText };
   if (m.askRegion === undefined) return { region, hashText: signature };
   if (m.askRegion !== null && m.bindRegion !== undefined) return { region: m.askRegion, hashText: m.askRegion };
   if (m.askRegion === null) return { region: null, hashText: signature };

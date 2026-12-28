@@ -25,7 +25,7 @@
 import type { StyledLine } from "../../blocks";
 import type { KeyHintFooter } from "../menu-hints";
 import type { AnswerFieldPointer } from "../prompt-model";
-import { askTabsIdentity, claimAskTabs } from "./ask-tabs";
+import { askTabsIdentity, boundTabs, claimAskTabs } from "./ask-tabs";
 import {
   ASK_FORM_ROWS,
   ASK_TABS_HEADER,
@@ -462,7 +462,10 @@ function detectCheckboxPhase(
     regionSignature: texts.slice(stepperIdx, lastRow + 1).join("\n"),
   };
   if (field !== null) model.field = field;
-  if (tabbed) model.bindEachWrite = true;
+  if (tabbed) {
+    model.bindEachWrite = true;
+    model.styledSignature = boundTabs(lines, stepperIdx, lastRow);
+  }
   return { model, startLine: stepperIdx };
 }
 

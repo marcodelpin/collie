@@ -254,6 +254,11 @@ export interface PromptModel {
    */
   styledSignature?: string;
   /**
+   * What the ask id is made of, when no text of the region says which question it is (`WizardModel.askText`): two
+   * questions of one form with the same words. Absent: the region's text.
+   */
+  askText?: string;
+  /**
    * The display columns of the region's rows that {@link signature} was read from, when that is not
    * the whole row (`lib/column-range.ts`). Set ONLY by a grammar that reads its dialog from part of
    * each row because something beside it on the same rows moves on its own: Oh My Pi's side panel,

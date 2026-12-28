@@ -205,6 +205,8 @@ export const DIALOG_CONTRACT: DialogContract = {
     identity: wizardsSameIdentity,
     signature: (m) => m.signature,
     region: (m) => m.signature,
+    // On a form whose header marks the current step in colour alone, the tap binds that colour too.
+    styled: (m) => m.styledSignature,
   },
   "preview-select": {
     // The choreography (digit → verify pointer → Enter, n → verify focus → type → Escape) moves the
@@ -221,6 +223,8 @@ export const DIALOG_CONTRACT: DialogContract = {
     identity: multiSelectIdentity,
     signature: (m) => m.signature,
     region: (m) => m.regionSignature,
+    // As on the wizard: the tab in reverse video is what says which question the box belongs to.
+    styled: (m) => (m.phase === "checkbox" ? m.styledSignature : undefined),
   },
   menu: {
     // A footer-named key COMMITS (in the `/model` picker, Enter writes the user's default), so it

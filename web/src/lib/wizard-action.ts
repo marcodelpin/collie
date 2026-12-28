@@ -13,8 +13,7 @@
 
 import { fillAnswerField, leaveAnswerField, sendBoundTo, type FieldAccess } from "./answer-field";
 import { type WizardModel } from "./blocks";
-import { sendBoundKeys, sendGuardedKeys } from "./dialog-guard";
-import { DIALOG_CONTRACT } from "./harness/dialog-contract";
+import { sendGuardedKeys } from "./dialog-guard";
 import type { Sleep } from "./harness/guard";
 import { wizardsSameIdentity } from "./harness/wizard-model";
 import type { PromptActionResult } from "./prompt-action";
@@ -88,6 +87,6 @@ export async function submitWizardAnswer(
 ): Promise<PromptActionResult> {
   const filled = await fillAnswerField({ ...args, kind: "wizard", model: args.wizard }, wizardFieldAccess(args.wizard), args.text);
   if (!filled.ok) return filled.result;
-  const commit = await sendBoundKeys(args, ["Enter"], DIALOG_CONTRACT.wizard.region(filled.proof));
+  const commit = await sendBoundTo({ ...args, kind: "wizard", model: args.wizard }, ["Enter"], filled.proof);
   return commit.status === "changed" ? { status: "changed", why: commit.why ?? "bridge" } : commit;
 }

@@ -35,7 +35,7 @@
 // field. Not on the advance row: with the pointer on `Submit`/`Next` an option's digit does nothing
 // (ASK_FIELD_NOTES.md § Multi-select), so every checkbox tap after the answer would be dead.
 
-import { fillAnswerField, type FieldAccess } from "./answer-field";
+import { fillAnswerField, sendBoundTo, type FieldAccess } from "./answer-field";
 import { type MultiSelectModel } from "./blocks";
 import {
   guardDialog,
@@ -197,7 +197,7 @@ function isToggleable(multi: Extract<MultiSelectModel, { phase: "checkbox" }>, n
 async function guardedKey(args: GuardArgs, keys: string[]): Promise<ActionResult> {
   const guarded = await guardDialog(target(args));
   if (!guarded.ok) return guarded.result;
-  return sendBoundKeys(args, keys, guarded.region);
+  return sendBoundKeys(args, keys, guarded.region, guarded.styled);
 }
 
 // The pointer settles fast after a nav key — a pointer move is a cheap redraw, unlike the note-focus
@@ -274,7 +274,7 @@ async function runAdvanceMacro(args: GuardArgs): Promise<ActionResult> {
   const several = args.multi.bindEachWrite === true;
   const sendMacroStep = async (keys: string[], aimed: MultiSelectModel): Promise<ActionResult | null> => {
     if (!several) return bindFirst(keys);
-    const res = await sendBoundKeys(args, keys, aimed.regionSignature);
+    const res = await sendBoundTo(target(args), keys, aimed);
     return res.status === "sent" ? null : res;
   };
 
@@ -323,7 +323,7 @@ async function offField(
   if (from !== "field" && !(from === "advance" && args.multi.toggle === "digit")) return { ok: true, args };
   const guarded = await guardDialog(target(args));
   if (!guarded.ok) return guarded;
-  const sent = await sendBoundKeys(args, ["Up"], guarded.region);
+  const sent = await sendBoundKeys(args, ["Up"], guarded.region, guarded.styled);
   if (sent.status !== "sent") return { ok: false, result: sent };
 
   const sleep = args.sleep ?? defaultSleep;
@@ -387,7 +387,7 @@ async function runTypeAnswer(args: GuardArgs, text: string): Promise<ActionResul
  */
 async function tickField(args: GuardArgs, proof: MultiSelectModel, ours: string, sleep: Sleep): Promise<Proved> {
   if (fieldOn(proof)?.checked) return { ok: true, proof };
-  const sent = await sendBoundKeys(args, ["Enter"], proof.regionSignature);
+  const sent = await sendBoundTo(target(args), ["Enter"], proof);
   if (sent.status !== "sent") return { ok: false, result: sent };
   const polled = await pollDialog({ ...target(args), sleep }, (m) => {
     const field = fieldOn(m);
@@ -418,7 +418,7 @@ async function parkAboveField(args: GuardArgs, proof: MultiSelectModel, ours: st
     if (current.phase === "checkbox" && current.pointer === "option" && current.field?.pointer === "above") {
       return { status: "sent" };
     }
-    const sent = await sendBoundKeys(args, ["Up"], current.regionSignature);
+    const sent = await sendBoundTo(target(args), ["Up"], current);
     if (sent.status !== "sent") return sent;
     const before = current.regionSignature;
     const moved = await pollDialog({ ...target(args), sleep }, (m) => m.regionSignature !== before);

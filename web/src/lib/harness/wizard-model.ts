@@ -105,6 +105,11 @@ export type WizardModel =
        */
       askText?: string;
       signature: string;
+      /**
+       * The canonical styled lines of the rows a tap binds to (`expected_styled`, ADR 0080 point 7), when a colour
+       * alone says which step they are. Absent: the text alone binds. Compared by no comparator: `steps` has it.
+       */
+      styledSignature?: string;
     }
   | {
       phase: "review";
@@ -119,6 +124,8 @@ export type WizardModel =
        *  translated "Cancel". Compared by `wizardsEqual`. */
       cancelLabel?: string;
       signature: string;
+      /** As on a question step. */
+      styledSignature?: string;
     };
 
 /** Keys for the review step's two fixed controls (digit fires instantly there too — verified). */

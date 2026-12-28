@@ -17,7 +17,7 @@
 
 import type { StyledLine } from "../../blocks";
 import type { KeyHintFooter } from "../menu-hints";
-import { askTabsIdentity, claimAskTabs, type AskTabs } from "./ask-tabs";
+import { askTabsIdentity, boundTabs, claimAskTabs, type AskTabs } from "./ask-tabs";
 import {
   ASK_TABS_HEADER,
   askFormAbove,
@@ -203,7 +203,8 @@ function detectTabbedForm(lines: StyledLine[], texts: string[]): WizardRegion | 
   const onField = !review && form.rows.at(-1)!.pointed;
   if (!(onField ? FIELD_ENTER : SELECT_ENTER).test(footer.text)) return null;
   const model = review ? tabbedReview(texts, form, tabs, footer) : tabbedQuestion(texts, form, tabs, footer);
-  return model === null ? null : { model, startLine: form.header };
+  if (model === null) return null;
+  return { model: { ...model, styledSignature: boundTabs(lines, form.header, footer.endLine) }, startLine: form.header };
 }
 
 /** What Enter does on the tabbed form, as its footer says it. */

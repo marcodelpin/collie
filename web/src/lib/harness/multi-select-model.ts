@@ -166,6 +166,11 @@ export type MultiSelectModel =
        * with several questions, collie-4as). Absent: the walk binds its first write. Compared by no comparator.
        */
       bindEachWrite?: true;
+      /**
+       * The canonical styled lines of `regionSignature`'s rows (`expected_styled`, ADR 0080 point 7), when a colour
+       * alone says which step they are. Absent: the text alone binds. Compared by no comparator: `steps` has it.
+       */
+      styledSignature?: string;
       signature: string;
       /**
        * Literal contiguous text over the same span as `signature`. Two constraints pick that span,
