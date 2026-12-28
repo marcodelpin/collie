@@ -406,10 +406,10 @@ export const LATE_PROBE = { reads: 4, ms: 7200, firstGapMs: 1000, maxGapMs: 2000
 /** The window a request already near {@link LATE_SEND_MAX_MS} still gets: the length it had until 2026-12-23. */
 const LATE_PROBE_MIN_MS = 3200;
 /**
- * How long a whole send may take, from its start, whatever its steps add to its bound (a slow profile lookup, a
- * slow write, the late windows): no write starts after it ({@link endOf}). The phone stops waiting at 20 s
- * (`MUTATION_TIMEOUT_MS`, web/src/lib/api.ts) and a crew lead at 18 s (`PANE_WRITE_BUDGET_MS`,
- * bridge/crew/peer-client.ts), and an Enter after that would submit a message the person was told may be lost.
+ * How long a send that used the late-probe window may take in all, from its start: the window and the wait for
+ * a late Backspace give way to it. The phone stops waiting at 20 s (`MUTATION_TIMEOUT_MS`, web/src/lib/api.ts)
+ * and a crew lead at 18 s (`PANE_WRITE_BUDGET_MS`, bridge/crew/peer-client.ts), and an answer nobody waits for
+ * reads as "may have arrived". Without the window a send is bounded by {@link LOCK_BOUND_MS}, 10.4 s.
  */
 export const LATE_SEND_MAX_MS = 16_000;
 /** What S0 takes of a late send's time: the rest of its bound (BOUNDS.s0) is patience for a loaded machine, and a
@@ -2596,11 +2596,6 @@ function phaseWords(phase: string): string {
     default:
       return phase;
   }
-}
-
-/** When the request ends: at its own bound, and never past the end of a whole send ({@link LATE_SEND_MAX_MS}). */
-function endOf(state: RunState): number {
-  return Math.min(state.deadline, (state.record.runAt ?? state.record.acceptedAt) + LATE_SEND_MAX_MS);
 }
 
 /**
@@ -7111,8 +7106,7 @@ export class SendProtocol {
   /** Ends the request when its bound passed or another request took the lock after it. */
   private guard(state: RunState): void {
     const now = this.now();
-    // A run that pressed no key at all is a refusal: nothing of it can have arrived.
-    if (now > endOf(state)) throw new Ended(this.started.has(state) ? "unknown" : "refused", "bound", { detail: boundDetail(state, now) });
+    if (now > state.deadline) throw new Ended("unknown", "bound", { detail: boundDetail(state, now) });
     if (!this.deps.locks.owns(state.lockKey, state.record.id, now) && state.record.id !== "prepare") {
       throw new Ended("unknown", "lost_lock", { detail: "The send lost its lock." });
     }
@@ -7123,11 +7117,10 @@ export class SendProtocol {
    * first. The request's deadline ends the request `unknown`; a step's end throws StepLate for the step.
    */
   private async within<T>(state: RunState, work: Promise<T>, until = state.deadline): Promise<T> {
-    const last = endOf(state);
-    const end = Math.min(until, last);
+    const end = Math.min(until, state.deadline);
     // The request's bound wins when both have passed: the request ends, not just the step.
     const lateError = (): Error =>
-      this.now() < last && until < last ? new StepLate() : new Ended("unknown", "bound", { detail: "The multiplexer did not answer inside the bound." });
+      this.now() < state.deadline && until < state.deadline ? new StepLate() : new Ended("unknown", "bound", { detail: "The multiplexer did not answer inside the bound." });
     const left = end - this.now();
     if (left <= 0) throw lateError();
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -7346,7 +7339,7 @@ export class SendProtocol {
     test: (snap: Snap) => Verdict | "again",
     againMs = FIRST_GAP_MS,
   ): Promise<{ snap: Snap | null; verdict: Verdict; reads: number }> {
-    const until = Math.min(this.now() + bound.ms, endOf(state));
+    const until = Math.min(this.now() + bound.ms, state.deadline);
     let gap = bound.firstGapMs ?? FIRST_GAP_MS;
     let again = false;
     let last: Snap | null = null;
@@ -7357,7 +7350,7 @@ export class SendProtocol {
       await this.sleep(Math.min(again ? againMs : gap, left));
       // A step whose end is the request's bound, woken a hair past it (a timer fires late), ends as its
       // own bound would: its outcome (`no_evidence`, `typed_not_submitted`) says more than `bound` (#594).
-      if (this.now() > endOf(state)) break;
+      if (this.now() > state.deadline) break;
       gap = Math.min(gap * 2, bound.maxGapMs ?? Infinity);
       reads++;
       let snap: Snap | null;
@@ -8043,8 +8036,6 @@ export class SendProtocol {
     const { gate, store } = this.deps;
     this.firstKey(state);
     store.markSubmitSent(state.record.id);
-    // The disk write may have been slow: the end is checked once more, right before the submit key.
-    this.guard(state);
     this.openSend(state);
     const token = gate.mint(state.target.paneId, keys, s1.gateRevision);
     const result = await this.within(state, gate.commit(token));
@@ -8230,7 +8221,7 @@ export class SendProtocol {
     let last: Snap | null = null;
     let frameless = 0;
     for (const after of STEER_READS_MS) {
-      if (keyAt + after > endOf(state)) break;
+      if (keyAt + after > state.deadline) break;
       const wait = keyAt + after - this.now();
       if (wait > 0) await this.sleep(wait);
       let snap: Snap | null;
@@ -8287,7 +8278,7 @@ export class SendProtocol {
     if (!maybeTurn) return;
     const s1Frame = state.marks.s1?.frame ?? null;
     const sentText = s1Frame === null ? lines.join("") : boxText(s1Frame);
-    if (endOf(state) - this.now() <= LATE_WITNESS_MS * 2) return;
+    if (state.deadline - this.now() <= LATE_WITNESS_MS * 2) return;
     try {
       await this.sleep(LATE_WITNESS_MS);
       const snap = await this.readNow(state, "witness", Math.min(state.deadline, this.now() + LATE_WITNESS_MS * 2));
