@@ -6,7 +6,6 @@ import * as api from "@/lib/api";
 import { splitLines } from "@/lib/blocks";
 import { detectPromptSelect } from "@/lib/harness/claude/prompt-select";
 import { submitPromptOption } from "@/lib/prompt-action";
-import type { PaneSnapshot } from "@/lib/types";
 
 vi.mock("@/lib/api", async (original) => ({
   ...(await original<typeof api>()),
@@ -42,7 +41,7 @@ function wrapped(row: string): string[] {
 const capture = (name: string) =>
   narrow(readFileSync(join(PANES, `claude--v2299-ask-field-single-${name}.txt`), "utf8"));
 const detect = (text: string) => detectPromptSelect(splitLines(parseAnsi(text)))!;
-const paneWith = (text: string) => ({ text, agent: null }) as unknown as PaneSnapshot;
+const paneWith = (text: string) => ({ paneId: "w1:p1", text, truncated: false, revision: 5 });
 const base = { paneId: "w1:p1", requestedLines: 600, detectedRevision: 5, agent: "claude", sleep: () => Promise.resolve() };
 const keysSent = () => mockSendKeys.mock.calls.map((c) => c[1]);
 

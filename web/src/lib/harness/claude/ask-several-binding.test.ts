@@ -31,7 +31,7 @@ function screen(current: 0 | 1 | null, tail: string, body: string[]): string {
 const cards = (text: string): Block[] => buildBlocks(splitLines(parseAnsi(text)), { agent: "claude" }).filter((b) => b.kind !== "raw");
 
 /** What a tap on the screen's card sends the bridge to bind to. */
-function bound(text: string): { kind: Block["kind"]; region: string; styled: string | undefined } {
+function bound(text: string) {
   const card = cards(text)[0];
   if (card?.kind === "wizard") return { kind: card.kind, region: DIALOG_CONTRACT.wizard.region(card.wizard), styled: DIALOG_CONTRACT.wizard.styled?.(card.wizard) };
   if (card?.kind === "multi-select") return { kind: card.kind, region: DIALOG_CONTRACT["multi-select"].region(card.multi), styled: DIALOG_CONTRACT["multi-select"].styled?.(card.multi) };
