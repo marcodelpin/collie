@@ -6,6 +6,7 @@ import type { StyledLine } from "@/lib/blocks";
 import { RawMirror } from "@/components/raw-mirror";
 import { t } from "@/lib/i18n";
 import { useLocale } from "@/hooks/use-locale";
+import { usePressGuard, type PressGuard } from "@/hooks/use-press-guard";
 import { cn } from "@/lib/utils";
 
 // The one shared visual language for an up-levelled dialog option, used by all three block
@@ -96,14 +97,19 @@ const ghostControl =
  * cards already show the mirror by default; their control only hides THEIR OWN buttons, the
  * mirror stays equivalent either way, so they pass `"declutter"`, which renames both controls to
  * say that ("Put away" / "Show the buttons") rather than claim a swap that isn't happening.
+ *
+ * A card that answers a dialog hands over its `guard`: the dialog it draws and what the same dialog is. The
+ * panel then drops a tap that began on another dialog, for every control inside it, its own Terminal control
+ * included (hooks/use-press-guard.ts). So no control is keyed by its dialog.
  */
-export function PromptPanel({
+export function PromptPanel<D>({
   ariaLabel,
   raw,
   rawMode = "reveal",
   wrap,
   fit = false,
   className,
+  guard,
   children,
 }: {
   ariaLabel: string;
@@ -127,9 +133,12 @@ export function PromptPanel({
   /** A surface of the card's own over the panel's (the chat's trick approval card, ADR 0156): a tinted
    *  background and a uniform border. Colour only; the panel keeps its shape. */
   className?: string;
+  /** The dialog this card answers. Absent: the card answers none, and the panel guards nothing. */
+  guard?: PressGuard<D>;
   children: ReactNode;
 }) {
   useLocale();
+  const pressHandlers = usePressGuard(guard);
   const [showRaw, setShowRaw] = useState(false);
   const terminalControlRef = useRef<HTMLButtonElement>(null);
   const backControlRef = useRef<HTMLButtonElement>(null);
@@ -157,6 +166,7 @@ export function PromptPanel({
 
   return (
     <div
+      {...pressHandlers}
       role="group"
       aria-label={ariaLabel}
       data-fit={fit && !showRaw ? "" : undefined}

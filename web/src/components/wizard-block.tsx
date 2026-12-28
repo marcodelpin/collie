@@ -11,7 +11,7 @@ import {
   WIZARD_CANCEL_KEYS,
   WIZARD_NEXT_KEYS,
   WIZARD_SUBMIT_KEYS,
-  wizardDialogKey,
+  wizardsReadSame,
 } from "@/lib/harness/wizard-model";
 import { t } from "@/lib/i18n";
 import { useLive } from "@/lib/liveness";
@@ -95,18 +95,15 @@ export function WizardBlock({ wizard, lines, onAction, onAnswer, disabled, paneI
   // review step are no-ops, so disable those arrows rather than send a keystroke that does nothing.
   // When no chip reads as current (an unknown theme's highlight), both stay enabled — the TUI still
   // clamps, and keeping nav available is the safer degradation.
-  // A press begun on one step never ends on another: another step is other buttons (collie-tq9).
-  const dialogKey = wizardDialogKey(wizard);
   const busyIcon = (
     <Icon name="busy" className="size-3.5 shrink-0 animate-spin text-muted-foreground" aria-label={t("dialog.sendingAria")} />
   );
 
   return (
-    <PromptPanel ariaLabel={review ? t("dialog.reviewAnswers") : wizard.question} raw={lines}>
+    <PromptPanel ariaLabel={review ? t("dialog.reviewAnswers") : wizard.question} raw={lines} guard={{ dialog: wizard, same: wizardsReadSame }}>
       {/* Stepper: one chip per question plus the fixed Submit step, flanked by the same back/next
           navigation the TUI drives with ←/→ (each tap sends exactly that one key). */}
       <WizardStepper
-        dialogKey={dialogKey}
         steps={wizard.steps}
         locked={locked}
         submitCurrent={review}
@@ -120,7 +117,6 @@ export function WizardBlock({ wizard, lines, onAction, onAnswer, disabled, paneI
 
       {wizard.phase === "question" ? (
         <QuestionStep
-          dialogKey={dialogKey}
           question={wizard.question}
           options={wizard.options}
           locked={locked}
@@ -145,14 +141,13 @@ export function WizardBlock({ wizard, lines, onAction, onAnswer, disabled, paneI
           }
         />
       ) : (
-        <ReviewStep dialogKey={dialogKey} wizard={wizard} locked={locked} sendingId={sending} onPress={press} />
+        <ReviewStep wizard={wizard} locked={locked} sendingId={sending} onPress={press} />
       )}
     </PromptPanel>
   );
 }
 
 function QuestionStep({
-  dialogKey,
   question,
   options,
   locked,
@@ -160,7 +155,6 @@ function QuestionStep({
   onPress,
   answerField,
 }: {
-  dialogKey: string;
   question: string;
   options: WizardOption[];
   locked: boolean;
@@ -181,7 +175,7 @@ function QuestionStep({
           const busy = sendingId === id;
           return (
             <OptionButton
-              key={`${dialogKey}:${String(i)}`}
+              key={i}
               tone={busy ? "busy" : option.chosen ? "selected" : "default"}
               keyLabel={option.keys[0]}
               label={option.label}
@@ -206,7 +200,7 @@ function QuestionStep({
         const id = `esc-${i}`;
         return (
           <button
-            key={`${dialogKey}:esc-${String(i)}`}
+            key={`esc-${String(i)}`}
             type="button"
             disabled={locked}
             onClick={() => onPress(id, option.keys)}
@@ -227,13 +221,11 @@ function QuestionStep({
 }
 
 function ReviewStep({
-  dialogKey,
   wizard,
   locked,
   sendingId,
   onPress,
 }: {
-  dialogKey: string;
   wizard: Extract<WizardModel, { phase: "review" }>;
   locked: boolean;
   sendingId: string | null;
@@ -252,7 +244,6 @@ function ReviewStep({
       )}
       <div className="flex flex-col gap-1.5">
         <button
-          key={`submit:${dialogKey}`}
           type="button"
           disabled={locked}
           onClick={() => onPress("submit", wizard.submitKeys ?? WIZARD_SUBMIT_KEYS)}
@@ -264,7 +255,6 @@ function ReviewStep({
           {t("dialog.submitAnswers")}
         </button>
         <button
-          key={`cancel:${dialogKey}`}
           type="button"
           disabled={locked}
           onClick={() => onPress("cancel", wizard.cancelKeys ?? WIZARD_CANCEL_KEYS)}

@@ -142,6 +142,16 @@ export function menusSameIdentity(a: MenuModel, b: MenuModel): boolean {
   );
 }
 
+/**
+ * Whether two derivations read the same to the person looking at the card, for a press that began on `a` and
+ * ends on `b` (hooks/use-press-guard.ts). On this card the highlight counts, unlike on the others: its key
+ * takes the highlighted row, so a highlight that moved is another answer. An `arrow` is the exception, for the
+ * arrow before it moves the highlight: it takes {@link menusSameIdentity}, as its send does.
+ */
+export function menusReadSame(a: MenuModel, b: MenuModel, arrow: boolean): boolean {
+  return menusSameIdentity(a, b) && (arrow || a.signature === b.signature);
+}
+
 /** Two scales are the same when both are absent, or both list the same strings in the same order.
  *  One present and one absent is a different screen, not a moved marker. */
 function sameScale(a: string[] | undefined, b: string[] | undefined): boolean {

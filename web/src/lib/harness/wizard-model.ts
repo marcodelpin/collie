@@ -10,7 +10,7 @@
 // comparator from its sibling prompt model, so `lib/blocks.ts` can re-export it without a cycle. The
 // identity comparator below is wired to this kind by dialog-contract.ts.
 
-import { sameOptionalKeys, tickSteadySignature, type AnswerFieldPointer } from "./prompt-model";
+import { sameOptionalKeys, sameTypedText, type AnswerFieldPointer } from "./prompt-model";
 
 /** One question chip in the stepper header (the Submit chip is implicit — see `WizardModel`). */
 export interface WizardStepChip {
@@ -154,22 +154,24 @@ export function wizardsEqual(a: WizardModel, b: WizardModel): boolean {
   if (a.signature !== b.signature) return false;
   if (!sameSteps(a.steps, b.steps)) return false;
   if (a.phase === "question" && b.phase === "question") return sameQuestion(a, b);
-  if (a.phase === "review" && b.phase === "review") {
-    return (
-      a.incomplete === b.incomplete &&
-      sameOptionalKeys(a.submitKeys, b.submitKeys) &&
-      sameOptionalKeys(a.cancelKeys, b.cancelKeys) &&
-      a.cancelLabel === b.cancelLabel &&
-      a.answers.length === b.answers.length &&
-      a.answers.every(
-        (qa, i) => qa.question === b.answers[i]!.question && qa.answer === b.answers[i]!.answer,
-      )
-    );
-  }
+  if (a.phase === "review" && b.phase === "review") return sameReview(a, b);
   return false;
 }
 
 type QuestionStep = Extract<WizardModel, { phase: "question" }>;
+type ReviewStep = Extract<WizardModel, { phase: "review" }>;
+
+/** The review's answers, its warning and its declared plans agree. */
+function sameReview(a: ReviewStep, b: ReviewStep): boolean {
+  return (
+    a.incomplete === b.incomplete &&
+    sameOptionalKeys(a.submitKeys, b.submitKeys) &&
+    sameOptionalKeys(a.cancelKeys, b.cancelKeys) &&
+    a.cancelLabel === b.cancelLabel &&
+    a.answers.length === b.answers.length &&
+    a.answers.every((qa, i) => qa.question === b.answers[i]!.question && qa.answer === b.answers[i]!.answer)
+  );
+}
 
 /**
  * The stepper chips agree: labels, answered marks and the current chip. `skipOwn` leaves the current chip's mark
@@ -216,10 +218,18 @@ export function wizardsSameIdentity(a: WizardModel, b: WizardModel): boolean {
 }
 
 /**
- * A key for the step a wizard card answers, as `promptDialogKey` is for a prompt card (collie-tq9): the card keys
- * its buttons by it, so a press begun on one step never ends on the next one's button. The rows and their colours
- * are in it, because a colour alone can say which of two like questions is open. A ticking row keeps the key.
+ * Whether two derivations read the same to the person looking at the card, for a press that began on `a` and
+ * ends on `b` (hooks/use-press-guard.ts). It is the step's identity plus every description and what the field
+ * holds. A review, and a step of a harness with no `coreSignature`, are compared by what the card draws, for
+ * their `signature` also holds the pointer.
  */
-export function wizardDialogKey(w: WizardModel): string {
-  return JSON.stringify([w.phase, w.steps.findIndex((s) => s.current), tickSteadySignature(w.signature), tickSteadySignature(w.styledSignature ?? "")]);
+export function wizardsReadSame(a: WizardModel, b: WizardModel): boolean {
+  if (a.phase === "review" && b.phase === "review") return sameSteps(a.steps, b.steps) && sameReview(a, b);
+  if (a.phase !== "question" || b.phase !== "question") return false;
+  const known = a.coreSignature !== undefined && b.coreSignature !== undefined;
+  return (
+    (known ? wizardsSameIdentity(a, b) : sameSteps(a.steps, b.steps) && sameQuestion(a, b)) &&
+    a.options.every((o, i) => o.description === b.options[i]!.description) &&
+    sameTypedText(a.field, b.field)
+  );
 }

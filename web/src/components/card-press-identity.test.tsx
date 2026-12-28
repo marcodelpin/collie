@@ -8,7 +8,7 @@ import { describe, expect, it, vi } from "vitest";
 import { parseAnsi } from "@/lib/ansi";
 import { splitLines, type MenuBlock as MenuBlockModel, type PromptModel } from "@/lib/blocks";
 import { detectPromptSelect } from "@/lib/harness/claude/prompt-select";
-import { promptDialogKey } from "@/lib/harness/prompt-model";
+import { promptsReadSame } from "@/lib/harness/prompt-model";
 import { readerBlocks } from "@/lib/surface/lift";
 import { holdHash, type HoldNote } from "@/lib/surface/hold";
 import { stripSgr } from "@/lib/surface/plain";
@@ -20,13 +20,10 @@ import { PromptSelectBlock } from "./prompt-select-block";
 import { WizardBlock } from "./wizard-block";
 
 // A press begun on one dialog never ends on another (collie-tq9). A poll can redraw the card between
-// the press and the release: another permission with the same `1. Yes` row. Were the button reused by
-// row index, the release would fire the NEW card's handler and answer a request the person never read.
-// So each card keys its option buttons by the dialog they answer: a new dialog is new buttons, the
-// press and the release land on two elements, and no click fires. The key reads what the commit
-// comparison reads (every label and description, the dialog's rows with the pointer in them), so a
-// press across a pointer move fires nothing either, and the next tap answers. A ticking row the commit
-// comparison holds still keeps the key, and the buttons with it.
+// the press and the release: another permission with the same `1. Yes` row. The release would then fire the
+// NEW card's handler and answer a request the person never read. The card's panel drops such a click
+// (hooks/use-press-guard.ts, collie-phw; press-guard.test.tsx holds the cases for every control). The same
+// dialog redrawn, with its pointer moved or a row above it ticking, keeps the tap.
 
 // covers: web/src/components/wizard-stepper.tsx
 // covers: web/src/lib/harness/wizard-model.ts
@@ -101,15 +98,13 @@ describe("PromptSelectBlock: a press across a redraw (collie-tq9)", () => {
     expect(onAction).not.toHaveBeenCalled();
   });
 
-  it("press Yes on permission A, the same dialog redraws with the pointer moved, release: nothing fires, the next tap answers Yes", async () => {
+  it("press Yes on permission A, the same dialog redraws with the pointer moved, release: Yes is answered, by the dialog as it stands now", async () => {
     const onAction = vi.fn(() => true);
     const user = userEvent.setup();
     const { rerender } = render(<PromptSelectBlock prompt={PERM_A} onAction={onAction} />);
     await user.pointer({ keys: "[MouseLeft>]", target: yesButton() });
     act(() => rerender(<PromptSelectBlock prompt={PERM_A_MOVED} onAction={onAction} />));
     await user.pointer({ keys: "[/MouseLeft]", target: yesButton() });
-    expect(onAction).not.toHaveBeenCalled();
-    await user.click(yesButton());
     expect(onAction).toHaveBeenCalledTimes(1);
     expect(onAction).toHaveBeenCalledWith({ kind: "option", option: PERM_A_MOVED.options[0] });
   });
@@ -170,18 +165,18 @@ describe("HookHoldCard: a press across a new request (collie-tq9)", () => {
   });
 });
 
-describe("promptDialogKey: the key reads what the commit comparison reads (collie-tq9)", () => {
-  it("a spinner row above a plan ticks: the rows differ, the key holds", () => {
+describe("promptsReadSame: what the person read (collie-tq9)", () => {
+  it("a spinner row above a plan ticks: the rows differ, the dialog reads the same", () => {
     const [before, after] = [planTicking("4"), planTicking("9")];
     expect(before.signature).toContain("Churning for 4s");
     expect(after.signature).toContain("Churning for 9s");
-    expect(promptDialogKey(before)).toBe(promptDialogKey(after));
+    expect(promptsReadSame(before, after)).toBe(true);
   });
 
-  it("a label, a description and a moved pointer each give another key", () => {
+  it("a label and a description each make another dialog, a moved pointer does not", () => {
     const described = promptOf(FRUIT_TEXT.replace("Choose a crisp, sweet apple.", "Choose the whole basket.    "), "codex");
-    expect(new Set([FRUIT, FRUIT_ORANGE, described].map(promptDialogKey)).size).toBe(3);
-    expect(promptDialogKey(PERM_A_MOVED)).not.toBe(promptDialogKey(PERM_A));
+    expect([promptsReadSame(FRUIT, FRUIT_ORANGE), promptsReadSame(FRUIT, described), promptsReadSame(FRUIT_ORANGE, described)]).toEqual([false, false, false]);
+    expect(promptsReadSame(PERM_A, PERM_A_MOVED)).toBe(true);
   });
 
   it("the labels and descriptions count on their own, not only through the rows that print them", () => {
@@ -189,7 +184,7 @@ describe("promptDialogKey: the key reads what the commit comparison reads (colli
     const relabelled: PromptModel = { ...FRUIT, options: [{ ...apple!, label: "Orange (Recommended)" }, ...rest] };
     const redescribed: PromptModel = { ...FRUIT, options: [{ ...apple!, description: "Choose the whole basket." }, ...rest] };
     expect(relabelled.signature).toBe(FRUIT.signature);
-    expect(new Set([FRUIT, relabelled, redescribed].map(promptDialogKey)).size).toBe(3);
+    expect([promptsReadSame(FRUIT, relabelled), promptsReadSame(FRUIT, redescribed)]).toEqual([false, false]);
   });
 });
 

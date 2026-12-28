@@ -23,6 +23,10 @@ Running a crew? Update the lead first; members follow on their own. Details:
 
 ## [Unreleased]
 
+### Fixed
+
+- **A tap on a question counts only for the question you were looking at.** An agent can replace its question with another one while your finger is still on the button, and Collie types your answer into a real terminal. A tap that began on one question no longer lands on the next, whatever you touched: an answer, a step arrow, Submit, Cancel, or the Send button of an answer you typed. Nothing is sent, and you tap again on the question you now see. The other half is that Collie loses fewer of your ordinary taps: when the same question is only redrawn, because someone moved the pointer or typed in the terminal, your tap goes through, and a keyboard keeps its place on the button.
+
 ## [1.34.1] - 2026-12-28
 
 ### Added

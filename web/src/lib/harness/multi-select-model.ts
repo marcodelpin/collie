@@ -12,7 +12,7 @@
 // models, so `lib/blocks.ts` can re-export it without a cycle. The identity comparators at the bottom
 // are part of the same contract (harness/dialog-contract.ts wires kind → comparator).
 
-import { sameKeys, sameOptionalKeys, tickSteadySignature, type AnswerFieldPointer } from "./prompt-model";
+import { sameKeys, sameOptionalKeys, sameTypedText, type AnswerFieldPointer } from "./prompt-model";
 import type { WizardAnswer, WizardStepChip } from "./wizard-model";
 
 /**
@@ -263,13 +263,18 @@ function ownMarkOf(a: MultiSelectCheckbox, b: MultiSelectCheckbox): "compare" | 
 
 /** The checkbox screen's subject, recipe and options, shared by both comparators' checkbox legs. */
 function sameCheckboxCore(a: MultiSelectCheckbox, b: MultiSelectCheckbox): boolean {
+  return sameCheckboxText(a, b) && a.options.every((o, i) => o.checked === b.options[i]!.checked);
+}
+
+/** {@link sameCheckboxCore} without the ticks. */
+function sameCheckboxText(a: MultiSelectCheckbox, b: MultiSelectCheckbox): boolean {
   return (
     a.advanceLabel === b.advanceLabel &&
     sameOptionalKeys(a.advanceKeys, b.advanceKeys) &&
     a.question === b.question &&
     a.toggle === b.toggle &&
     a.options.length === b.options.length &&
-    a.options.every((o, i) => o.label === b.options[i]!.label && o.checked === b.options[i]!.checked)
+    a.options.every((o, i) => o.label === b.options[i]!.label)
   );
 }
 
@@ -363,10 +368,23 @@ export function multiSelectIdentity(a: MultiSelectModel, b: MultiSelectModel): b
 }
 
 /**
- * A key for the question a multi-select card answers, as `wizardDialogKey` is for a wizard step. The pointer and the
- * ticks are not in `signature`, so a redraw after a toggle keeps the buttons.
+ * Whether two derivations read the same to the person looking at the card, for a press that began on `a` and
+ * ends on `b` (hooks/use-press-guard.ts): every label and description, the open tab, the typed row's words and
+ * the review's answers. A tick is not in it, nor the mark a tick puts on the open tab: the person's own tap
+ * before this one draws both.
  */
-export function multiSelectDialogKey(m: MultiSelectModel): string {
-  const step = m.phase === "checkbox" ? (m.steps?.findIndex((s) => s.current) ?? null) : null;
-  return JSON.stringify([m.phase, step, tickSteadySignature(m.signature)]);
+export function multiSelectsReadSame(a: MultiSelectModel, b: MultiSelectModel): boolean {
+  if (a.phase !== b.phase || a.signature !== b.signature) return false;
+  if (a.phase === "checkbox" && b.phase === "checkbox") {
+    return (
+      sameSteps(a, b, "skip") &&
+      sameCheckboxText(a, b) &&
+      a.options.every((o, i) => o.description === b.options[i]!.description) &&
+      a.escape?.label === b.escape?.label &&
+      a.field?.n === b.field?.n &&
+      sameTypedText(a.field, b.field)
+    );
+  }
+  if (a.phase === "review" && b.phase === "review") return a.incomplete === b.incomplete && sameReview(a, b);
+  return false;
 }

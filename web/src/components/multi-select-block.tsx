@@ -8,7 +8,7 @@ import { AnswerFieldSurface, answerFieldCopy, stepOf, useAnswerEditor } from "@/
 import { AnswerList } from "@/components/answer-list";
 import { KeyBadge, optionSurface, PromptPanel, QuestionHeading } from "@/components/option-button";
 import { WizardStepper } from "@/components/wizard-stepper";
-import { multiSelectDialogKey } from "@/lib/harness/multi-select-model";
+import { multiSelectsReadSame } from "@/lib/harness/multi-select-model";
 import { WIZARD_BACK_KEYS, WIZARD_NEXT_KEYS } from "@/lib/harness/wizard-model";
 import { t } from "@/lib/i18n";
 import { useLive } from "@/lib/liveness";
@@ -210,13 +210,10 @@ function CheckboxPhase({
   answerField: ReactNode;
 }) {
   const field = multi.field;
-  // A press begun on one question never ends on another: another question is other buttons (collie-tq9).
-  const dialogKey = multiSelectDialogKey(multi);
   return (
-    <PromptPanel ariaLabel={multi.question} raw={lines}>
+    <PromptPanel ariaLabel={multi.question} raw={lines} guard={{ dialog: multi, same: multiSelectsReadSame }}>
       {multi.steps && (
         <WizardStepper
-          dialogKey={dialogKey}
           steps={multi.steps}
           locked={locked}
           busyBack={sending === "nav-back"}
@@ -230,7 +227,7 @@ function CheckboxPhase({
       <div className="flex flex-col gap-1">
         {multi.options.map((option) => (
           <CheckboxRow
-            key={`${dialogKey}:${String(option.n)}`}
+            key={option.n}
             n={option.n}
             label={option.label}
             description={option.description}
@@ -243,7 +240,6 @@ function CheckboxPhase({
         ))}
         {field && field.text !== "" ? (
           <CheckboxRow
-            key={`${dialogKey}:${String(field.n)}`}
             n={field.n}
             label={field.text}
             checked={field.checked}
@@ -259,7 +255,6 @@ function CheckboxPhase({
       {/* The advance row — "Submit" on the last question, "Next" before it. The handler drives the
           closed-loop macro that walks the pointer onto it and verifies before pressing Enter. */}
       <button
-        key={`advance:${dialogKey}`}
         type="button"
         disabled={locked}
         // The name is on the ATTRIBUTE, not just the text: this same button element is renamed
@@ -276,7 +271,6 @@ function CheckboxPhase({
       {/* "Chat about this" ABORTS the tool — de-emphasised, apart from the answers (like the wizard). */}
       {multi.escape ? (
         <button
-          key={`escape:${dialogKey}`}
           type="button"
           disabled={locked}
           onClick={() => onPress("escape", { kind: "escape" })}
@@ -307,9 +301,8 @@ function ReviewPhase({
   onPress: (id: string, action: MultiSelectIntent) => void;
 }) {
   useLocale();
-  const dialogKey = multiSelectDialogKey(multi);
   return (
-    <PromptPanel ariaLabel={t("dialog.readySubmit")} raw={lines}>
+    <PromptPanel ariaLabel={t("dialog.readySubmit")} raw={lines} guard={{ dialog: multi, same: multiSelectsReadSame }}>
       <QuestionHeading>{t("dialog.readySubmit")}</QuestionHeading>
       {multi.answers ? <AnswerList answers={multi.answers} /> : null}
       {multi.incomplete ? (
@@ -322,7 +315,6 @@ function ReviewPhase({
       ) : null}
       <div className="flex flex-col gap-1.5">
         <button
-          key={`confirm:${dialogKey}`}
           type="button"
           disabled={locked}
           onClick={() => onPress("confirm", { kind: "confirm" })}
@@ -335,7 +327,6 @@ function ReviewPhase({
             declares it. De-emphasised like cancel, and above it, because it loses nothing. */}
         {multi.backKeys ? (
           <button
-            key={`back:${dialogKey}`}
             type="button"
             disabled={locked}
             onClick={() => onPress("back", { kind: "back" })}
@@ -346,7 +337,6 @@ function ReviewPhase({
           </button>
         ) : null}
         <button
-          key={`cancel:${dialogKey}`}
           type="button"
           disabled={locked}
           onClick={() => onPress("cancel", { kind: "cancel" })}

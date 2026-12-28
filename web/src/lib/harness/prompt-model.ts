@@ -393,22 +393,51 @@ export function tickSteadySignature(signature: string): string {
 }
 
 /**
- * A key for the dialog a card answers: its family, its question, what every button says (label and
- * description), and the rows the commit comparison reads ({@link sameDialogRows}): the dialog's own
- * rows where the grammar found its edge and a subject under it, else the region and the lookback rows
- * with their running rows held still. Two derivations the entry guard calls another dialog have
- * another key, so a card that keys its option buttons by it never ends a press begun on one dialog on
- * the next one's button (collie-tq9). The pointer is in those rows: a press across a pointer redraw
- * fires nothing, and the next tap answers. A ticking row the comparison holds still keeps the key.
+ * Whether two derivations read the same to the person looking at the card, for a press that began on `a` and
+ * ends on `b` (hooks/use-press-guard.ts). The dialog's identity ({@link promptsSameIdentity}: its question, its
+ * labels, the open tab, the rows from the question down with the pointer blank), and what identity leaves to the
+ * commit comparison: every description, what the field holds, and the rows above the question, which are the
+ * command or the file it asks about. Not the pointer, not a colour, not a ticking row above the dialog.
  */
-export function promptDialogKey(m: PromptModel): string {
-  const rows = m.bindRegion !== undefined ? [m.askRegion ?? null] : [steadyRows(m.askRegion), steadyRows(m.signature)];
-  return JSON.stringify([m.family, m.question, m.options.map((o) => [o.label, o.description ?? null]), rows]);
+export function promptsReadSame(a: PromptModel, b: PromptModel): boolean {
+  return (
+    promptsSameIdentity(a, b) &&
+    a.options.every((o, i) => ageSteady(o.description) === ageSteady(b.options[i]!.description)) &&
+    sameTypedText(a.feedback, b.feedback) &&
+    rowsAboveQuestion(a) === rowsAboveQuestion(b)
+  );
 }
 
-/** An optional run of rows with its running rows held still; absent and `null` (no edge) read as `null`. */
-function steadyRows(rows: string | null | undefined): string | null {
-  return rows === null || rows === undefined ? null : tickSteadySignature(rows);
+/** A description with a relative age held still: a session picker counts `44 seconds ago` up as it waits. */
+function ageSteady(description: string | undefined): string | undefined {
+  return description?.replace(/\b\d+ (?:second|minute|hour|day|week|month|year)s? ago\b/gu, "ago");
+}
+
+/**
+ * Whether a card's text field reads the same: what it holds, except while someone is typing into it. The text
+ * then changes with every key, and no control of a card stands for it until the pointer leaves the field.
+ */
+export function sameTypedText(a: { text: string; focused: boolean } | undefined, b: { text: string; focused: boolean } | undefined): boolean {
+  if (a === undefined || b === undefined) return a === b;
+  return a.focused || b.focused || a.text === b.text;
+}
+
+/** A pointer glyph at a row's lead, as the harnesses draw one. */
+const LEADING_POINTER = /^(\s*)[\u276f\u203a>](?=\s)/u;
+
+/**
+ * The rows of a dialog above its question: from its own top edge where the grammar found one, else the
+ * lookback, with its running rows held still as {@link sameDialogRows} holds them. `coreSignature` starts at the
+ * question, so its place in the region is found by the first of its rows that stands there once: a rule or a
+ * blank row stands there more than once. A region that holds none of them is returned whole, its pointer blank.
+ */
+function rowsAboveQuestion(m: PromptModel): string {
+  const framed = m.bindRegion !== undefined;
+  const rows = ((framed ? m.askRegion : null) ?? m.signature).split("\n").map((row) => row.trimEnd());
+  const core = m.coreSignature.split("\n").map((row) => row.trimEnd());
+  const known = core.findIndex((row) => rows.includes(row) && rows.indexOf(row) === rows.lastIndexOf(row));
+  const above = (known < 0 ? rows.map((row) => row.replace(LEADING_POINTER, "$1 ")) : rows.slice(0, Math.max(0, rows.indexOf(core[known]!) - known))).join("\n");
+  return framed ? above : tickSteadySignature(above);
 }
 
 /**

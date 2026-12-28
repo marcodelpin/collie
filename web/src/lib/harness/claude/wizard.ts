@@ -17,7 +17,7 @@
 
 import type { StyledLine } from "../../blocks";
 import type { KeyHintFooter } from "../menu-hints";
-import { askTabsIdentity, boundTabs, claimAskTabs, type AskTabs } from "./ask-tabs";
+import { askTabsIdentity, boundTabs, claimAskTabs, markedColumns, type AskTabs } from "./ask-tabs";
 import {
   ASK_TABS_HEADER,
   askFormAbove,
@@ -94,10 +94,10 @@ interface ParsedStepper {
  */
 export function parseStepperLine(line: StyledLine): ParsedStepper | null {
   const text = lineText(line);
-  const raw: { glyph: string; label: string }[] = [];
+  const raw: { glyph: string; label: string; at: number }[] = [];
   CHIP.lastIndex = 0;
   for (let m = CHIP.exec(text); m !== null; m = CHIP.exec(text)) {
-    raw.push({ glyph: m[1]!, label: m[2]!.trim() });
+    raw.push({ glyph: m[1]!, label: m[2]!.trim(), at: m.index });
   }
   if (raw.length < 3) return null; // ≥2 questions + Submit
   const last = raw[raw.length - 1]!;
@@ -106,25 +106,13 @@ export function parseStepperLine(line: StyledLine): ParsedStepper | null {
   // Question chips must be checkbox-state glyphs with real labels (✔ mid-line would be malformed).
   if (questions.some((c) => SUBMIT_GLYPHS.includes(c.glyph) || c.label.length === 0)) return null;
 
-  // The highlighted (current) chip: concatenate the text of the line's bg-styled segments (the
-  // highlight run wraps exactly ONE chip — its glyph, label, and padding). Match it back to a
-  // single chip. Exactly one chip is highlighted, so among chips whose label appears in the run we
-  // take the LONGEST — otherwise a short label that is a substring of the real chip's label (e.g.
-  // "UI" inside a highlighted "New UI") would be falsely marked current too, which would also skew
-  // the wizardsEqual race-guard comparison.
-  const highlighted = line.segments
-    .filter((s) => s.bg !== undefined)
-    .map((s) => s.text)
-    .join("");
-  const allChips = raw; // questions + the trailing Submit chip
-  let currentChip: { glyph: string; label: string } | null = null;
-  if (highlighted.length > 0) {
-    for (const c of allChips) {
-      if (highlighted.includes(c.label) && (currentChip === null || c.label.length > currentChip.label.length)) {
-        currentChip = c;
-      }
-    }
-  }
+  // The highlighted (current) chip: the highlight run wraps exactly ONE chip, its glyph, label and
+  // padding, so the current chip is the one whose glyph stands in it. By column and not by the words:
+  // two questions may share a label, and then only the place says which one is open (collie-phw).
+  // More than one chip in a highlight says nothing, and none is current.
+  const marked = markedColumns(line);
+  const inHighlight = raw.filter((c) => marked.some(([start, end]) => c.at >= start && c.at < end));
+  const currentChip = inHighlight.length === 1 ? inHighlight[0]! : null;
   const submitCurrent = currentChip === last;
 
   const chips: WizardStepChip[] = questions.map((c) => ({

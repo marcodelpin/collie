@@ -103,7 +103,7 @@ function isReview(body: readonly string[], chips: readonly WizardStepChip[]): bo
 }
 
 /** The columns painted with a background, which is how the parser hands on reverse video. */
-function markedColumns(line: StyledLine): [from: number, to: number][] {
+export function markedColumns(line: StyledLine): [from: number, to: number][] {
   const out: [number, number][] = [];
   let at = 0;
   for (const segment of line.segments) {

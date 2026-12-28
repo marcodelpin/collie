@@ -10,6 +10,7 @@ import {
   MENU_RIGHT_KEYS,
   MENU_UP_KEYS,
 } from "@/lib/harness/menu-hints";
+import { menusReadSame } from "@/lib/harness/menu-model";
 import { OptionGroupCaption, PromptPanel } from "@/components/option-button";
 import { RawMirror } from "@/components/raw-mirror";
 import { t } from "@/lib/i18n";
@@ -36,6 +37,11 @@ export interface MenuBlockProps {
   /** Read-only device or a gone pane: everything renders (for context) but can't be pressed. */
   disabled?: boolean;
 }
+
+/** The rows of buttons that send arrows: a tap there may cross a moved highlight (`menusReadSame`). */
+const ARROWS_SLOT = "menu-arrows";
+const sameMenu = (pressed: MenuModel, now: MenuModel, control: Element): boolean =>
+  menusReadSame(pressed, now, control.closest(`[data-slot="${ARROWS_SLOT}"]`) !== null);
 
 // Native, tappable rendering of a generic modal menu — the `/model` picker and its kin.
 //
@@ -129,7 +135,7 @@ export function MenuBlock({ menu, lines, onAction, disabled }: MenuBlockProps) {
   return (
     // rawMode (ADR 0056 counsel fix): `mirrors` is exactly the branch below that still renders
     // the RawMirror in children, so the control there only puts the buttons away, never a swap.
-    <PromptPanel ariaLabel={menu.title} raw={lines} rawMode={mirrors ? "declutter" : "reveal"} wrap={wrap}>
+    <PromptPanel ariaLabel={menu.title} raw={lines} rawMode={mirrors ? "declutter" : "reveal"} wrap={wrap} guard={{ dialog: menu, same: sameMenu }}>
       <OptionGroupCaption>{menu.title}</OptionGroupCaption>
 
       {/* The region, mirrored verbatim by default — ONLY for a card that reads just the footer. A
@@ -152,7 +158,7 @@ export function MenuBlock({ menu, lines, onAction, disabled }: MenuBlockProps) {
           "←/→ to <verb>" row for Left/Right). Each is one keystroke; they move a highlight and commit
           nothing, so they take the weaker identity guard. */}
       {(menu.nav.upDown || (leftRight !== undefined && !readsBody)) && (
-        <div className="flex items-center gap-1.5">
+        <div data-slot={ARROWS_SLOT} className="flex items-center gap-1.5">
           {menu.nav.upDown &&
             navButton("up", t("dialog.menu.moveUp"), MENU_UP_KEYS, <Icon name="key-up" className="size-4" />)}
           {menu.nav.upDown &&
@@ -191,7 +197,7 @@ export function MenuBlock({ menu, lines, onAction, disabled }: MenuBlockProps) {
           that state — no weight, no padding, no border width, only paint (DESIGN.md §2) — so the
           marker moving never slides the chip under a thumb already on its way down. */}
       {readsBody && leftRight !== undefined && (
-        <div className="flex flex-wrap gap-1.5">
+        <div data-slot={ARROWS_SLOT} className="flex flex-wrap gap-1.5">
           {scale.map((value, i) => {
             const isCurrent = i === current;
             return (
@@ -221,8 +227,6 @@ export function MenuBlock({ menu, lines, onAction, disabled }: MenuBlockProps) {
         </div>
       )}
 
-      {/* Keyed by the menu they answer (collie-tq9): a redraw as another menu is new buttons, so a
-          press begun on one never releases on the next one's handler. */}
       {/* The footer's own actions. Cancel (Esc) is de-emphasised like every other abort affordance in
           the block family — it is not a peer of the things that commit. */}
       <div className="flex flex-col gap-1">
@@ -232,7 +236,7 @@ export function MenuBlock({ menu, lines, onAction, disabled }: MenuBlockProps) {
             const id = `action-${i}`;
             return (
               <button
-                key={`${menu.signature}:${id}`}
+                key={id}
                 type="button"
                 disabled={locked}
                 onClick={() => press(id, { keys: action.keys, nav: false })}
@@ -249,7 +253,7 @@ export function MenuBlock({ menu, lines, onAction, disabled }: MenuBlockProps) {
             const id = `cancel-${i}`;
             return (
               <button
-                key={`${menu.signature}:${id}`}
+                key={id}
                 type="button"
                 disabled={locked}
                 onClick={() => press(id, { keys: action.keys, nav: false })}

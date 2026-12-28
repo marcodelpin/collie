@@ -103,7 +103,11 @@ export function previewsEqual(a: PreviewSelectModel, b: PreviewSelectModel): boo
  *  load-bearing check — a same-SHAPED successor (identical question+labels, different subject) has a
  *  different signature, so it can never pass as the dialog the user tapped. */
 export function previewCoreEqual(a: PreviewSelectModel, b: PreviewSelectModel): boolean {
-  if (a.coreSignature !== b.coreSignature) return false;
+  return a.coreSignature === b.coreSignature && samePreviewText(a, b);
+}
+
+/** The question, the stepper chips, and every option's label and chosen mark agree. */
+function samePreviewText(a: PreviewSelectModel, b: PreviewSelectModel): boolean {
   if (a.question !== b.question) return false;
   if ((a.steps === null) !== (b.steps === null)) return false;
   if (
@@ -131,9 +135,19 @@ export function previewStructureEqual(a: PreviewSelectModel, b: PreviewSelectMod
 }
 
 /**
- * A key for the question a preview card answers, as `wizardDialogKey` is for a wizard step. The pointer and the note
- * are not in `coreSignature`, so moving either keeps the buttons.
+ * Whether two derivations read the same to the person looking at the card, for a press that began on `a` and
+ * ends on `b` (hooks/use-press-guard.ts): the question, the open tab, the labels, the note, and the preview
+ * while it is the same option's. A moved pointer shows another option's preview, which is no other dialog, and
+ * a note being typed at the desk changes with every key.
  */
-export function previewDialogKey(p: PreviewSelectModel): string {
-  return JSON.stringify([p.question, p.steps?.findIndex((s) => s.current) ?? null, tickSteadySignature(p.coreSignature)]);
+export function previewsReadSame(a: PreviewSelectModel, b: PreviewSelectModel): boolean {
+  const pointed = a.options.findIndex((o) => o.pointed) === b.options.findIndex((o) => o.pointed);
+  const typing = a.note.state === "editing" || b.note.state === "editing";
+  return (
+    // Without an edge of its own the signature reaches into the transcript, where a spinner ticks.
+    tickSteadySignature(a.coreSignature) === tickSteadySignature(b.coreSignature) &&
+    samePreviewText(a, b) &&
+    (!pointed || a.preview.join("\n") === b.preview.join("\n")) &&
+    (typing || a.note.text === b.note.text)
+  );
 }
