@@ -26,8 +26,11 @@ vi.mock("@/lib/theme/store", async (importOriginal) => {
     },
   };
 });
-vi.mock("@/lib/prompt-action", () => ({
+vi.mock("@/lib/prompt-action", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/prompt-action")>()),
   submitPromptOption: vi.fn(),
+  // The tap itself is faked here, so no pane closes the question after it (agent-chat-question-open.test.tsx covers that read).
+  questionStillOpen: vi.fn(() => Promise.resolve(false)),
 }));
 vi.mock("@/lib/wizard-action", () => ({
   submitWizardKeys: vi.fn(),
