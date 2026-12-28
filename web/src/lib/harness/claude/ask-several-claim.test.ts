@@ -11,7 +11,7 @@ import { lineText } from "./markers";
 import { readKeyHintFooter } from "../menu-hints";
 
 // The one claim rule of the cards of a form with several questions (ask-tabs.ts, claimAskTabs): the tab row read
-// whole with `Submit` last, exactly one tab in reverse video, the dialog's rule directly above it, the form's
+// whole with `Submit` last, exactly one tab in reverse video (or none, on a review its own rows prove, collie-9r3), the dialog's rule directly above it, the form's
 // own footer, and one pointer. Each screen below breaks ONE of the five on a real 2.1.353 capture, and then none of
 // the new cards is offered: the screen is read as 4f3ad8860 read it (ask-several-golden.test.ts) (collie-4as).
 
@@ -61,10 +61,10 @@ describe("a form with several questions: the cards are claimed only on a screen 
     expect(newCards(text)).toEqual([]);
   });
 
-  it.each(FORMS)("%s, no tab in reverse video: none of the new cards", (form) => {
+  it.each(FORMS)("%s, no tab in reverse video: none of the new cards, but the review, which its own rows prove", (form) => {
     const text = onTabRow(raw(form), (row) => row.replaceAll("\u001b[7m", "").replaceAll("\u001b[1;7m", "\u001b[1m"));
     expect(text).not.toContain("7m");
-    expect(newCards(text)).toEqual([]);
+    expect(newCards(text)).toHaveLength(form === "review" ? 1 : 0);
   });
 
   it.each(FORMS)("%s, two tabs in reverse video: none of the new cards", (form) => {
@@ -114,7 +114,9 @@ describe("claimAskTabs, the rule itself", () => {
 
   it.each(FORMS)("%s: each broken condition alone refuses the claim", (form) => {
     if (form !== "review") expect(claim(onTabRow(raw(form), (row) => row.replace(/ {3}Submit\s*$/, " \u2026")))).toBeNull();
-    expect(claim(onTabRow(raw(form), (row) => row.replaceAll("\u001b[7m", "").replaceAll("\u001b[1;7m", "\u001b[1m")))).toBeNull();
+    const unmarked = claim(onTabRow(raw(form), (row) => row.replaceAll("\u001b[7m", "").replaceAll("\u001b[1;7m", "\u001b[1m")));
+    if (form === "review") expect(unmarked).toMatchObject({ submitCurrent: true });
+    else expect(unmarked).toBeNull();
     expect(claim(onTabRow(raw(form), secondCurrent[form]))).toBeNull();
     expect(claim(onTabRow(raw(form), (row) => `\n${row}`))).toBeNull();
     expect(claim(secondPointer[form](raw(form)))).toBeNull();

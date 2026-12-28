@@ -16,8 +16,9 @@ import type { WizardAnswer, WizardAnswerField, WizardStepChip } from "../wizard-
 // The screens are built from the 2.1.353 captures: a tab row cut or doubled, a plain read, a rule inside the
 // question, a numbered continuation, a checkbox-like label, and a menu under prose that looks
 // like a tab row. golden.json holds what 4f3ad8860 read on each of them, with the same summary as below. Since
-// collie-9r3 eight differ on purpose: a rule inside the question no longer hides the tabs (three, now read whole),
-// a pick-one card binds from the tab row down with its colours (four), and a plain read offers no answer (one).
+// collie-9r3 nine differ on purpose: a rule inside the question no longer hides the tabs (three, now read whole),
+// a pick-one card binds from the tab row down with its colours (four), a plain read of a question offers no answer (one), and
+// a plain read of the review shows it, since its own rows prove it (one).
 
 const DIR = join(import.meta.dirname, "..", "..", "..", "fixtures", "ask-several-golden");
 /** A card in the words of golden.json: its kind, its keys, its field and the rows a tap binds to. */

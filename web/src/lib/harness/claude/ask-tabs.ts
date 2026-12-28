@@ -68,20 +68,38 @@ function isTabbedFooter(footer: KeyHintFooter): boolean {
 /**
  * The one claim rule of the three cards of this form (pick one, pick many, the review). The tabs at `header` are
  * read whole with `Submit` last, exactly one tab is in reverse video, the dialog's rule is the row directly above
- * them, the footer is the form's own, and one row between them carries the pointer. Anything else, a plain read
- * included, is not read with certainty: null, and the screen goes to the readers of 4f3ad8860 (collie-4as).
+ * them, the footer is the form's own, and one row between them carries the pointer. Anything else is not read with
+ * certainty: null, and the screen goes to the readers of 4f3ad8860 (collie-4as). A plain read marks no tab, and
+ * then only the review is claimed, by its own rows ({@link isReview}).
  */
 export function claimAskTabs(lines: StyledLine[], texts: string[], header: number, footer: KeyHintFooter): AskTabs | null {
   let to = header;
   while (to + 1 < footer.startLine && !isBlank(texts[to + 1]!)) to++;
   const tabs = parseAskTabs(lines, header, to);
   if (tabs === null) return null;
-  if (tabs.chips.filter((chip) => chip.current).length + Number(tabs.submitCurrent) !== 1) return null;
+  const marked = tabs.chips.filter((chip) => chip.current).length + Number(tabs.submitCurrent);
+  if (marked === 0 && isReview(texts.slice(to + 1, footer.startLine), tabs.chips)) tabs.submitCurrent = true;
+  else if (marked !== 1) return null;
   if (header < 1 || !isRuleRow(texts, header - 1)) return null;
   if (!isTabbedFooter(footer)) return null;
   let pointers = 0;
   for (let i = to + 1; i < footer.startLine; i++) if (POINTER_ROW.test(texts[i]!)) pointers++;
   return pointers === 1 ? tabs : null;
+}
+
+const REVIEW_BUTTONS = [/^\s*(?:\u276f\s*)?1\. Submit answers\s*$/u, /^\s*(?:\u276f\s*)?2\. Cancel\s*$/u] as const;
+
+/**
+ * Whether the rows between the tabs and the footer are the review's, whatever the colours say: they end on its two
+ * buttons, and over them stands one `<label>:` row for each tab, in order. No question can look like that: it has
+ * two options at least and its text row under them, so its rows end on a third number or higher.
+ */
+function isReview(body: readonly string[], chips: readonly WizardStepChip[]): boolean {
+  const rows = body.filter((text) => !isBlank(text));
+  if (!REVIEW_BUTTONS.every((button, k) => button.test(rows.at(k - 2) ?? ""))) return false;
+  let next = 0;
+  for (const text of rows.slice(0, -2)) if (next < chips.length && text.trimStart().startsWith(`${chips[next]!.label}:`)) next++;
+  return next === chips.length;
 }
 
 /** The columns painted with a background, which is how the parser hands on reverse video. */

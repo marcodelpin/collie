@@ -142,9 +142,25 @@
   ],
   "P-plain-review.ansi": [
     {
-      "kind": "unread-dialog",
-      "key": "Escape",
-      "region": "  ↑/↓ to navigate · ←/→ to switch · enter to select · esc to cancel"
+      "kind": "wizard",
+      "phase": "review",
+      "incomplete": false,
+      "steps": "Color+ Size+ Day+",
+      "answers": [
+        {
+          "question": "Color",
+          "answer": "Red"
+        },
+        {
+          "question": "Size",
+          "answer": "Small"
+        },
+        {
+          "question": "Day",
+          "answer": "Friday"
+        }
+      ],
+      "region": "  Ask  Color ✔   Size ✔   Day ✔   Submit\n\n  Color:  Red\n  Size:   Small\n  Day:    Friday\n\n  ❯ 1. Submit answers\n    2. Cancel\n\n  ↑/↓ to navigate · ←/→ to switch · enter to select · esc to cancel"
     }
   ],
   "U-clipped-last-on-field.ansi": [

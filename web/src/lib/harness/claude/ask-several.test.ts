@@ -123,9 +123,9 @@ describe("the cards of a form with several questions", () => {
     expect(review.phase === "review" && (review.submitKeys ?? review.cancelKeys)).toBeUndefined();
   });
 
-  it("a read with no styling offers none of the new cards, the review's included (collie-4as)", () => {
+  it("a read with no styling offers none of the new cards but the review, which its own rows prove (collie-4as, collie-9r3)", () => {
     for (const state of STATES) {
-      expect(kindsOf(stripSgr(raw(state)))).not.toContain("wizard");
+      expect(kindsOf(stripSgr(raw(state))).includes("wizard")).toBe(state === "review");
       expect(kindsOf(stripSgr(raw(state)))).not.toContain("multi-select");
     }
   });
