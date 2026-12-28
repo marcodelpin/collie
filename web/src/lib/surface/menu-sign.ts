@@ -26,7 +26,8 @@
 // The anchored reading (`anchor`, the blind road on a pane whose foreground is a program or not known;
 // a shell gets no sign at all): with no box, a sign counts only where it stands live at the bottom. A
 // yes/no form on the last or second-last row; any other sign when no prompt row is the bottom row under
-// it and at most {@link ANCHOR_ROWS} rows that are no part of a menu stand under it. A numbered `cat -n`,
+// it and at most {@link ANCHOR_ROWS} rows that are no part of a menu stand under it, or when it stands right
+// over an input box, whose status rows under it do not count ({@link onInputBox}). A numbered `cat -n`,
 // a git log or an answered `[Y/n]` above a shell prompt is old output, not a question.
 //
 // Pure, and it names no harness (no-harness-names.test.ts holds this folder to that).
@@ -112,6 +113,9 @@ const ANY_HINTS = hint(ANY_VERB, "giu");
 const ANY_HINT = hint(ANY_VERB, "iu");
 /** A prompt waiting for a line: a row that ends in a prompt glyph (`$`, `#`, `%` but no percentage, `>`, `❯`, `»`, `➜`, `λ`). */
 const PROMPT_END = /(?:[$#>❯»➜λ]|(?<!\d)%)\s*$/u;
+
+/** The first row of an input box: a prompt glyph at its start, with or without a draft behind it. */
+const PROMPT_ROW = new RegExp(`^\\s*[${POINTERS}](?:\\s|$)`, "u");
 
 function isBlank(text: string): boolean {
   return text.trim().length === 0;
@@ -254,7 +258,19 @@ function anchored(rows: ReadonlyMap<number, string>, sign: Candidate, k: number)
   const panel = (i: number): boolean => rules.length >= 2 && i > rules[0]! && i < rules.at(-1)!;
   // A hint row a narrow pane wrapped goes on in the next two rows.
   const wrapped = (i: number): boolean => [1, 2].some((up) => MENU_HINT.test(rows.get(i - up) ?? "") && [...Array(up).keys()].every((j) => !isBlank(rows.get(i - j) ?? "")));
+  const next = below.findIndex(([i, text]) => isRule(text) || !wrapped(i));
+  if (next >= 0 && onInputBox(below.slice(next).map(([, text]) => text))) return true;
   return below.filter(([i, text]) => !isMenuPart(text) && !panel(i) && !wrapped(i)).length <= k;
+}
+
+/**
+ * Whether the rows under a menu open with an input box: a rule, a prompt row, a rule again (a narrow pane wraps
+ * one rule into several rows). The menu then stands right over a live box, and the rows under the box are its
+ * status, however many there are.
+ */
+function onInputBox(below: readonly string[]): boolean {
+  const prompt = below.findIndex((text) => !isRule(text));
+  return prompt > 0 && PROMPT_ROW.test(below[prompt]!) && below.slice(prompt + 1).some(isRule);
 }
 
 /** Whether a row is a part of a menu: an option, a hint, a key row, a position or a rule. */

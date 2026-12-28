@@ -72,3 +72,26 @@ describe("the generic menu sign", () => {
     expect([...menuWindow(far, null).keys()][0]).toBe(2);
   });
 });
+
+// The dialog Claude Code 2.1.348 draws right over its live box, with a statusline of five rows under the box and
+// the rules wrapped by a narrow pane (collie-9r3, seeds 7 and 1729 of invariants.mutation.slow.test.ts).
+describe("the anchored reading of a menu right over an input box", () => {
+  const STATUS = ["  [Model] | work | 1m", "  Context 4% | Usage 10%", "  1 file | 0 servers", "  status row four", "  status row five"];
+  const DIALOG = ["  Teach it about your setup?", "  \u276f 1. Yes", "    2. Not now", "", "  enter to confirm \u00b7 esc to cancel"];
+  const BOX = [RULE, RULE, RULE.slice(9), "\u276f ", RULE, RULE, RULE.slice(9)];
+  const read = (rows: string[]) => menuSign(rows, null, { anchor: 4 });
+
+  it("fires whatever number of rows stands under the box", () => {
+    expect(read([...DIALOG, ...BOX, ...STATUS])).not.toBeNull();
+    expect(read([...DIALOG, "", "", ...BOX, ...STATUS])).not.toBeNull();
+  });
+
+  it("does not fire on a menu with other output between it and the box, or with no box under it", () => {
+    expect(read([...DIALOG, "", "The answer goes on here.", ...BOX, ...STATUS])).toBeNull();
+    expect(read([...DIALOG, "", ...STATUS])).toBeNull();
+  });
+
+  it("does not fire above a shell prompt that came back under the old box", () => {
+    expect(read([...DIALOG, ...BOX, ...STATUS, "user@host:~$ "])).toBeNull();
+  });
+});
