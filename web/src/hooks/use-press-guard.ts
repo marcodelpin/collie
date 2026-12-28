@@ -9,7 +9,7 @@ import type { KeyboardEvent, MouseEvent, PointerEvent } from "react";
 // focus and a tap in progress. Keying the buttons by their dialog did the opposite on both counts: it left
 // the controls nobody had keyed open, and it lost ordinary taps and the keyboard's place.
 //
-// What "the same dialog" is, each kind's model says (lib/harness/*-model.ts, the `…ReadSame` comparators).
+// What "the same dialog" is, each kind's model says (lib/harness/*-model.ts, the `*ReadSame` comparators).
 
 /** What a card hands its panel: the dialog it draws now, and what "the same dialog" is for its kind. */
 export interface PressGuard<D> {
