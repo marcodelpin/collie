@@ -796,3 +796,19 @@ describe("a program on this machine answers through POST /api/ask (M56 spec 14)"
     expect(await screen.findByText("Another send or answer on this conversation is still running.")).toBeInTheDocument();
   });
 });
+
+describe("a press across a newer form of the ask (collie-phw)", () => {
+  it("Allow held on one form and let go on the next posts nothing; the next tap answers", async () => {
+    const seen = stubAnswer(() => HttpResponse.json({ outcome: "taken" }));
+    const user = userEvent.setup();
+    const { rerender } = draw();
+    const allow = (): HTMLElement => screen.getByRole("button", { name: wording("Allow") });
+    await user.pointer({ keys: "[MouseLeft>]", target: allow() });
+    act(() => rerender(<AskCard ask={{ ...ASK, revision: 5, title: "Run npm publish?" }} paneId="w1:p1" />));
+    await user.pointer({ keys: "[/MouseLeft]", target: allow() });
+    expect(seen).toEqual([]);
+    await user.click(allow());
+    await waitFor(() => expect(seen).toHaveLength(1));
+    expect(seen[0]!.body.revision).toBe(5);
+  });
+});

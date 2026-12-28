@@ -84,6 +84,9 @@ function thrownAnswer(status: number | undefined, message: string): AnswerResult
   return { outcome: "unknown" };
 }
 
+/** One form of one ask: a press begun on it never answers a newer form of it (hooks/use-press-guard.ts). */
+const sameAsk = (before: Ask, now: Ask): boolean => before.id === now.id && before.revision === now.revision;
+
 export interface AskCardProps {
   /** The ask as the last poll drew it. A newer revision of the same ask replaces what the card shows. */
   ask: Ask;
@@ -192,7 +195,7 @@ export function AskCardFace({ card, program, disabled = false, offline = false, 
   return (
     // The slot is how the composer's "Go to the question" finds the card (lib/dialog-focus.ts).
     <div data-slot="ask-card">
-      <PromptPanel ariaLabel={shown.title}>
+      <PromptPanel ariaLabel={shown.title} guard={{ dialog: shown, same: sameAsk }}>
         <OptionGroupCaption>{program !== null ? t("ask.captionNamed", { name: program }) : t("ask.caption")}</OptionGroupCaption>
         <p data-slot="ask-title" className="font-content pl-0.5 text-sm leading-snug font-medium text-foreground wrap-anywhere">
           {shown.title}
