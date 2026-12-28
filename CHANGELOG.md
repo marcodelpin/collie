@@ -23,6 +23,8 @@ Running a crew? Update the lead first; members follow on their own. Details:
 
 ## [Unreleased]
 
+## [1.34.1] - 2026-12-28
+
 ### Added
 
 - **A card of a form with several questions knows which question is on screen.** Claude Code can ask several questions in one form, one behind the other, with the question names in a row at the top. Your phone shows a card for each of them. The card now shows only when Collie can read the whole form for certain: all the question names, exactly one of them highlighted, and the form's own key hints, also where a narrow pane breaks them onto two rows. Collie binds your tap to the highlighted question too, so a tap on the first question is refused once the form shows another one with the same words. On any other screen you answer in Keys. Two cases to know: if two questions with ticks have the same text and the same choices, a tap just after you change question can tick the other one; an own answer that breaks across two lines in the middle of a word is written but not sent. Look at the last page before you submit. Nothing to turn on. ([f5d84dd](https://github.com/marcodelpin/collie/commit/f5d84dd), [e0283be](https://github.com/marcodelpin/collie/commit/e0283be), [3f9b562](https://github.com/marcodelpin/collie/commit/3f9b562))
