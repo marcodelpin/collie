@@ -146,6 +146,41 @@ describe("submitWizardAnswer — one rule per test", () => {
   });
 });
 
+// A word longer than the row breaks inside itself, and the reader joins the rows with a space (collie-9r3 F6). The
+// screen is the 2.1.358 capture of a pasted file name on a pane of 56 columns.
+describe("submitWizardAnswer - a pasted word that breaks at the end of the row", () => {
+  const NAME = "Drawer_in_the_kitchen_next_to_the_old_blue_radio_and_more";
+  const typed = readFileSync(join(PANES, "claude--v2358-ask-tabs-field-typed--w56.txt"), "utf8");
+  const rows = typed.split("\n");
+  const head = rows.findIndex((row) => row.includes("3. ") && row.includes("Drawer_in"));
+  const empty = rows
+    .filter((_, i) => i !== head + 1)
+    .map((row) => row.replace("Drawer_in_the_kitchen_next_to_the_old_blue_rad", "Type something else"))
+    .join("\n");
+
+  it("the screen breaks the name in two rows", () => {
+    expect(fieldOf(model(typed))).toMatchObject({ focused: true, text: NAME.replace("radio", "rad io") });
+    expect(fieldOf(model(empty))).toMatchObject({ focused: true, text: "" });
+  });
+
+  it("is our text: one Enter, bound to the read that shows it", async () => {
+    screens(empty, empty, typed);
+    expect(await answer(empty, NAME)).toEqual({ status: "sent" });
+    expect(keys()).toEqual([["Enter"]]);
+    expect(mockSendKeys.mock.calls[0]![3]).toBe(model(typed).signature);
+  });
+
+  it("another name, a part of ours, or ours with more after it gets no Enter", async () => {
+    for (const shown of ["blue_tad", "blue_ra", "blue_rad_x"]) {
+      mockSendKeys.mockClear();
+      screens(empty, empty, typed.replace("blue_rad", shown));
+      expect((await answer(empty, NAME)).status).toBe("error");
+      expect(keys()).toEqual([]);
+      mockFetchPane.mockReset();
+    }
+  });
+});
+
 describe("submitWizardKeys while the field has focus", () => {
   it("refuses an option digit: the terminal would type it into the field", async () => {
     const res = await submitWizardKeys({

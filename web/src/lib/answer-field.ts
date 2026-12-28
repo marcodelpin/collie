@@ -272,12 +272,21 @@ async function walkToField<K extends DialogKind>(
 }
 
 /**
+ * The text without its white space. A reader joins the rows of a wrapped field with one space, and a word longer
+ * than the row breaks inside itself, so a space in the text it read may be the terminal's and not the person's.
+ */
+const withoutSpace = (text: string) => text.replace(/\s+/gu, "");
+
+/** Whether a field that was empty before we typed holds what we typed. */
+const sameWords = (read: string, typed: string) => withoutSpace(read) === withoutSpace(typed);
+
+/**
  * Whether `after` is `before` with one run of it taken out, which is all a clearing round does. White space
  * is not compared: the rows re-wrap when some go, and the reader joins them with one space.
  */
 function isShortened(before: string, after: string): boolean {
-  const was = before.replace(/\s+/gu, "");
-  const is = after.replace(/\s+/gu, "");
+  const was = withoutSpace(before);
+  const is = withoutSpace(after);
   if (is.length >= was.length) return false;
   let head = 0;
   while (head < is.length && is[head] === was[head]) head++;
@@ -309,7 +318,7 @@ async function clearField<K extends DialogKind>(
   return access.fieldOf(current)?.text === "" ? { ok: true, proof: current } : fail(t("promptAction.answer.notCleared"));
 }
 
-/** Step 4: paste our text into the focused, empty field, and wait for exactly that text. */
+/** Step 4: paste our text into the focused, empty field, and wait for exactly that text, white space aside. */
 async function typeAnswer<K extends DialogKind>(
   target: Target<K>,
   access: FieldAccess<K>,
@@ -319,7 +328,7 @@ async function typeAnswer<K extends DialogKind>(
   if (!typed.ok) return fail(describeApiError(typed));
   const landed = await pollDialog(target, (m) => {
     const field = access.fieldOf(m);
-    return access.sameDialog(m) && field !== null && field.focused && field.text === clean;
+    return access.sameDialog(m) && field !== null && field.focused && sameWords(field.text, clean);
   });
   if (landed.status === "drifted") return refuse("type: drift");
   if (landed.status === "timeout") return fail(t("promptAction.answer.notArrived"));
