@@ -17,9 +17,11 @@ import { AgentChat } from "./agent-chat";
 
 // covers: web/src/components/agent-chat.tsx
 // covers: web/src/components/prompt-select-block.tsx
+// covers: web/src/components/card-dock.tsx
+// covers: web/src/lib/surface/hold.ts
 // covers: web/src/hooks/use-kept-focus.ts
 
-// Two permissions in a row, in the whole chat: which request a tap or a key answers (collie-81h, F26 and F27).
+// Two permissions in a row, in the whole chat: which request a tap or a key answers (collie-81h, F26).
 
 // No poll runs here, so the pane is pinned live; the gating has its own suites.
 vi.mock("@/lib/liveness", async (importOriginal) => ({
@@ -111,28 +113,5 @@ describe("Enter on one permission never answers the next (F26)", () => {
     await user.keyboard("{Enter}");
     await settle();
     expect(answered).toEqual([A]);
-  });
-});
-
-describe("a permission with an ask of the keys channel is its request (F27)", () => {
-  /** Hold Yes under `first`, draw `second`, let go. */
-  async function heldAcross(first: Shown, second: Shown): Promise<string[]> {
-    const user = userEvent.setup();
-    const { answered, poll } = chat(first);
-    await user.pointer({ keys: "[MouseLeft>]", target: await yes() });
-    poll(second);
-    await user.pointer({ keys: "[/MouseLeft]", target: await yes() });
-    await settle();
-    return answered;
-  }
-
-  it("held on request A, let go on request B with the same command: B is not answered", async () => {
-    expect(await heldAcross({ text: PERM, askId: A }, { text: PERM, askId: B })).toEqual([]);
-  });
-
-  it("control: the same request drawn again, and a dialog whose request got its id under the finger, are answered", async () => {
-    expect(await heldAcross({ text: PERM, askId: A }, { text: PERM, askId: A })).toEqual([A]);
-    cleanup();
-    expect(await heldAcross({ text: PERM, askId: undefined }, { text: PERM, askId: A })).toEqual([A]);
   });
 });

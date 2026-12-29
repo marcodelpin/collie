@@ -28,6 +28,7 @@ import { UnreadDialogBlock } from "./unread-dialog-block";
 // covers: web/src/lib/harness/prompt-model.ts
 // covers: web/src/lib/harness/multi-select-model.ts
 // covers: web/src/lib/harness/menu-model.ts
+// covers: web/src/components/menu-block.tsx
 // covers: web/src/components/unread-dialog-block.tsx
 // covers: web/src/components/session-trick-card.tsx
 
@@ -255,7 +256,7 @@ describe("a menu: what the highlight means to each control (F20, F21)", () => {
 
   it("F12 on a menu card: its commit key held on request A does not answer request B", async () => {
     const onAction = vi.fn();
-    const held = (askId: string) => <MenuBlock menu={first!.menu} lines={first!.lines} onAction={onAction} askId={askId} />;
+    const held = (askId: string) => <MenuBlock menu={first!.menu} lines={first!.lines} onAction={onAction} held={{ askId, adopted: true }} />;
     await pressAcross(held("ask-a"), held("ask-b"), () => button("Set as default"));
     expect(onAction).not.toHaveBeenCalled();
     cleanup();
@@ -263,11 +264,8 @@ describe("a menu: what the highlight means to each control (F20, F21)", () => {
     expect(onAction).toHaveBeenCalledTimes(1);
   });
 
-  it("control: an arrow is not posted to the ask, so the new id its last move gave the menu keeps the next one", async () => {
-    const onAction = vi.fn();
-    const at = (card: Card<"menu">, askId: string) => <MenuBlock menu={card.menu} lines={card.lines} onAction={onAction} askId={askId} />;
-    await pressAcross(at(first!, "ask-a"), at(moved!, "ask-b"), () => button("Move down"));
-    expect(onAction).toHaveBeenCalledTimes(1);
+  it("control: the highlight its last arrow moved keeps the next arrow", async () => {
+    expect(await across(moved!, () => button("Move down"))).toBe(1);
   });
 
   it("Put away on a menu with no numbered rows still counts what it is about", async () => {

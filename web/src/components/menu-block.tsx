@@ -14,7 +14,7 @@ import { menusReadSame, type MenuHeld } from "@/lib/harness/menu-model";
 import { OptionGroupCaption, PromptPanel } from "@/components/option-button";
 import { RawMirror } from "@/components/raw-mirror";
 import { t } from "@/lib/i18n";
-import { sameAskId } from "@/lib/surface/hold";
+import { sameHeldRequest, type HeldRequest } from "@/lib/surface/hold";
 import { useLocale } from "@/hooks/use-locale";
 
 /** What a tap asks for: the keys to send, and whether it is a non-committal arrow (which takes the
@@ -37,14 +37,14 @@ export interface MenuBlockProps {
   onAction: (action: MenuBlockAction) => void | Promise<void>;
   /** Read-only device or a gone pane: everything renders (for context) but can't be pressed. */
   disabled?: boolean;
-  /** The id of the ask the pane carries, the one a tap on this card would be posted to. */
-  askId?: string;
+  /** The permission a hook holds on this pane, if any: once it is this card's (`adopted`), a tap answers that request. */
+  held?: HeldRequest;
 }
 
-/** What a press on this card began on: the menu, and the ask a tap would have been posted to. */
+/** What a press on this card began on: the menu, and the request a tap would have answered. */
 interface PressedMenu {
   menu: MenuModel;
-  askId: string | undefined;
+  held: HeldRequest | undefined;
 }
 
 /** The rows of buttons that send arrows, and the way out: what each does with the highlighted row (`MenuHeld`). */
@@ -54,11 +54,7 @@ function heldOf(control: Element): MenuHeld {
   if (control.closest(`[data-slot="${ARROWS_SLOT}"]`) !== null) return "moves";
   return control.closest(`[data-slot="${CANCEL_SLOT}"], [data-slot="card-view-toggle"]`) === null ? "takes" : "leaves";
 }
-/** An arrow is never posted to the ask, and its own move gives the menu another one: the id does not count for it. */
-const sameMenu = (pressed: PressedMenu, now: PressedMenu, control: Element): boolean => {
-  const held = heldOf(control);
-  return (held === "moves" || sameAskId(pressed.askId, now.askId)) && menusReadSame(pressed.menu, now.menu, held);
-};
+const sameMenu = (pressed: PressedMenu, now: PressedMenu, control: Element): boolean => sameHeldRequest(pressed.held, now.held) && menusReadSame(pressed.menu, now.menu, heldOf(control));
 
 // Native, tappable rendering of a generic modal menu — the `/model` picker and its kin.
 //
@@ -83,7 +79,7 @@ const sameMenu = (pressed: PressedMenu, now: PressedMenu, control: Element): boo
 // one card with digits is a notice above a live box (`liveBox`, ADR 0109): its digits are the keys
 // its own row prints as `<digit>: <label>` (letters, under a head the profile marks `letters`), never a
 // number read off a list row.
-export function MenuBlock({ menu, lines, onAction, disabled, askId }: MenuBlockProps) {
+export function MenuBlock({ menu, lines, onAction, disabled, held }: MenuBlockProps) {
   useLocale();
   const [sending, setSending] = useState<string | null>(null);
   // A notice above a live box (`liveBox`) reads a digit only from a box that holds nothing else: with a
@@ -152,7 +148,7 @@ export function MenuBlock({ menu, lines, onAction, disabled, askId }: MenuBlockP
   return (
     // rawMode (ADR 0056 counsel fix): `mirrors` is exactly the branch below that still renders
     // the RawMirror in children, so the control there only puts the buttons away, never a swap.
-    <PromptPanel ariaLabel={menu.title} raw={lines} rawMode={mirrors ? "declutter" : "reveal"} wrap={wrap} guard={{ dialog: { menu, askId }, same: sameMenu }}>
+    <PromptPanel ariaLabel={menu.title} raw={lines} rawMode={mirrors ? "declutter" : "reveal"} wrap={wrap} guard={{ dialog: { menu, held }, same: sameMenu }}>
       <OptionGroupCaption>{menu.title}</OptionGroupCaption>
 
       {/* The region, mirrored verbatim by default — ONLY for a card that reads just the footer. A
