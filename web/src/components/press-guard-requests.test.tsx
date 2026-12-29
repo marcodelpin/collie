@@ -98,8 +98,7 @@ function chat(first: Shown, gate?: Promise<void>) {
   function Chat() {
     const [{ text, askId, hold }, setShown] = useState(first);
     set = setShown;
-    const ask = hold !== undefined && hold.askId === askId ? holdAskOfNote(hold) : askOn(text, askId ?? "");
-    const modal = askId === undefined ? "unknown" : { ask };
+    const modal = askId === undefined ? "unknown" : { ask: hold?.askId === askId ? holdAskOfNote(hold) : askOn(text, askId) };
     const agent: AgentView = { ...fixtureAgents[0]!, agent: "claude", sendProtocol: true, hold, surface: { revision: 1, turn: "idle", modal, composer: "unknown" } };
     return <AgentChat paneId={PANE_ID} agent={agent} agents={[agent]} shellPanes={[]} tabs={[]} text={text} revision={1} onBack={vi.fn()} onSelect={vi.fn()} />;
   }
@@ -199,7 +198,7 @@ describe("the bridge's next answer comes while the finger is down (F7, F9, F10, 
     expect(askOn(at45, A).hash).not.toBe(askOn(at44, A).hash);
     const row = async (): Promise<HTMLElement> => (await screen.findAllByRole("button", { name: /Count to three/ })).at(-1)!;
     const { answered, kept } = await heldAcross({ text: at44, askId: A }, { text: at45, askId: B }, row);
-    expect(kept).toBe(true);
+    expect.soft(kept).toBe(true);
     expect(answered).toEqual([B]);
   });
 });
