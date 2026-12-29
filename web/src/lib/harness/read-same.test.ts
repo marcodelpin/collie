@@ -36,8 +36,9 @@ function readSame(a: Block, b: Block): boolean {
 }
 
 const SAME: readonly (readonly [agent: string, a: string, b: string])[] = [
-  // Not the Switch model pair: a note about the effort level fades from its top edge between the two captures.
-  ...WALK_PAIRS.filter(([, a]) => a !== "claude--v2289-switch-model-yes--w50.txt"),
+  // The Switch model pair too: a note about the effort level fades from its top edge between the two captures (collie-81h F23).
+  ...WALK_PAIRS,
+  ["grok", "grok--permission-rm.txt", "grok--permission-rm-moved.txt"],
   ["claude", "claude--v2-1-353-ask-several-live-q3-many-open--w120.txt", "claude--v2-1-353-ask-several-live-q3-many-ticked--w120.txt"],
   ["claude", "claude--v2-1-353-ask-several-live-q4-on-field--w120.txt", "claude--v2-1-353-ask-several-live-q4-typed--w120.txt"],
   ["claude", "claude--v2304-select-preview-cjk.txt", "claude--v2304-select-preview-cjk-moved.txt"],

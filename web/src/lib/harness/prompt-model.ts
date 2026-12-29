@@ -396,21 +396,30 @@ export function tickSteadySignature(signature: string): string {
  * Whether two derivations read the same to the person looking at the card, for a press that began on `a` and
  * ends on `b` (hooks/use-press-guard.ts). The dialog's identity ({@link promptsSameIdentity}: its question, its
  * labels, the open tab, the rows from the question down with the pointer blank), and what identity leaves to the
- * commit comparison: every description, what the field holds, and the rows above the question, which are the
- * command or the file it asks about. Not the pointer, not a colour, not a ticking row above the dialog.
+ * commit comparison: every description, what the field holds, the subject the card draws, and the rows above the
+ * question, which are the command or the file it asks about. Not the pointer, not a colour, not a ticking row
+ * above the dialog.
  */
 export function promptsReadSame(a: PromptModel, b: PromptModel): boolean {
   return (
     promptsSameIdentity(a, b) &&
     a.options.every((o, i) => ageSteady(o.description) === ageSteady(b.options[i]!.description)) &&
     sameTypedText(a.feedback, b.feedback) &&
+    subjectText(a) === subjectText(b) &&
     rowsAboveQuestion(a) === rowsAboveQuestion(b)
   );
 }
 
-/** A description with a relative age held still: a session picker counts `44 seconds ago` up as it waits. */
+/** The subject's words. Its rows may stand UNDER the row the question was read from (Codex's `Hooks need review`, its count
+ *  of hooks below), where {@link rowsAboveQuestion} does not reach. */
+function subjectText(m: PromptModel): string {
+  return tickSteadySignature((m.subject ?? []).map((line) => line.segments.map((s) => s.text).join("").trimEnd()).join("\n"));
+}
+
+/** A description with a relative age held still: a session picker counts `44 seconds ago` up as it waits, from `now`.
+ *  `now` is an age only where a picker prints one, at the head of the row before its first ` \u00b7 `. */
 function ageSteady(description: string | undefined): string | undefined {
-  return description?.replace(/\b\d+ (?:second|minute|hour|day|week|month|year)s? ago\b/gu, "ago");
+  return description?.replace(/^now(?= \u00b7 )/u, "ago").replace(/\b\d+ (?:second|minute|hour|day|week|month|year)s? ago\b/gu, "ago");
 }
 
 /**
@@ -425,18 +434,31 @@ export function sameTypedText(a: { text: string; focused: boolean } | undefined,
 /** A pointer glyph at a row's lead, as the harnesses draw one. */
 const LEADING_POINTER = /^(\s*)[\u276f\u203a>](?=\s)/u;
 
+/** A radio mark in a gutter card's own column, between the row's digit and its words (`\u2503  1 (\u25cf) Yes`): it follows the pointer. */
+const GUTTER_RADIO = /^(\s*\u2503\s+\d\s+)\([\u25cf\u25cb]\)(?=\s)/u;
+/**
+ * A dialog's top edge, plain or with a notice drawn into it (`\u2594\u2594\u2594 \u25cf high \u00b7 /effort \u2594`): the harness
+ * writes such notices there and fades them by itself. No dialog says what it asks on its edge.
+ */
+const EDGE = /^(\s*)\u2594{3,}(?: .* \u2594+)?$/u;
+
+/** One row above the question as a press compares it: what the dialog redraws on its own is held still. */
+function redrawSteady(row: string): string {
+  return row.replace(LEADING_POINTER, "$1 ").replace(GUTTER_RADIO, "$1( )").replace(EDGE, "$1\u2594");
+}
+
 /**
  * The rows of a dialog above its question: from its own top edge where the grammar found one, else the
  * lookback, with its running rows held still as {@link sameDialogRows} holds them. `coreSignature` starts at the
  * question, so its place in the region is found by the first of its rows that stands there once: a rule or a
- * blank row stands there more than once. A region that holds none of them is returned whole, its pointer blank.
+ * blank row stands there more than once. A region that holds none of them is returned whole. Its pointer, a radio mark and the note in its edge are blank either way ({@link redrawSteady}).
  */
 function rowsAboveQuestion(m: PromptModel): string {
   const framed = m.bindRegion !== undefined;
   const rows = ((framed ? m.askRegion : null) ?? m.signature).split("\n").map((row) => row.trimEnd());
   const core = m.coreSignature.split("\n").map((row) => row.trimEnd());
   const known = core.findIndex((row) => rows.includes(row) && rows.indexOf(row) === rows.lastIndexOf(row));
-  const above = (known < 0 ? rows.map((row) => row.replace(LEADING_POINTER, "$1 ")) : rows.slice(0, Math.max(0, rows.indexOf(core[known]!) - known))).join("\n");
+  const above = (known < 0 ? rows : rows.slice(0, Math.max(0, rows.indexOf(core[known]!) - known))).map(redrawSteady).join("\n");
   return framed ? above : tickSteadySignature(above);
 }
 
