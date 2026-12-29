@@ -1,6 +1,7 @@
 import { useImperativeHandle, useLayoutEffect, useState, type CSSProperties, type MouseEvent, type ReactNode, type Ref } from "react";
 
 import { Collapse } from "@/components/ui/collapse";
+import { useKeptFocus } from "@/hooks/use-kept-focus";
 import { hasResizeObserver } from "@/lib/env";
 import { cn } from "@/lib/utils";
 import type {
@@ -524,6 +525,7 @@ export function CardDock(props: CardDockProps) {
   // The exit stands in for the card, and it scrolls as the unread card does: it never fits.
   const fits = (props.answerExit === null || props.answerExit === undefined) && props.noEdge !== true && dockFits(props.blocks);
   const size = useFitSize(dock, fits);
+  useKeptFocus(dock);
   const card = liftedCard(props);
   if (card === null) return null;
   const offWords = props.promptDisabled === true && hasDialogCard(props.blocks) ? props.promptDisabledReason : undefined;

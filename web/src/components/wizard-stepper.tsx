@@ -77,6 +77,7 @@ export function WizardStepper({
       <button
         type="button"
         aria-label={t("dialog.previousStepAria")}
+        data-focus-twin="step-prev"
         disabled={locked || atFirstQuestion}
         onClick={onBack}
         className={CHEVRON_CLASS}
@@ -108,6 +109,7 @@ export function WizardStepper({
       <button
         type="button"
         aria-label={t("dialog.nextStepAria")}
+        data-focus-twin="step-next"
         disabled={locked || nextDisabled}
         onClick={onNext}
         className={CHEVRON_CLASS}
