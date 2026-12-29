@@ -124,6 +124,8 @@ async function hold(button: HTMLElement) {
       vi.advanceTimersByTime(APPROVE_HOLD_MS);
     });
     fireEvent.pointerUp(button, { button: 0, pointerId: 1, pointerType: "touch" });
+    // The click a release makes. Without it the press stands against the first tap on the next card (use-press-guard.ts).
+    fireEvent.click(button, { detail: 1 });
   } finally {
     vi.useRealTimers();
   }

@@ -279,13 +279,17 @@ describe("what a press is", () => {
     act(() => optionOne().focus());
     await user.keyboard("[Space>]");
     act(() => rerender(b));
+    // The change of question took the focus off the answer (F30): the person puts it back each time.
+    act(() => optionOne().focus());
     await user.keyboard("[/Space]");
     expect(onAction).not.toHaveBeenCalled();
 
     act(() => rerender(a));
+    act(() => optionOne().focus());
     await user.keyboard("{Enter>}");
     expect(onAction).toHaveBeenCalledTimes(1);
     act(() => rerender(b));
+    act(() => optionOne().focus());
     // What a browser sends for a key that is still down: a repeat, and its click.
     fireEvent.keyDown(optionOne(), { key: "Enter", repeat: true });
     fireEvent.click(optionOne());
@@ -316,6 +320,8 @@ describe("what a press is", () => {
     fireEvent.pointerUp(optionOne(), { pointerId: 1, isPrimary: true });
     fireEvent.click(optionOne(), { detail: 1 });
     expect(onAction).not.toHaveBeenCalled();
+    // The second finger lifts too: one that stays down counts against every later tap.
+    fireEvent.pointerCancel(optionOne(), { pointerId: 2, isPrimary: false });
   });
 });
 

@@ -17,8 +17,12 @@ import { hasWindow } from "@/lib/env";
 //   * `detail` splits the clicks. A pointer's click carries 1 or more; a key's, a screen reader's and
 //     `element.click()` carry 0.
 //   * A pointer's click belongs to the press with its `pointerId`. A browser whose click names no pointer (Safari
-//     before 18, a touch with no pointer events): to the press let go of last. However late it comes, for no other
+//     before 18, a touch with no pointer events): to a press that was let go of. However late it comes, for no other
 //     pointer click can come without a press of its own before it.
+//   * That reading can be wrong: an id is used again before the older click came, two devices press at once. So a
+//     pointer's click passes only when its own press holds AND every other press that began on a card and got no
+//     click yet holds too. In doubt the tap is dropped, once: a press let go of that has seen another pointer's click
+//     go by, or was let go of on a button that is off, no longer stands against the next ones. Its own click still finds it.
 //   * A key's click comes inside the key event that makes it: Enter's on the way down, repeats included, Space's on
 //     the way up. A click with `detail` 0 at any other time began with no press, and counts for the dialog on
 //     screen now. So a press that was given up never takes it.
@@ -51,48 +55,64 @@ interface Press {
   /** The panel's box, for a release outside it. */
   box: Element | null;
   pointer: number | null;
+  /** The kind of pointer, `touch` or `mouse`; null for a press without pointer events. */
+  kind: string | null;
   /** The finger, as touch events name it; null for a press without them. */
   touch: number | null;
   /** The browser's first finger. Only that one taps. */
   primary: boolean;
   released: boolean;
+  /** No click of its own is due any more: another pointer's came after it was let go of, or it was let go of on a
+   *  button that is off. It no longer stands against a click. */
+  passed: boolean;
   /** A key held long enough to repeat. */
   repeated: boolean;
 }
 
-/** Presses of pointers and fingers, oldest first. A press is taken out by its click or its cancel; one that got neither stays, harmless, until {@link KEPT} newer ones push it out. */
+/** Presses of pointers and fingers, the passed ones first, then oldest first. A press is taken out by its click or its
+ *  cancel. None is pushed out before a click went by, however many there are; of the passed ones {@link KEPT} stay. */
 let presses: Press[] = [];
 const KEPT = 8;
 /** The keys that are down, and the one whose event is being handled now. */
 const keys = new Map<string, Press>();
 let keyNow: Press | null = null;
-/** What the click being handled belongs to: a press, or `null` for none. */
-let clicked: Press | null = null;
+/** The presses the click being handled must hold for, its own first. Empty: it began with no press. */
+let clicked: readonly Press[] = [];
 
 const PRESS_KEYS: ReadonlySet<string> = new Set(["Enter", " "]);
 
-const newPress = (began: Event | null, over: Partial<Press>): Press => ({ began, holds: null, box: null, pointer: null, touch: null, primary: true, released: false, repeated: false, ...over });
+const newPress = (began: Event | null, over: Partial<Press>): Press => ({ began, holds: null, box: null, pointer: null, kind: null, touch: null, primary: true, released: false, passed: false, repeated: false, ...over });
 
 function add(press: Press): void {
-  presses = [...presses, press].slice(-KEPT);
+  presses = [...presses, press];
 }
 
 function drop(press: Press | undefined): void {
   presses = presses.filter((p) => p !== press);
 }
 
+/** The press of this pointer that is down now. An older one with the same id was let go of, and waits for its click. */
+const downNow = (event: PointerEvent): Press | undefined => presses.find((p) => p.pointer === event.pointerId && !p.released);
+
 function onPointerDown(event: PointerEvent): void {
-  drop(presses.find((p) => p.pointer === event.pointerId));
-  add(newPress(event, { pointer: event.pointerId, primary: event.isPrimary }));
+  // A pointer goes down once, and the first of its kind goes down when no other is: a press whose release the page
+  // did not see is over. It stays, for its click may still come.
+  for (const press of presses) {
+    if (press.pointer === event.pointerId || (event.isPrimary && press.kind === event.pointerType)) press.released = true;
+  }
+  add(newPress(event, { pointer: event.pointerId, kind: event.pointerType, primary: event.isPrimary }));
 }
 
 function onPointerUp(event: PointerEvent): void {
-  const press = presses.find((p) => p.pointer === event.pointerId);
+  const press = downNow(event);
   if (press === undefined) return;
   press.released = true;
-  // Let go outside the panel it began on: no click comes. A panel that left the page says nothing about it.
   // SAFETY: a pointer event on the window's capture path is dispatched on a node, or on the window itself.
-  if (press.box?.isConnected === true && !press.box.contains(event.target === window ? null : (event.target as Node))) drop(press);
+  const target = event.target === window ? null : (event.target as Node);
+  // A button that is off (a send is in flight) makes no click.
+  if (target instanceof Element && target.closest(":disabled") !== null) press.passed = true;
+  // Let go outside the panel it began on: no click comes. A panel that left the page says nothing about it.
+  if (press.box?.isConnected === true && !press.box.contains(target)) drop(press);
 }
 
 function onTouchStart(event: TouchEvent): void {
@@ -105,7 +125,7 @@ function onTouchStart(event: TouchEvent): void {
 }
 
 /** The presses of these fingers that no pointer event tells about. */
-const touchOnly = (event: TouchEvent): Press[] => [...event.changedTouches].flatMap((touch) => presses.filter((p) => p.pointer === null && p.touch === touch.identifier));
+const touchOnly = (event: TouchEvent): Press[] => [...event.changedTouches].flatMap((touch) => presses.filter((p) => p.pointer === null && p.touch === touch.identifier && !p.released));
 
 function onKeyDown(event: KeyboardEvent): void {
   if (!PRESS_KEYS.has(event.key)) return;
@@ -134,18 +154,21 @@ function onClick(event: globalThis.MouseEvent): void {
   if (event.detail === 0) {
     // A key pressed once outside every guarded panel is a page's own shortcut that clicks a button by script: that
     // click began here. A key that repeats walked onto the card, and its press began elsewhere.
-    clicked = keyNow !== null && (keyNow.holds !== null || keyNow.repeated) ? keyNow : null;
+    clicked = keyNow !== null && (keyNow.holds !== null || keyNow.repeated) ? [keyNow] : [];
     keyNow = null;
     return;
   }
   // A click is a PointerEvent in today's browsers and a MouseEvent, with no pointer id, in older ones.
-  clicked =
-    ("pointerId" in event ? presses.find((p) => p.pointer === event.pointerId) : undefined) ??
-    presses.findLast((p) => p.released && p.primary) ??
-    presses.findLast((p) => p.released) ??
-    presses.at(-1) ??
-    null;
-  drop(clicked ?? undefined);
+  const named = "pointerId" in event ? presses.filter((p) => p.pointer === event.pointerId) : [];
+  const from = named.length > 0 ? named : presses;
+  const own = from.findLast((p) => p.released && p.primary) ?? from.findLast((p) => p.released) ?? from.at(-1);
+  drop(own);
+  clicked = own === undefined ? [] : [own, ...presses.filter((p) => p.holds !== null && !p.passed)];
+  // A touch with no pointer events may end unseen, on a card that left the page: it is passed as if it had ended.
+  const passed = presses.filter((p) => p.released || p.pointer === null);
+  const down = presses.filter((p) => !passed.includes(p));
+  for (const press of passed) press.passed = true;
+  presses = [...passed.slice(-KEPT), ...down];
 }
 
 if (hasWindow()) {
@@ -153,7 +176,7 @@ if (hasWindow()) {
   window.addEventListener("pointerdown", onPointerDown, options);
   window.addEventListener("pointerup", onPointerUp, options);
   // The browser took the touch for a scroll: no click comes.
-  window.addEventListener("pointercancel", (event) => drop(presses.find((p) => p.pointer === event.pointerId)), options);
+  window.addEventListener("pointercancel", (event) => drop(downNow(event)), options);
   window.addEventListener("touchstart", onTouchStart, options);
   window.addEventListener("touchend", (event) => touchOnly(event).forEach((p) => (p.released = true)), options);
   window.addEventListener("touchcancel", (event) => touchOnly(event).forEach(drop), options);
@@ -185,9 +208,10 @@ export function usePressGuard<D>(guard: PressGuard<D> | undefined) {
     onTouchStartCapture: begin,
     onKeyDownCapture: begin,
     onClickCapture(event: MouseEvent) {
-      if (guard === undefined || clicked === null) return;
+      if (guard === undefined) return;
       // SAFETY: a click React hands to this panel was dispatched on an element inside it.
-      if (clicked.holds?.(guard, event.target as Element) === true) return;
+      const control = event.target as Element;
+      if (clicked.every((press) => press.holds?.(guard, control) === true)) return;
       event.preventDefault();
       event.stopPropagation();
     },

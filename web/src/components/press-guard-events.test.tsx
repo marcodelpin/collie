@@ -206,3 +206,83 @@ describe("a press that began before the card was there", () => {
     expect(onAction).not.toHaveBeenCalled();
   });
 });
+
+describe("a pointer's click passes only when no other unclicked press on a card stands against it (F32, F33)", () => {
+  it("A let go, the same pointer id down again on B, and only then A's click: nothing; B's own click is not lost for good", () => {
+    const { onAction, redraw } = cardA();
+    fireEvent.pointerDown(row(0), finger(1));
+    fireEvent.pointerUp(row(0), finger(1));
+    redraw();
+    fireEvent.pointerDown(row(0), finger(1));
+    pointerClick(row(0), 1);
+    expect(onAction).not.toHaveBeenCalled();
+    fireEvent.pointerUp(row(0), finger(1));
+    pointerClick(row(0), 1);
+    expect(onAction).toHaveBeenCalledTimes(1);
+  });
+
+  it("eight more fingers down on B do not make the page forget the one held on A", () => {
+    const { onAction, redraw } = cardA();
+    fireEvent.pointerDown(row(0), finger(1));
+    redraw();
+    for (let id = 2; id <= 9; id++) fireEvent.pointerDown(row(0), finger(id, false));
+    fireEvent.pointerUp(row(0), finger(1));
+    pointerClick(row(0), 1);
+    expect(onAction).not.toHaveBeenCalled();
+  });
+
+  it("a finger held on A, a middle mouse button pressed and let go on B, then the finger's click with no pointer id: nothing", () => {
+    const { onAction, redraw } = cardA();
+    fireEvent.pointerDown(row(0), finger(7));
+    redraw();
+    fireEvent.pointerDown(row(0), { ...MOUSE, button: 1 });
+    fireEvent.pointerUp(row(0), { ...MOUSE, button: 1 });
+    fireEvent.pointerUp(row(0), finger(7));
+    pointerClick(row(0));
+    expect(onAction).not.toHaveBeenCalled();
+  });
+
+  it.each([["with", true], ["without", false]])("a press on A that got no click costs one tap on B and no more, %s a pointer id", (_name, named) => {
+    const { onAction, redraw } = cardA();
+    fireEvent.pointerDown(row(0), finger(3));
+    fireEvent.pointerUp(row(0), finger(3));
+    redraw();
+    for (const id of [4, 5]) {
+      fireEvent.pointerDown(row(0), finger(id));
+      fireEvent.pointerUp(row(0), finger(id));
+      pointerClick(row(0), named ? id : undefined);
+    }
+    expect(onAction).toHaveBeenCalledTimes(1);
+  });
+
+  it("a tap on a button that is off while A's send runs makes no click, and costs the first tap on B nothing", async () => {
+    const onAction = vi.fn();
+    const { rerender } = render(<WizardBlock wizard={A} onAction={onAction} disabled />);
+    await userEvent.click(row(0));
+    act(() => rerender(<WizardBlock wizard={B} onAction={onAction} />));
+    await userEvent.click(row(0));
+    expect(onAction).toHaveBeenCalledTimes(1);
+  });
+
+  it("a finger whose release the page never saw is over when the next first finger goes down", () => {
+    const { onAction, redraw } = cardA();
+    fireEvent.pointerDown(row(0), finger(3));
+    redraw();
+    for (const id of [4, 5]) {
+      fireEvent.pointerDown(row(0), finger(id));
+      fireEvent.pointerUp(row(0), finger(id));
+      pointerClick(row(0), id);
+    }
+    expect(onAction).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([["with", 6], ["without", undefined]])("control: an ordinary tap over a redraw fires once, %s a pointer id", (_name, id) => {
+    const { onAction, again } = cardA();
+    fireEvent.pointerDown(row(0), finger(6));
+    again();
+    fireEvent.pointerUp(row(0), finger(6));
+    again();
+    pointerClick(row(0), id);
+    expect(onAction).toHaveBeenCalledTimes(1);
+  });
+});
