@@ -504,16 +504,12 @@ export function screenCardMayAnswer(ask: Ask, note: HoldNote | undefined): boole
   return note !== undefined && note.state === "held" && note.adopted && note.askId === ask.id;
 }
 
-/** The part of a hold note a press on a screen card compares. */
-export type HeldRequest = Pick<HoldNote, "askId" | "adopted">;
-
 /**
- * Whether a press on a screen card that began under `pressed` still answers the same request under `now`. Two
- * requests can ask the same words (one command run twice), and a tap on an adopted card is posted to its request, so
- * the request's id counts. A hold that takes the dialog on screen as its own in the instant of the press keeps the
- * tap: the dialog was there, and its request had this id or none yet.
+ * Whether a press on a screen card that began over the ask `pressed` still answers the same request under the ask
+ * `now` (their ids). Two requests can ask the same words (one command run twice), and the tap is posted to the ask
+ * the pane carries at the click, so the id counts, whichever channel it came by. An ask that got its id in the
+ * instant of the press keeps the tap: the dialog was there.
  */
-export function sameHeldRequest(pressed: HeldRequest | undefined, now: HeldRequest | undefined): boolean {
-  if (pressed?.adopted !== true && now?.adopted !== true) return true;
-  return pressed === undefined || pressed.askId === now?.askId;
+export function sameAskId(pressed: string | undefined, now: string | undefined): boolean {
+  return pressed === undefined || pressed === now;
 }

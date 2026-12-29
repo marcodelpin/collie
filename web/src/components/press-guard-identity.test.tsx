@@ -255,11 +255,18 @@ describe("a menu: what the highlight means to each control (F20, F21)", () => {
 
   it("F12 on a menu card: its commit key held on request A does not answer request B", async () => {
     const onAction = vi.fn();
-    const held = (askId: string) => <MenuBlock menu={first!.menu} lines={first!.lines} onAction={onAction} held={{ askId, adopted: true }} />;
+    const held = (askId: string) => <MenuBlock menu={first!.menu} lines={first!.lines} onAction={onAction} askId={askId} />;
     await pressAcross(held("ask-a"), held("ask-b"), () => button("Set as default"));
     expect(onAction).not.toHaveBeenCalled();
     cleanup();
     await pressAcross(held("ask-a"), held("ask-a"), () => button("Set as default"));
+    expect(onAction).toHaveBeenCalledTimes(1);
+  });
+
+  it("control: an arrow is not posted to the ask, so the new id its last move gave the menu keeps the next one", async () => {
+    const onAction = vi.fn();
+    const at = (card: Card<"menu">, askId: string) => <MenuBlock menu={card.menu} lines={card.lines} onAction={onAction} askId={askId} />;
+    await pressAcross(at(first!, "ask-a"), at(moved!, "ask-b"), () => button("Move down"));
     expect(onAction).toHaveBeenCalledTimes(1);
   });
 
@@ -360,4 +367,3 @@ describe("Not now on a trick's card (the last plain button)", () => {
     }
   });
 });
-

@@ -3802,7 +3802,7 @@ export function AgentChat({
             <CardDock
               ref={cardDockRef}
               blocks={blocks}
-              held={agent?.hold?.state === "held" ? agent.hold : undefined}
+              askId={paneAsk?.id}
               onPromptAction={handlePromptAction}
               onWizardAction={handleWizardAction}
               onWizardAnswer={handleWizardAnswer}
