@@ -6,6 +6,7 @@ import type { StyledLine } from "@/lib/blocks";
 import { RawMirror } from "@/components/raw-mirror";
 import { t } from "@/lib/i18n";
 import { useLocale } from "@/hooks/use-locale";
+import { useAnswerFocus } from "@/hooks/use-kept-focus";
 import { usePressGuard, type PressGuard } from "@/hooks/use-press-guard";
 import { cn } from "@/lib/utils";
 
@@ -100,7 +101,8 @@ const ghostControl =
  *
  * A card that answers a dialog hands over its `guard`: the dialog it draws and what the same dialog is. The
  * panel then drops a tap that began on another dialog, for every control inside it, its own Terminal control
- * included (hooks/use-press-guard.ts). So no control is keyed by its dialog.
+ * included (hooks/use-press-guard.ts). So no control is keyed by its dialog, and a button that keeps the focus over
+ * to another dialog gives it up (hooks/use-kept-focus.ts).
  */
 export function PromptPanel<D>({
   ariaLabel,
@@ -139,6 +141,8 @@ export function PromptPanel<D>({
 }) {
   useLocale();
   const pressHandlers = usePressGuard(guard);
+  const panelRef = useRef<HTMLDivElement>(null);
+  useAnswerFocus(panelRef, guard);
   const [showRaw, setShowRaw] = useState(false);
   const terminalControlRef = useRef<HTMLButtonElement>(null);
   const backControlRef = useRef<HTMLButtonElement>(null);
@@ -166,6 +170,7 @@ export function PromptPanel<D>({
 
   return (
     <div
+      ref={panelRef}
       {...pressHandlers}
       role="group"
       aria-label={ariaLabel}

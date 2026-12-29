@@ -101,4 +101,35 @@ describe("the keyboard keeps its place (F7)", () => {
     await new Promise((settle) => setTimeout(settle, 5));
     expect(document.body).toHaveFocus();
   });
+
+  it("F30: two Enters over two single-choice questions answer the first only", async () => {
+    const user = userEvent.setup();
+    const wizard = vi.fn();
+    const answer = (): HTMLElement => screen.getAllByRole("button").find((b) => b.textContent?.startsWith("1"))!;
+    const { rerender } = render(dock(Q1, wizard));
+    act(() => answer().focus());
+    await user.keyboard("{Enter}");
+    expect(wizard).toHaveBeenCalledTimes(1);
+    act(() => rerender(dock(Q2, wizard)));
+    await user.keyboard("{Enter}");
+    expect(wizard).toHaveBeenCalledTimes(1);
+  });
+
+  it("control: a redraw of the same question keeps the focus on the answer", () => {
+    const answer = (): HTMLElement => screen.getAllByRole("button").find((b) => b.textContent?.startsWith("1"))!;
+    const { rerender } = render(dock(Q1, vi.fn()));
+    act(() => answer().focus());
+    act(() => rerender(dock(Q1, vi.fn())));
+    expect(answer()).toHaveFocus();
+  });
+
+  it("control: a tick set with the keyboard keeps the focus on its own row", () => {
+    const { rerender } = render(dock(Q3, vi.fn()));
+    const boxes = blocksOf(Q3).find((b) => b.kind === "multi-select");
+    if (boxes?.kind !== "multi-select" || boxes.multi.phase !== "checkbox") throw new Error("the fixture is no pick-many question");
+    act(() => screen.getAllByRole("checkbox")[0]!.focus());
+    const ticked: Block = { ...boxes, multi: { ...boxes.multi, options: boxes.multi.options.with(0, { ...boxes.multi.options[0]!, checked: !boxes.multi.options[0]!.checked }) } };
+    act(() => rerender(<CardDock blocks={[ticked]} onWizardAction={vi.fn()} onMultiSelectAction={vi.fn()} />));
+    expect(screen.getAllByRole("checkbox")[0]).toHaveFocus();
+  });
 });
