@@ -6,14 +6,16 @@
 // are written against these types alone, never against a harness's internals.
 //
 // Types + the pure IDENTITY COMPARATOR, no detection and no harness conventions. Claude's reference
-// detector is harness/claude/prompt-select.ts. This module imports nothing at runtime, so
-// `lib/blocks.ts` can re-export it without a cycle. Its two imports are TYPES: a styled segment from
+// detector is harness/claude/prompt-select.ts. This module imports one leaf at runtime, the matcher
+// of the self-answer countdown (harness/claude/countdown.ts, which imports nothing), so `lib/blocks.ts`
+// can re-export it without a cycle. Its two other imports are TYPES: a styled segment from
 // `lib/ansi.ts` and a column range from `lib/column-range.ts`, leaves that import neither blocks.ts
 // nor harness/, so not even a type-level cycle exists: {@link PromptSubjectLine} spells a
 // StyledLine's shape over the first instead of importing StyledLine from blocks.ts.
 
 import type { AnsiSegment } from "../ansi";
 import type { ColumnRange } from "../column-range";
+import { ownCountdown, STEADY_CLOCK } from "./claude/countdown";
 
 /**
  * One row of a dialog's SUBJECT ({@link PromptModel.subject}), styles kept. Structurally a
@@ -380,7 +382,7 @@ const RUNNING_BRACKET = /(…|\.\.\.)(\s*)\(([^()]*)\)/gu;
  * character, a digit included ("kill 1234" against "kill 5678"), still differs. A row that changes
  * its words, or gains or loses a spinner lead, still differs too. The bridge's own unframed compares
  * hold the same kinds of row still (bridge/surface/protocol.ts `steadyRow`); this module imports
- * nothing at runtime, so the rule is spelled here.
+ * nothing from there, so the rule is spelled here.
  */
 function tickSteadyRow(row: string): string {
   if (SPINNER_LEAD.test(row)) return row.replace(SPINNER_LEAD, "$1*").replace(/\d+/gu, "0");
@@ -411,9 +413,13 @@ export function promptsReadSame(a: PromptModel, b: PromptModel): boolean {
 }
 
 /** The subject's words. Its rows may stand UNDER the row the question was read from (Codex's `Hooks need review`, its count
- *  of hooks below), where {@link rowsAboveQuestion} does not reach. */
+ *  of hooks below), where {@link rowsAboveQuestion} does not reach. The dialog's own self-answer countdown, the last
+ *  thing in the subject, is held still as the grammar holds it in `askRegion`. */
 function subjectText(m: PromptModel): string {
-  return tickSteadySignature((m.subject ?? []).map((line) => line.segments.map((s) => s.text).join("").trimEnd()).join("\n"));
+  const rows = (m.subject ?? []).map((line) => line.segments.map((s) => s.text).join("").trimEnd());
+  const text = rows.join("\n");
+  const clock = ownCountdown(rows, rows.length);
+  return tickSteadySignature(clock === null ? text : text.slice(0, clock.index) + STEADY_CLOCK + text.slice(clock.index + clock.length));
 }
 
 /** A description with a relative age held still: a session picker counts `44 seconds ago` up as it waits, from `now`.
@@ -546,7 +552,7 @@ export function identityDiff(a: PromptModel, b: PromptModel): string | null {
 }
 
 /** Two optional column ranges: absent equals only absent. Spelled here, not imported from
- *  `lib/column-range.ts`, so this module keeps importing nothing at runtime. */
+ *  `lib/column-range.ts`, which this module takes as a type only. */
 function sameBindColumns(a: ColumnRange | undefined, b: ColumnRange | undefined): boolean {
   if (a === undefined || b === undefined) return a === b;
   return a.start === b.start && a.end === b.end;

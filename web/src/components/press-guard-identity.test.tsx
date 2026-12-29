@@ -367,3 +367,21 @@ describe("Not now on a trick's card (the last plain button)", () => {
     }
   });
 });
+
+describe("the self-answer countdown of an unattended permission (F28)", () => {
+  /** A background agent's permission with the countdown where Claude Code draws it, the last thing above the question. */
+  const waiting = (clock: string): string => {
+    const rows = pane("claude--v2303-permission-bash-bg-agent-rm--w160").split("\n");
+    const at = rows.findIndex((r) => r.includes("Dangerous rm operation"));
+    if (at < 0) throw new Error("the fixture lost its warning row");
+    return rows.toSpliced(at + 1, 0, ` \u2502 \u26a0 Claude Code will automatically block this request in ${clock}, to avoid holding up an unattended session`).join("\n");
+  };
+
+  it("1:20 to 1:19 keeps the tap", async () => {
+    expect(await promptAcross(waiting("1:20"), waiting("1:19"), /^Yes/)).toBe(1);
+  });
+
+  it("control: a changed command under the same tick is another request", async () => {
+    expect(await promptAcross(waiting("1:20"), swap(waiting("1:19"), "level.py", "other.py"), /^Yes/)).toBe(0);
+  });
+});
