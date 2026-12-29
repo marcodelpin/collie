@@ -367,13 +367,32 @@ export function multiSelectIdentity(a: MultiSelectModel, b: MultiSelectModel): b
   return false;
 }
 
+/** What a held control of a checkbox question acts on, beyond the question itself. */
+export type MultiSelectHeld =
+  /** One row's tick: the option with this digit, or the answer field. */
+  | { acts: "row"; n: number }
+  /** Everything ticked: the advance row. */
+  | { acts: "answers" }
+  /** Neither: a step arrow, the escape, the editor's own buttons. */
+  | { acts: "question" };
+
+/** Whether what the held control acts on reads the same. A tick is an XOR to a row, so the row's own state counts for it;
+ *  another row's never does, for the person's own tap before this one draws it. The advance sends a typed answer
+ *  that is ticked, so its words and its tick count there, also while someone types into it. */
+function sameHeld(a: MultiSelectCheckbox, b: MultiSelectCheckbox, held: MultiSelectHeld): boolean {
+  if (held.acts === "question") return true;
+  if (held.acts === "answers") return a.field?.checked === b.field?.checked && (a.field?.checked !== true || a.field.text === b.field?.text);
+  const checked = (m: MultiSelectCheckbox): boolean | undefined => (m.field?.n === held.n ? m.field : m.options.find((o) => o.n === held.n))?.checked;
+  return checked(a) === checked(b);
+}
+
 /**
  * Whether two derivations read the same to the person looking at the card, for a press that began on `a` and
  * ends on `b` (hooks/use-press-guard.ts): every label and description, the open tab, the typed row's words and
- * the review's answers. A tick is not in it, nor the mark a tick puts on the open tab: the person's own tap
- * before this one draws both.
+ * the review's answers. A tick is in it only for the control that acts on it ({@link sameHeld}); the mark a tick
+ * puts on the open tab never is.
  */
-export function multiSelectsReadSame(a: MultiSelectModel, b: MultiSelectModel): boolean {
+export function multiSelectsReadSame(a: MultiSelectModel, b: MultiSelectModel, held: MultiSelectHeld = { acts: "question" }): boolean {
   if (a.phase !== b.phase || a.signature !== b.signature) return false;
   if (a.phase === "checkbox" && b.phase === "checkbox") {
     return (
@@ -382,7 +401,8 @@ export function multiSelectsReadSame(a: MultiSelectModel, b: MultiSelectModel): 
       a.options.every((o, i) => o.description === b.options[i]!.description) &&
       a.escape?.label === b.escape?.label &&
       a.field?.n === b.field?.n &&
-      sameTypedText(a.field, b.field)
+      sameTypedText(a.field, b.field) &&
+      sameHeld(a, b, held)
     );
   }
   if (a.phase === "review" && b.phase === "review") return a.incomplete === b.incomplete && sameReview(a, b);

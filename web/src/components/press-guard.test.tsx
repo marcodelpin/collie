@@ -238,8 +238,8 @@ describe("a redraw of the same dialog keeps the button, its focus and the tap", 
     expect(onAction.mock.calls).toEqual([[["Right"]], [["Right"]]]);
   });
 
-  it("a tick redrawn and a field still being typed keep a tap on a pick-many question", async () => {
-    const ticked = { ...many, steps: many.steps!.map((s) => ({ label: s.label, current: s.current, answered: s.current ? !s.answered : s.answered })), options: many.options.map((o) => ({ n: o.n, label: o.label, description: o.description, checked: !o.checked })) };
+  it("another row's tick redrawn and a field still being typed keep a tap on a pick-many question", async () => {
+    const ticked = { ...many, steps: many.steps!.map((s) => ({ label: s.label, current: s.current, answered: s.current ? !s.answered : s.answered })), options: many.options.map((o, i) => ({ n: o.n, label: o.label, description: o.description, checked: i === 0 ? o.checked : !o.checked })) };
     const typing = (text: string) => ({ ...many, pointer: "field" as const, field: { ...manyField, text, focused: true, pointer: "on" as const } });
     for (const [a, b] of [[many, ticked], [typing("ki"), typing("kiw")]] as const) {
       const onAction = vi.fn();

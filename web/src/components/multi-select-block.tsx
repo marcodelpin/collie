@@ -8,7 +8,7 @@ import { AnswerFieldSurface, answerFieldCopy, stepOf, useAnswerEditor } from "@/
 import { AnswerList } from "@/components/answer-list";
 import { KeyBadge, optionSurface, PromptPanel, QuestionHeading } from "@/components/option-button";
 import { WizardStepper } from "@/components/wizard-stepper";
-import { multiSelectsReadSame } from "@/lib/harness/multi-select-model";
+import { multiSelectsReadSame, type MultiSelectHeld } from "@/lib/harness/multi-select-model";
 import { WIZARD_BACK_KEYS, WIZARD_NEXT_KEYS } from "@/lib/harness/wizard-model";
 import { t } from "@/lib/i18n";
 import { useLive } from "@/lib/liveness";
@@ -47,6 +47,16 @@ export interface MultiSelectBlockProps {
   /** The parent drew this screen from the on-device cache (M46 spec 10): the answer Send stays locked. */
   stale?: boolean;
 }
+
+/** The row a control ticks, by its digit, and the row that sends every tick: what `multiSelectsReadSame` asks of a held control. */
+const TICKS_ATTR = "data-ticks-row";
+const ADVANCE_SLOT = "multi-advance";
+function heldOf(control: Element): MultiSelectHeld {
+  const row = control.closest(`[${TICKS_ATTR}]`)?.getAttribute(TICKS_ATTR);
+  if (row !== null && row !== undefined) return { acts: "row", n: Number(row) };
+  return control.closest(`[data-slot="${ADVANCE_SLOT}"]`) === null ? { acts: "question" } : { acts: "answers" };
+}
+const sameMulti = (pressed: MultiSelectModel, now: MultiSelectModel, control: Element): boolean => multiSelectsReadSame(pressed, now, heldOf(control));
 
 // Native, tappable rendering of Claude's multiSelect AskUserQuestion. The terminal is the single
 // source of truth for the checkbox state — a digit is an XOR (a double-fire would invert it), so
@@ -168,6 +178,7 @@ function CheckboxRow({
       type="button"
       role="checkbox"
       aria-checked={checked}
+      {...{ [TICKS_ATTR]: n }}
       disabled={disabled}
       onClick={onToggle}
       className={optionSurface(tone)}
@@ -211,7 +222,7 @@ function CheckboxPhase({
 }) {
   const field = multi.field;
   return (
-    <PromptPanel ariaLabel={multi.question} raw={lines} guard={{ dialog: multi, same: multiSelectsReadSame }}>
+    <PromptPanel ariaLabel={multi.question} raw={lines} guard={{ dialog: multi, same: sameMulti }}>
       {multi.steps && (
         <WizardStepper
           steps={multi.steps}
@@ -256,6 +267,7 @@ function CheckboxPhase({
           closed-loop macro that walks the pointer onto it and verifies before pressing Enter. */}
       <button
         type="button"
+        data-slot={ADVANCE_SLOT}
         disabled={locked}
         // The name is on the ATTRIBUTE, not just the text: this same button element is renamed
         // "Next" → "Submit" underneath a user who may already have it focused, and a plain
@@ -302,7 +314,7 @@ function ReviewPhase({
 }) {
   useLocale();
   return (
-    <PromptPanel ariaLabel={t("dialog.readySubmit")} raw={lines} guard={{ dialog: multi, same: multiSelectsReadSame }}>
+    <PromptPanel ariaLabel={t("dialog.readySubmit")} raw={lines} guard={{ dialog: multi, same: sameMulti }}>
       <QuestionHeading>{t("dialog.readySubmit")}</QuestionHeading>
       {multi.answers ? <AnswerList answers={multi.answers} /> : null}
       {multi.incomplete ? (
