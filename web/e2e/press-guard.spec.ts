@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { fixtureSnapshot } from "@/test/handlers";
 
-import { installApiStub, installPaneWorld, paneCapture, pinLocale } from "./fixtures/api";
+import { installApiStub, installPaneWorld, paneCapture, pinLocale, type PaneStep } from "./fixtures/api";
 import { keepPhoneLayout } from "./fixtures/layout";
 
 // A TAP COUNTS FOR THE DIALOG IT BEGAN ON, WITH A REAL FINGER (collie-81h). The unit layer spells the events out
@@ -12,7 +12,8 @@ import { keepPhoneLayout } from "./fixtures/layout";
 //
 // The finger must lift before the browser reads a long press (500 ms), and a long press makes no click. So no case
 // waits for a poll with the finger down: the next read of the pane is held back in the stub first, and let go once the
-// finger is on the glass. The click itself is counted, so a touch that made none fails the case instead of passing it.
+// finger is on the glass. The click itself is counted, and the button it landed on is named, so a touch that made none,
+// or one that hit something else, fails the case instead of passing it.
 
 test.use({ serviceWorkers: "block" });
 
@@ -45,15 +46,24 @@ test.beforeEach(async ({ page }, testInfo) => {
   await installApiStub(page);
 });
 
-/** The pane on question A. A press of the first answer there brings the next question. */
-async function openQuestion(page: Page) {
+/** The keys the first answer sends, and what they do to question A: it goes on to the next one. */
+const FIRST = ["1"];
+const GOES_ON: readonly PaneStep[] = [
+  { on: "a", keys: FIRST, to: "next" },
+  { on: "again", keys: FIRST, to: "next" },
+];
+/** An answer of the next question, by which a case knows that one is drawn. */
+const NEXT_ANSWER = /Every night at three/u;
+
+/** The pane on question A. `script` is what the terminal does with the keys it gets. */
+async function openQuestion(page: Page, script: readonly PaneStep[] = GOES_ON) {
   const world = await installPaneWorld(page, {
     paneId: PANE_ID,
     snapshot: fixtureSnapshot,
     chat: { paneId: PANE_ID, available: false, reason: "no-log" },
     screens: SCREENS,
     start: "a",
-    script: [{ on: "a", keys: ["1"], to: "next" }],
+    script,
   });
   /** Everything the app sends that can answer a dialog. */
   const writes: string[] = [];
@@ -83,6 +93,9 @@ async function openQuestion(page: Page) {
   return {
     answer,
     writes,
+    /** The keys of every key press the app sent, in order. */
+    keys: () => world.sent.map((body) => body.keys),
+    show: world.show,
     /** Hold the next read of the pane back. The function returned shows `name` and lets the read go. */
     holdRead: async () => {
       let open: (() => void) | undefined;
@@ -105,15 +118,25 @@ async function openQuestion(page: Page) {
   };
 }
 
-/** Touch the first answer, draw `name` under the finger, let go once `words` stand in `box`. */
-async function touchAcross(page: Page, name: keyof typeof SCREENS, box: string, words: string) {
+/** Touch the first answer, draw `name` under the finger, let go once `words` stand in `box`. The one click this makes
+ *  must land on the card's button that reads `landed`. */
+async function touchAcross(page: Page, name: keyof typeof SCREENS, box: string, words: string, landed: RegExp) {
   const world = await openQuestion(page);
   const at = await world.answer.boundingBox();
   if (at === null) throw new Error("the first answer has no box");
-  await page.evaluate(() => {
-    document.documentElement.dataset.clicks = "0";
-    window.addEventListener("click", () => (document.documentElement.dataset.clicks = String(Number(document.documentElement.dataset.clicks) + 1)), true);
-  });
+  await page.evaluate((dock) => {
+    const { dataset } = document.documentElement;
+    dataset.clicks = "0";
+    window.addEventListener(
+      "click",
+      (event) => {
+        dataset.clicks = String(Number(dataset.clicks) + 1);
+        const button = event.target instanceof Element ? event.target.closest(`${dock} button`) : null;
+        dataset.clicked = button?.textContent ?? "no button of the card";
+      },
+      true,
+    );
+  }, DOCK);
   const cdp = await page.context().newCDPSession(page);
   const point = { x: Math.round(at.x + at.width / 2), y: Math.round(at.y + at.height / 2), id: 1, radiusX: 4, radiusY: 4, force: 1 };
 
@@ -134,16 +157,21 @@ async function touchAcross(page: Page, name: keyof typeof SCREENS, box: string, 
   );
   await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   await expect(page.locator("html")).toHaveAttribute("data-clicks", "1");
+  await expect(page.locator("html")).toHaveAttribute("data-clicked", landed);
   await world.settle();
-  return world.writes;
+  return world;
 }
 
 test("a finger down on question A and lifted on question B answers nothing", async ({ page }) => {
-  expect(await touchAcross(page, "b", DOCK, "Staging wiped")).toEqual([]);
+  const { writes } = await touchAcross(page, "b", DOCK, "Staging wiped", /Staging wiped/u);
+  expect(writes).toEqual([]);
 });
 
 test("a finger down on a question that is only drawn again answers it once", async ({ page }) => {
-  expect(await touchAcross(page, "again", "body", "Redrawn AskUserQuestion")).toEqual([`${PANE}/keys`]);
+  const { writes, keys } = await touchAcross(page, "again", "body", "Redrawn AskUserQuestion", /Staging first/u);
+  expect(writes).toEqual([`${PANE}/keys`]);
+  expect(keys()).toEqual([FIRST]);
+  await expect(page.locator(DOCK).getByRole("button", { name: NEXT_ANSWER })).toBeVisible();
 });
 
 test("Enter twice across a change of question answers the first one only", async ({ page }) => {
@@ -152,8 +180,39 @@ test("Enter twice across a change of question answers the first one only", async
   await page.keyboard.press("Enter");
   await expect.poll(() => writes).toEqual([`${PANE}/keys`]);
   // The next question is drawn and its answers are on again: the send is over.
-  await expect(page.locator(DOCK).getByRole("button", { name: /Every night at three/u })).toBeEnabled();
+  await expect(page.locator(DOCK).getByRole("button", { name: NEXT_ANSWER })).toBeEnabled();
   await page.keyboard.press("Enter");
   await settle();
   expect(writes).toEqual([`${PANE}/keys`]);
+});
+
+// Above, the send switches the answer off, and that alone takes the focus from it. Here the question changes under an
+// answer that has the focus and is never off: the terminal is slow, so the first Enter's key has not moved the
+// question yet when the person goes back to the answer.
+test("Enter twice, and the question changes while the answer stays on: one write", async ({ page }) => {
+  const { answer, writes, keys, show, settle } = await openQuestion(page, []);
+  await answer.focus();
+  await page.keyboard.press("Enter");
+  await expect.poll(() => writes).toEqual([`${PANE}/keys`]);
+  await expect(answer).toBeEnabled({ timeout: 15_000 });
+  await answer.focus();
+  await expect(answer).toBeFocused();
+
+  // The button itself, whatever it reads: the next question must be drawn on it, and it must not go off on the way.
+  const button = await answer.elementHandle();
+  if (button === null) throw new Error("the first answer left the page");
+  await button.evaluate((el) => {
+    const { dataset } = document.documentElement;
+    dataset.offs = "0";
+    new MutationObserver(() => (dataset.offs = String(Number(dataset.offs) + 1))).observe(el, { attributes: true, attributeFilter: ["disabled"] });
+  });
+  show("next");
+  await expect(page.locator(DOCK).getByRole("button", { name: NEXT_ANSWER })).toBeEnabled({ timeout: 15_000 });
+  expect(await button.evaluate((el) => el.isConnected && el.textContent)).toMatch(NEXT_ANSWER);
+  await expect(page.locator("html")).toHaveAttribute("data-offs", "0");
+
+  await page.keyboard.press("Enter");
+  await settle();
+  expect(writes).toEqual([`${PANE}/keys`]);
+  expect(keys()).toEqual([FIRST]);
 });
