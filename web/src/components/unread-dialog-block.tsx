@@ -9,6 +9,8 @@ import { CORE_KEYS, missingCore } from "@/lib/key-board";
 import { useKeyBoard } from "@/lib/key-board-store";
 import type { IconKey } from "@/components/icons/keys";
 import { lineText, type StyledLine, type UnreadDialogModel } from "@/lib/blocks";
+import { tickSteadySignature } from "@/lib/harness/prompt-model";
+import { unreadDialogSignature } from "@/lib/harness/unread-dialog-model";
 import { keyLabel } from "@/lib/key-queue";
 import { OptionGroupCaption, PromptPanel } from "@/components/option-button";
 import { RawMirror } from "@/components/raw-mirror";
@@ -101,6 +103,27 @@ const CORE_FACE: ReadonlyMap<string, IconKey> = new Map<string, IconKey>([
 // the screen's own rows print `esc dismiss`; otherwise it names the key, never a verb.
 const NAMES_A_DISMISS = /\besc\s+dismiss\b/i;
 
+/** What a press on this card began on: the card (its pane and its declared key), and the screen it showed. */
+interface PressedScreen {
+  identity: string;
+  lines: StyledLine[];
+}
+/** The screen's last rows as the race guard compares them, a ticking row held still. */
+const steadyRows = (lines: StyledLine[]): string => tickSteadySignature(unreadDialogSignature(lines.map(lineText)));
+/** The controls that send nothing to the pane: a moving screen never takes their tap. */
+const KEEPS_ANY_SCREEN = '[data-slot="unread-dialog-report"], [data-slot="unread-dialog-close"], [data-slot="card-view-toggle"]';
+/**
+ * A key, and the send past this screen, count only for the rows the person saw when the press began: the last rows of
+ * the screen, as the race guard compares them (`unreadDialogsEqual`), with a spinner and a running row's timer held
+ * still. Nothing here knows the dialog's question from its other rows, so any other row that moves in the instant of
+ * the press costs the tap; the arm below stands, and the next tap counts.
+ */
+function sameScreen(pressed: PressedScreen, now: PressedScreen, control: Element): boolean {
+  if (pressed.identity !== now.identity) return false;
+  if (control.closest(KEEPS_ANY_SCREEN) !== null) return true;
+  return steadyRows(pressed.lines) === steadyRows(now.lines);
+}
+
 export function UnreadDialogBlock({ cancel, lines, onAction, disabled, wrap, onReport, onShown, paneId, onPadKeys, onTypeAnyway, secret = false, caption: said, onClose }: UnreadDialogBlockProps) {
   useLocale();
   const [sending, setSending] = useState(false);
@@ -185,13 +208,15 @@ export function UnreadDialogBlock({ cancel, lines, onAction, disabled, wrap, onR
   return (
     // rawMode (ADR 0056 counsel fix): this card always shows the mirror by default (below), so
     // its control only puts the button away — never a swap from nothing.
-    <PromptPanel ariaLabel={caption} raw={lines} rawMode="declutter" wrap={wrap}>
+    <PromptPanel ariaLabel={caption} raw={lines} rawMode="declutter" wrap={wrap} guard={{ dialog: { identity, lines }, same: sameScreen }}>
       {onClose === undefined ? (
         <OptionGroupCaption>{caption}</OptionGroupCaption>
       ) : (
         <div className="flex items-center justify-between gap-2">
           <OptionGroupCaption>{caption}</OptionGroupCaption>
-          <DismissButton onDismiss={onClose} label={t("answerExit.closeAria")} />
+          <span data-slot="unread-dialog-close" className="contents">
+            <DismissButton onDismiss={onClose} label={t("answerExit.closeAria")} />
+          </span>
         </div>
       )}
 

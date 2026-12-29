@@ -196,6 +196,9 @@ export function approvalTone(decision: HillDecision, answer: HillAnswerState): A
 /** The panel's surface while the card waits: a uniform border and a low tint of the "needs you" hue. */
 const WAITING_SURFACE = "border-status-blocked/50 bg-status-blocked/8";
 
+/** A press begun on one card never answers the next: its Not now is a plain button, and a tap lands on what is under the finger. */
+const sameCard = (pressed: string, now: string): boolean => pressed === now;
+
 /** The key a card and its fold are kept under: another digest is another card. */
 function cardKey(decision: HillDecision): string {
   return `${decision.id}:${decision.group?.digest ?? singleCodeCard(decision)?.key ?? ""}`;
@@ -255,7 +258,7 @@ function ApprovalBody({ decision, answer, onSend, onLater, onReadCode, mediaSour
 
   return (
     <div data-slot="chat-approval" data-id={decision.id} data-ready={ready ? "" : undefined}>
-      <PromptPanel ariaLabel={t("hill.card.aria", { title: decision.title })} className={WAITING_SURFACE}>
+      <PromptPanel ariaLabel={t("hill.card.aria", { title: decision.title })} className={WAITING_SURFACE} guard={{ dialog: cardKey(decision), same: sameCard }}>
         <div className="flex flex-col gap-3 px-1.5 pt-1 pb-0.5">
           <OptionGroupCaption>{decision.from.label}</OptionGroupCaption>
           <div className="flex flex-col gap-1">
