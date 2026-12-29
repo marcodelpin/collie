@@ -26,6 +26,7 @@ import { InlineEditor, InlineEditorOffer } from "@/components/ui/inline-editor";
 import { hasResizeObserver } from "@/lib/env";
 import { useLive } from "@/lib/liveness";
 import type { Scope } from "@/lib/scope";
+import { sameHeldRequest, type HeldRequest } from "@/lib/surface/hold";
 import { useLocale } from "@/hooks/use-locale";
 import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -62,7 +63,17 @@ export interface PromptSelectBlockProps {
   /** The parent drew this screen from the on-device cache (M46 spec 10). Locks the card like a lost
    *  bridge does, whatever the liveness stamp says. */
   stale?: boolean;
+  /** The permission a hook holds on this pane, if any: once it is this card's (`adopted`), a tap answers that request. */
+  held?: HeldRequest;
 }
+
+/** What a press on this card began on: the dialog, and the request a tap would have answered. */
+interface PressedPrompt {
+  prompt: PromptModel;
+  held: HeldRequest | undefined;
+}
+
+const samePrompt = (pressed: PressedPrompt, now: PressedPrompt): boolean => sameHeldRequest(pressed.held, now.held) && promptsReadSame(pressed.prompt, now.prompt);
 
 // Family-aware caption at the top of the card — orients the reader ("the terminal is asking you
 // something"). The subject and the question follow it on the card itself.
@@ -337,7 +348,7 @@ function feedbackCopyFor(purpose: PromptFeedbackPurpose): FeedbackCopy {
 //
 // Only the empty, unfocused state offers the composer, whose Send drives digit → focus → type →
 // Enter and lands as DENY-with-feedback (the agent re-plans) — which is what the button says.
-export function PromptSelectBlock({ prompt, lines, onAction, disabled, paneId, scope, stale }: PromptSelectBlockProps) {
+export function PromptSelectBlock({ prompt, lines, onAction, disabled, paneId, scope, stale, held }: PromptSelectBlockProps) {
   useLocale();
   // M46 spec 11: read the dialog, never answer it from a screen the bridge has not just confirmed.
   // `useLive` is called unconditionally (hooks); an absent `paneId` simply never counts as offline.
@@ -383,7 +394,7 @@ export function PromptSelectBlock({ prompt, lines, onAction, disabled, paneId, s
   );
 
   return (
-    <PromptPanel ariaLabel={prompt.question} raw={lines} fit={promptCardFits(prompt)} guard={{ dialog: prompt, same: promptsReadSame }}>
+    <PromptPanel ariaLabel={prompt.question} raw={lines} fit={promptCardFits(prompt)} guard={{ dialog: { prompt, held }, same: samePrompt }}>
       <OptionGroupCaption>{prompt.caption ?? familyCaption(prompt.family)}</OptionGroupCaption>
       {prompt.subjectCut ? <SubjectCutNote /> : null}
       {subject.header ? <SubjectTitle header={subject.header} /> : null}

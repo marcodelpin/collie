@@ -10,10 +10,11 @@ import {
   MENU_RIGHT_KEYS,
   MENU_UP_KEYS,
 } from "@/lib/harness/menu-hints";
-import { menusReadSame } from "@/lib/harness/menu-model";
+import { menusReadSame, type MenuHeld } from "@/lib/harness/menu-model";
 import { OptionGroupCaption, PromptPanel } from "@/components/option-button";
 import { RawMirror } from "@/components/raw-mirror";
 import { t } from "@/lib/i18n";
+import { sameHeldRequest, type HeldRequest } from "@/lib/surface/hold";
 import { useLocale } from "@/hooks/use-locale";
 
 /** What a tap asks for: the keys to send, and whether it is a non-committal arrow (which takes the
@@ -36,12 +37,24 @@ export interface MenuBlockProps {
   onAction: (action: MenuBlockAction) => void | Promise<void>;
   /** Read-only device or a gone pane: everything renders (for context) but can't be pressed. */
   disabled?: boolean;
+  /** The permission a hook holds on this pane, if any: once it is this card's (`adopted`), a tap answers that request. */
+  held?: HeldRequest;
 }
 
-/** The rows of buttons that send arrows: a tap there may cross a moved highlight (`menusReadSame`). */
+/** What a press on this card began on: the menu, and the request a tap would have answered. */
+interface PressedMenu {
+  menu: MenuModel;
+  held: HeldRequest | undefined;
+}
+
+/** The rows of buttons that send arrows, and the way out: what each does with the highlighted row (`MenuHeld`). */
 const ARROWS_SLOT = "menu-arrows";
-const sameMenu = (pressed: MenuModel, now: MenuModel, control: Element): boolean =>
-  menusReadSame(pressed, now, control.closest(`[data-slot="${ARROWS_SLOT}"]`) !== null);
+const CANCEL_SLOT = "menu-cancel";
+function heldOf(control: Element): MenuHeld {
+  if (control.closest(`[data-slot="${ARROWS_SLOT}"]`) !== null) return "moves";
+  return control.closest(`[data-slot="${CANCEL_SLOT}"], [data-slot="card-view-toggle"]`) === null ? "takes" : "leaves";
+}
+const sameMenu = (pressed: PressedMenu, now: PressedMenu, control: Element): boolean => sameHeldRequest(pressed.held, now.held) && menusReadSame(pressed.menu, now.menu, heldOf(control));
 
 // Native, tappable rendering of a generic modal menu — the `/model` picker and its kin.
 //
@@ -66,7 +79,7 @@ const sameMenu = (pressed: MenuModel, now: MenuModel, control: Element): boolean
 // one card with digits is a notice above a live box (`liveBox`, ADR 0109): its digits are the keys
 // its own row prints as `<digit>: <label>` (letters, under a head the profile marks `letters`), never a
 // number read off a list row.
-export function MenuBlock({ menu, lines, onAction, disabled }: MenuBlockProps) {
+export function MenuBlock({ menu, lines, onAction, disabled, held }: MenuBlockProps) {
   useLocale();
   const [sending, setSending] = useState<string | null>(null);
   // A notice above a live box (`liveBox`) reads a digit only from a box that holds nothing else: with a
@@ -135,7 +148,7 @@ export function MenuBlock({ menu, lines, onAction, disabled }: MenuBlockProps) {
   return (
     // rawMode (ADR 0056 counsel fix): `mirrors` is exactly the branch below that still renders
     // the RawMirror in children, so the control there only puts the buttons away, never a swap.
-    <PromptPanel ariaLabel={menu.title} raw={lines} rawMode={mirrors ? "declutter" : "reveal"} wrap={wrap} guard={{ dialog: menu, same: sameMenu }}>
+    <PromptPanel ariaLabel={menu.title} raw={lines} rawMode={mirrors ? "declutter" : "reveal"} wrap={wrap} guard={{ dialog: { menu, held }, same: sameMenu }}>
       <OptionGroupCaption>{menu.title}</OptionGroupCaption>
 
       {/* The region, mirrored verbatim by default — ONLY for a card that reads just the footer. A
@@ -255,6 +268,7 @@ export function MenuBlock({ menu, lines, onAction, disabled }: MenuBlockProps) {
               <button
                 key={id}
                 type="button"
+                data-slot={CANCEL_SLOT}
                 disabled={locked}
                 onClick={() => press(id, { keys: action.keys, nav: false })}
                 className="font-content flex w-full items-center justify-center gap-2 rounded-lg border border-border px-3 py-1.5 text-xs text-muted-foreground transition-colors active:bg-muted disabled:opacity-60"

@@ -143,13 +143,47 @@ export function menusSameIdentity(a: MenuModel, b: MenuModel): boolean {
 }
 
 /**
- * Whether two derivations read the same to the person looking at the card, for a press that began on `a` and
- * ends on `b` (hooks/use-press-guard.ts). On this card the highlight counts, unlike on the others: its key
- * takes the highlighted row, so a highlight that moved is another answer. An `arrow` is the exception, for the
- * arrow before it moves the highlight: it takes {@link menusSameIdentity}, as its send does.
+ * What a held control of the card does with the highlighted row: `takes` it (a key that commits), `moves` it (an
+ * arrow), or leaves it alone (`leaves`: Cancel, and the card's own way to put its buttons away).
  */
-export function menusReadSame(a: MenuModel, b: MenuModel, arrow: boolean): boolean {
-  return menusSameIdentity(a, b) && (arrow || a.signature === b.signature);
+export type MenuHeld = "takes" | "moves" | "leaves";
+
+/** The column a menu draws its highlight and its scroll marks in, before a row's own words. */
+const HIGHLIGHT = /^(\s*)[\u276f\u203a>\u2191\u2193](?=\s)/u;
+/** A row of a numbered list. */
+const NUMBERED = /^\s*(\d+)\.\s+(\S.*)$/u;
+
+/** The region without its highlight: the numbered rows by their number, and every other row but the live value the
+ *  left and right arrows adjust. */
+function menuRows(menu: MenuModel) {
+  const list = new Map<string, string>();
+  const rest: string[] = [];
+  const { leftRight } = menu.nav;
+  for (const raw of menu.signature.split("\n")) {
+    const row = raw.replace(HIGHLIGHT, "$1 ").trimEnd();
+    const entry = NUMBERED.exec(row);
+    if (entry !== null) list.set(entry[1]!, entry[2]!);
+    else if (leftRight === undefined || !row.includes(leftRight.label)) rest.push(row);
+  }
+  return { list, rest: rest.join("\n") };
+}
+
+/**
+ * Whether two derivations read the same to the person looking at the card, for a press that began on `a` and
+ * ends on `b` (hooks/use-press-guard.ts). For a key that takes the highlighted row the whole region counts, the
+ * highlight too: moved, it is another answer. For the others the highlight does not count and the list does: a
+ * number that now stands before other words is another list. A long list scrolls under its highlight, so only the
+ * numbers on screen both times are compared. The rows that are no list count for Cancel, which refuses what they
+ * ask; not for an arrow, whose own move may redraw them (a line about the highlighted row). A list with no
+ * numbers cannot be told from such lines, so an arrow does not see it replaced.
+ */
+export function menusReadSame(a: MenuModel, b: MenuModel, held: MenuHeld): boolean {
+  if (!menusSameIdentity(a, b)) return false;
+  if (a.signature === b.signature) return true;
+  if (held === "takes") return false;
+  const [one, two] = [menuRows(a), menuRows(b)];
+  const sameList = [...one.list].every(([n, words]) => (two.list.get(n) ?? words) === words);
+  return sameList && (held === "moves" || one.rest === two.rest);
 }
 
 /** Two scales are the same when both are absent, or both list the same strings in the same order.

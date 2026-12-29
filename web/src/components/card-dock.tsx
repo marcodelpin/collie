@@ -15,6 +15,7 @@ import type {
 } from "@/lib/blocks";
 import type { MultiSelectIntent } from "@/lib/multi-select-action";
 import type { Scope } from "@/lib/scope";
+import type { HeldRequest } from "@/lib/surface/hold";
 import { PromptSelectBlock, promptCardFits, type PromptBlockAction } from "@/components/prompt-select-block";
 import { WizardBlock } from "@/components/wizard-block";
 import { PreviewSelectBlock, type PreviewBlockAction } from "@/components/preview-select-block";
@@ -108,6 +109,8 @@ export interface CardDockProps {
   scope?: Scope;
   /** The screen is drawn from the on-device cache (M46 spec 10): the prompt card stays locked. */
   stale?: boolean;
+  /** The permission a hook holds on the pane: a prompt or menu card's tap answers it once it is the card's own dialog. */
+  held?: HeldRequest;
   /** A sign-in card's address hosts from the agent's adapter (Change login, M101); see BoxTextBlock. */
   signInHosts?: readonly string[];
   /** The sign-in card's read of those hosts is still in flight; see BoxTextBlock. */
@@ -300,6 +303,7 @@ function liftedCard({
   paneId,
   scope,
   stale,
+  held,
   wrap,
   unreadFallback,
   onUnreadPadKeys,
@@ -358,6 +362,7 @@ function liftedCard({
         paneId={paneId}
         scope={scope}
         stale={stale}
+        held={held}
         onAction={(action) => onPromptAction?.(action, promptBlock.prompt) ?? false}
       />
     );
@@ -409,6 +414,7 @@ function liftedCard({
       <MenuBlock
         menu={menuBlock.menu}
         lines={menuBlock.lines}
+        held={held}
         disabled={promptDisabled || !onMenuAction}
         onAction={(action) => onMenuAction?.(action, menuBlock.menu)}
       />
