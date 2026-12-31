@@ -51,7 +51,13 @@ function tap(el: Element) {
 }
 
 const shipped = commandsFor("claude");
-const common = shipped.filter((c) => c.common).map((c) => c.command);
+/** A first screen with no used command: the common rows, then the others in order of name. */
+function screenOf(rows: readonly { command: string; common: boolean }[]): string[] {
+  const first = rows.filter((c) => c.common).map((c) => c.command);
+  const others = rows.filter((c) => !c.common).map((c) => c.command);
+  return [...first, ...others.toSorted((a, b) => a.localeCompare(b))];
+}
+const drawn = screenOf(shipped);
 const names = (rows: readonly ClaudeCommand[]) => rows.map((r) => r.command);
 /** What one tap on the row does; a dangerous one only arms. */
 function effectOf(command: string): string[] {
@@ -99,9 +105,9 @@ describe.each([1, 2, 3, 5, 10])("CommandPalette with %i used commands", { timeou
       before = now;
     }
 
-    if (fault === FAULT || ms === Infinity) expect(shown()).toEqual(common);
-    else if (ms > 600) expect(shown()).toEqual([...common, ...names(rows)]);
-    else expect(shown()).toEqual([...names(rows), ...common]);
+    if (fault === FAULT || ms === Infinity) expect(shown()).toEqual(drawn);
+    else if (ms > 600) expect(shown()).toEqual([...drawn, ...names(rows)]);
+    else expect(shown()).toEqual([...names(rows), ...drawn]);
   });
 });
 
@@ -115,7 +121,7 @@ describe("CommandPalette, the wait for the pane's list", () => {
     tap(skeleton);
     expect(calls).toEqual([]);
     await wait(20);
-    expect(shown()).toEqual(common);
+    expect(shown()).toEqual(drawn);
   });
 
   it("drops a tap that began before the rows were there and ends on one", async () => {
@@ -134,13 +140,13 @@ describe("CommandPalette, the wait for the pane's list", () => {
     answerAfter(1000, [{ command: "/compact", description: "", argHint: "", usedRank: 1 }, mine(1, 2)]);
     render(<CommandPalette open {...props} />);
     await wait(1100);
-    expect(shown()).toEqual([...common, "/mine-1"]);
+    expect(shown()).toEqual([...drawn, "/mine-1"]);
   });
 
   it.each([
     ["an agent with no loader", { agent: "hermes" }, []],
     ["the operator's own rows", { mine: [{ command: "/deploy", description: "Mine", takesArg: false, argHint: "" }] }, ["/deploy"]],
-    ["an agent whose use nobody counts", { agent: "codex" }, commandsFor("codex").filter((c) => c.common).map((c) => c.command)],
+    ["an agent whose use nobody counts", { agent: "codex" }, screenOf(commandsFor("codex"))],
   ])("does not wait at all with %s", (_name, over, expected) => {
     answerAfter(Infinity, []);
     render(<CommandPalette open {...props} {...over} />);
@@ -150,7 +156,7 @@ describe("CommandPalette, the wait for the pane's list", () => {
 
   it.each([
     ["during the wait are drawn at once", 100, ["/deploy"]],
-    ["after the drawing leave the rows on screen where they are", 700, common],
+    ["after the drawing leave the rows on screen where they are", 700, drawn],
   ])("the operator's own rows that land %s", async (_name, ms, expected) => {
     answerAfter(Infinity, []);
     const { rerender } = render(<CommandPalette open {...props} />);
@@ -184,13 +190,13 @@ describe("CommandPalette, the next opening of the same pane", () => {
 
     answerAfter(300, b);
     rerender(<CommandPalette open {...props} />);
-    expect(shown()).toEqual([...names(a), ...common]);
+    expect(shown()).toEqual([...names(a), ...drawn]);
     await wait(400);
-    expect(shown()).toEqual([...names(a), ...common]);
+    expect(shown()).toEqual([...names(a), ...drawn]);
     rerender(<CommandPalette open={false} {...props} />);
 
     rerender(<CommandPalette open {...props} />);
-    expect(shown()).toEqual([...names(b), ...common]);
+    expect(shown()).toEqual([...names(b), ...drawn]);
   });
 
   it("starts from an answer that came after the sheet was closed, and asks once for two openings in a row", async () => {
@@ -204,7 +210,7 @@ describe("CommandPalette, the next opening of the same pane", () => {
     rerender(<CommandPalette open={false} {...props} />);
     await wait(1400);
     rerender(<CommandPalette open {...props} />);
-    expect(shown()).toEqual(["/mine-1", ...common]);
+    expect(shown()).toEqual(["/mine-1", ...drawn]);
   });
 });
 

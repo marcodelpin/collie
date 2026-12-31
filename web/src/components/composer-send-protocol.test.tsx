@@ -398,7 +398,8 @@ describe("Composer on the Send Protocol (M56 specs 05 and 06)", () => {
     await user.click(await screen.findByRole("button", { name: "Send anyway" }));
     await waitFor(() => expect(sends).toHaveLength(2));
     expect(sends.map((s) => s.mode)).toEqual(["command", "command"]);
-    expect(paneCalls).toEqual([]);
+    // A typed command name reads the pane's command list; nothing else goes to the pane.
+    expect(paneCalls.filter((call) => !/^GET .*\/claude-commands$/.test(call))).toEqual([]);
   });
 
   it("a box out of reach sends nothing: the field is locked and says why", async () => {
