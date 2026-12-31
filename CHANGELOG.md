@@ -23,10 +23,12 @@ Running a crew? Update the lead first; members follow on their own. Details:
 
 ## [Unreleased]
 
+## [1.34.2] - 2026-12-31
+
 ### Fixed
 
-- **The command list shows the skills of a project outside your home folder.** Collie read a project's own skills and commands only when the project was in your home folder. A repository somewhere else, for example in `/srv` or on a second disk, showed none of them and Collie did not say so. It now reads the project's `.claude` folder wherever the repository is, up to the root of the repository and not past it. The same is true for the skills of Codex and most other agents. Pi and Grok ask you to trust a project first, and for them Collie still reads projects in your home folder only.
-- **The command list has the skills that come with Claude Code.** Sixteen of them were missing, for example `/run`, `/verify`, `/schedule` and `/update-config`. A tap puts the name in the message box and sends nothing.
+- **The command list shows the skills of a project outside your home folder.** Collie read a project's own skills and commands only when the project was in your home folder. A repository somewhere else, for example in `/srv` or on a second disk, showed none of them and Collie did not say so. It now reads the project's `.claude` folder wherever the repository is, up to the root of the repository and not past it. The same is true for the skills of Codex and most other agents. Pi and Grok ask you to trust a project first, and for them Collie still reads projects in your home folder only. ([`a9be2532a`](https://github.com/marcodelpin/collie/commit/a9be2532ab854f8ac436f467eab2088547007d15))
+- **The command list has the skills that come with Claude Code.** Sixteen of them were missing, for example `/run`, `/verify`, `/schedule` and `/update-config`. A tap puts the name in the message box and sends nothing. ([`a9be2532a`](https://github.com/marcodelpin/collie/commit/a9be2532ab854f8ac436f467eab2088547007d15))
 
 ## [1.34.1] - 2026-12-28
 
