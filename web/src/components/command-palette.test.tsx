@@ -212,6 +212,27 @@ describe("CommandPalette", () => {
     expect(onSubmit).not.toHaveBeenCalled();
   });
 
+  it("gives a row a search already shows the words of the project's own skill when the list arrives", async () => {
+    let answer: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    server.use(
+      http.get("/api/pane/w1%3Ap1/claude-commands", async () => {
+        await held;
+        return HttpResponse.json({ commands: [{ command: "/verify", description: "Check the weld", argHint: "[seam]" }] });
+      }),
+    );
+    const user = userEvent.setup();
+    render(<CommandPalette open onClose={vi.fn()} agent="claude" paneId="w1:p1" onInsert={vi.fn()} onSubmit={vi.fn()} />);
+    await user.type(screen.getByPlaceholderText(/Search \d+ commands/), "/verify");
+    expect(await screen.findByText("/verify")).toBeInTheDocument();
+    expect(screen.queryByText("Check the weld")).toBeNull();
+    answer();
+    expect(await screen.findByText("Check the weld")).toBeInTheDocument();
+    expect(screen.getAllByText("/verify")).toHaveLength(1);
+  });
+
   it("asks the bridge for any agent pane, and not for a pane with no agent", async () => {
     let calls = 0;
     server.use(

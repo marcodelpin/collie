@@ -462,7 +462,12 @@ describe("commandsFor with the commands found on the pane's machine", () => {
 
   it("offers the skills that come with Claude Code, staged in the composer", () => {
     const all = commandsFor("claude");
-    for (const command of ["/run", "/schedule", "/update-config", "/verify"]) {
+    const bundled = [
+      "/batch", "/claude-api", "/claude-approvals", "/dataviz", "/debug", "/eval-builder", "/fewer-permission-prompts",
+      "/plugin-authoring", "/run", "/run-skill-generator", "/schedule", "/ship", "/steward", "/update-config", "/verify",
+      "/workflow-authoring",
+    ];
+    for (const command of bundled) {
       expect(all.find((c) => c.command === command)).toMatchObject({ takesArg: true, common: false });
     }
   });

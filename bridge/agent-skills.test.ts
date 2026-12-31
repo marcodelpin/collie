@@ -572,6 +572,29 @@ describe("a trust store keyed by the real path", () => {
     expect([...grok, ...pi]).toEqual([]);
   });
 
+  test("a link below a trusted folder lends no trust to an undecided project, and none is read outside the home", async () => {
+    const away = mkdtempSync(join(tmpdir(), "collie-away-"));
+    const door = join(base, "door");
+    symlinkSync(away, door);
+    const awayReal = await realpath(away);
+    try {
+      const at = (agent: SkillAgent, cwd: string, trusted: string, home = base) =>
+        discoverAgentSkills(agent, { home, cwd, env: {} }, fakeIo({
+          [join(home, ".grok", "trusted_folders.toml")]: `[folders.${JSON.stringify(trusted)}]\ntrusted = true\n`,
+          [join(home, ".pi", "agent", "trust.json")]: JSON.stringify({ [trusted]: true }),
+          [join(cwd, ".git", "HEAD")]: "ref",
+          [join(cwd, ".grok", "skills", "probe", "SKILL.md")]: skill(),
+          [join(cwd, ".pi", "skills", "probe", "SKILL.md")]: skill(),
+        }));
+      for (const agent of ["grok", "pi"] as const) {
+        expect(await at(agent, door, base)).toEqual([]);
+        expect(await at(agent, awayReal, awayReal)).toEqual([]);
+      }
+    } finally {
+      rmSync(away, { recursive: true, force: true });
+    }
+  });
+
   test("pi loads a trusted project reached through a link", async () => {
     const key = await trustKey();
     const rows = await rowsAt("pi", {

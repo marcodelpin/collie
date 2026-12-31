@@ -59,10 +59,11 @@ function matching(all: readonly AgentCommand[], q: string): readonly AgentComman
   return all.filter((c) => c.command.toLowerCase().includes(q) || c.description.toLowerCase().includes(q));
 }
 
-/** The rows a search already shows stay where they are; what a newer list adds goes below them. */
+/** The rows a search already shows stay where they are, with the newer list's words; what it adds goes below them. */
 function withNewHits(hits: readonly AgentCommand[], all: readonly AgentCommand[], q: string): readonly AgentCommand[] {
   const shown = new Set(hits.map((c) => c.command));
-  return [...hits, ...matching(all, q).filter((c) => !shown.has(c.command))];
+  const newer = new Map(all.map((c) => [c.command, c] as const));
+  return [...hits.map((c) => newer.get(c.command) ?? c), ...matching(all, q).filter((c) => !shown.has(c.command))];
 }
 
 const NO_ROWS: readonly AgentCommand[] = [];

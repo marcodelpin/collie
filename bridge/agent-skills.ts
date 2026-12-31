@@ -1,6 +1,7 @@
 import { realpath } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join, resolve, sep } from "node:path";
 
+import { HOST, isInside } from "./host.ts";
 import { containedRealpath } from "./journal/files.ts";
 import type { JsonObject, JsonValue } from "./json.ts";
 import {
@@ -306,12 +307,11 @@ function nearestDecision(cwd: string, decisions: ReadonlyMap<string, boolean>): 
 }
 
 /**
- * Whether the folder an agent stands in is trusted. The agents key a folder by its real path, so that
- * spelling decides first: a link below a trusted folder does not lend its trust to a project the person
- * refused. The cwd as the shell spelled it counts only when the real path has no decision.
+ * Whether the folder an agent stands in is trusted. The agents key a folder by its real path, so only that
+ * spelling is looked up: a link below a trusted folder lends no trust to the project it leads to.
  */
 async function trustedAt(cwd: string, decisions: ReadonlyMap<string, boolean>): Promise<boolean> {
-  return nearestDecision(await realPath(cwd), decisions) ?? nearestDecision(cwd, decisions) ?? false;
+  return nearestDecision(await realPath(cwd), decisions) ?? false;
 }
 
 function decisionsFrom(entries: ReadonlyArray<[string, JsonValue | undefined]>): Map<string, boolean> {
@@ -800,6 +800,12 @@ async function museRows(
 }
 
 /**
+ * Agents that ask for trust before they load a project. The rules for a repository inside a trusted folder
+ * differ between them, so their projects are read below the home only, never on a guess about trust.
+ */
+const HOME_PROJECTS_ONLY: ReadonlySet<SkillAgent> = new Set<SkillAgent>(["grok", "pi"]);
+
+/**
  * Every skill and prompt command `agent` would offer in `where.cwd`, one row per command, sorted. When
  * two places define a name the first in the agent's own search order wins, and a skill an agent hides
  * does not shadow one below it.
@@ -817,7 +823,10 @@ export async function discoverAgentSkills(
   // On real disk the walk starts from the resolved cwd; when a custom `io` is supplied for unit tests,
   // keep the caller's spelling so symlink-keyed trust tests can exercise both paths.
   const walkCwd = where.cwd === null || io !== undefined ? where.cwd : await containedRealpath(where.cwd, where.cwd);
-  const dirs = walkCwd === null ? [] : await projectDirs(diskIo, walkCwd, realHome);
+  const dirs =
+    walkCwd === null || (HOME_PROJECTS_ONLY.has(agent) && !isInside(HOST, walkCwd, realHome))
+      ? []
+      : await projectDirs(diskIo, walkCwd, realHome);
   const projectRoots: readonly string[] = dirs.length > 0 ? [dirs.at(-1)!] : [];
   const budget = scanBudget(warnCut, where.mask);
   const rows = await rowsFor(agent, { ...where, home: realHome, cwd: where.cwd }, diskIo, dirs, projectRoots, budget);
