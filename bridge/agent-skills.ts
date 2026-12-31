@@ -829,7 +829,8 @@ export async function discoverAgentSkills(
       : await projectDirs(diskIo, walkCwd, realHome);
   const projectRoots: readonly string[] = dirs.length > 0 ? [dirs.at(-1)!] : [];
   const budget = scanBudget(warnCut, where.mask);
-  const rows = await rowsFor(agent, { ...where, home: realHome, cwd: where.cwd }, diskIo, dirs, projectRoots, budget);
+  // The folder the walk read is the one trust is asked for: a link that goes away in between changes nothing.
+  const rows = await rowsFor(agent, { ...where, home: realHome, cwd: walkCwd }, diskIo, dirs, projectRoots, budget);
   const byCommand = new Map<string, ClaudeCommand>();
   for (const row of rows) {
     if (!VALID_COMMAND.test(row.command)) continue;
