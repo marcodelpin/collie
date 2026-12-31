@@ -1771,6 +1771,7 @@ export const en = {
   "commands.title": "Agent commands",
   "commands.search.placeholder": "Search {count} commands…",
   "commands.used.heading": "Most used",
+  "commands.all.heading": "All other commands",
   "commands.common.hint": "Common · type to search all {count}",
   "commands.empty": "No commands match “{query}”.",
   "commands.confirm": "Confirm?",

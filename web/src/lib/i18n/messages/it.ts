@@ -1543,6 +1543,7 @@ export const it: Dictionary = {
   "commands.title": "Comandi agent",
   "commands.search.placeholder": "Cerca tra {count} comandi…",
   "commands.used.heading": "Più usati",
+  "commands.all.heading": "Tutti gli altri comandi",
   "commands.common.hint": "Comuni · scrivi per cercare tra tutti i {count}",
   "commands.empty": "Nessun comando corrisponde a “{query}”.",
   "commands.confirm": "Confermi?",

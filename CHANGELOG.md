@@ -23,6 +23,11 @@ Running a crew? Update the lead first; members follow on their own. Details:
 
 ## [Unreleased]
 
+### Fixed
+
+- **The suggestions above the message box know your skills.** Type `/` and a few letters, and the row above the box offers matching commands. It offered only the commands that come with the agent, so a skill of yours or of the project never came up there. It now reads the same list as the Agent commands sheet, and the ones you use most come first. A tap puts the name in the message box and sends nothing.
+- **The Agent commands sheet lists every command.** With nothing typed it showed your ten most used commands and the common ones, and all the others only after a search. The others now stand below them, in order of name. In a search, a command with your words in its name comes before one that only mentions them.
+
 ## [1.34.2] - 2026-12-31
 
 ### Fixed

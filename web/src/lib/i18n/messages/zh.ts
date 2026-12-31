@@ -1606,6 +1606,7 @@ export const zh: Dictionary = {
   "commands.title": "Agent 命令",
   "commands.search.placeholder": "搜索 {count} 条命令…",
   "commands.used.heading": "最常用",
+  "commands.all.heading": "所有其他命令",
   "commands.common.hint": "常用命令 · 输入以搜索全部 {count} 条",
   "commands.empty": "未找到匹配“{query}”的命令。",
   "commands.confirm": "确认？",

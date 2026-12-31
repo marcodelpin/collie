@@ -332,23 +332,56 @@ describe("Composer: one strip, two sources (#475)", () => {
     expect(chips).toEqual(ranked.slice(0, SUGGEST_LIMIT));
   });
 
-  it("never offers the skill and command files the Agent palette found on disk", async () => {
+  /** The pane's machine answers with these commands once `release` is called; `calls` counts the reads. */
+  function serveCommands(commands: { command: string; description: string; argHint: string; usedRank?: number }[]) {
+    let release: () => void = () => undefined;
+    let calls = 0;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
     server.use(
-      http.get("/api/pane/w1%3Ap1/claude-commands", () =>
-        HttpResponse.json({ commands: [{ command: "/to-spec", description: "Write the spec", argHint: "" }] }),
-      ),
+      http.get("/api/pane/w1%3Ap1/claude-commands", async () => {
+        calls += 1;
+        await held;
+        return HttpResponse.json({ commands });
+      }),
     );
+    return { release: () => release(), calls: () => calls };
+  }
+  const chipNames = () => Array.from(screen.getByRole("group", COMMANDS).querySelectorAll("button")).map((b) => b.textContent);
+
+  it("offers the skills on the pane's disk while a name is typed, and a tap puts one in the box", async () => {
+    const machine = serveCommands([{ command: "/pppr-status", description: "PR status", argHint: "" }]);
+    machine.release();
     renderComposer({ isShell: false, agent: "claude" });
-    // The palette reads the files and lists them...
-    await userEvent.click(screen.getByRole("button", { name: "Agent" }));
-    await userEvent.type(await screen.findByPlaceholderText(/Search \d+ commands/), "to-spec");
-    expect(await screen.findByText("/to-spec")).toBeInTheDocument();
-    await userEvent.keyboard("{Escape}");
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    // ...and the strip still offers the agent's own list only.
-    await userEvent.type(box(), "/to");
+    await userEvent.type(box(), "/ppp");
+    await userEvent.click(await screen.findByRole("button", { name: "/pppr-status" }));
+    expect(box()).toHaveValue("/pppr-status ");
+    expect(machine.calls()).toBe(1);
+    expect(recordedSends()).toEqual([]);
+  });
+
+  it("adds a list that comes late after the chips on screen, and moves none of them", async () => {
+    const machine = serveCommands([{ command: "/compass", description: "Mine", argHint: "", usedRank: 1 }]);
+    renderComposer({ isShell: false, agent: "claude" });
+    await userEvent.type(box(), "/comp");
     await waitFor(() => expect(isOpen(COMMANDS)).toBe(true));
-    expect(screen.queryByRole("button", { name: "/to-spec" })).toBeNull();
+    const before = chipNames();
+    expect(before).not.toContain("/compass");
+    machine.release();
+    await screen.findByRole("button", { name: "/compass" });
+    expect(chipNames()).toEqual([...before, "/compass"].slice(0, SUGGEST_LIMIT));
+    // With the next letter the ranking is new, and the command the person uses comes first.
+    await userEvent.type(box(), "a");
+    expect(chipNames()[0]).toBe("/compass");
+  });
+
+  it("asks the machine nothing for a plain text", async () => {
+    const machine = serveCommands([]);
+    machine.release();
+    renderComposer({ isShell: false, agent: "claude" });
+    await userEvent.type(box(), "hello /co");
+    expect(machine.calls()).toBe(0);
   });
 
   it("offers Sent rows on a shell pane, and no commands", async () => {

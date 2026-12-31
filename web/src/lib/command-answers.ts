@@ -1,10 +1,16 @@
 import type { ClaudeCommand } from "@/lib/api";
+import type { Scope } from "@/lib/scope";
 
 // The last command list each pane answered, kept while the app is open. The command sheet draws an opening
 // from it at once and never waits for a pane it has asked before (components/command-palette.tsx).
 
 /** Panes remembered at most; the one answered longest ago goes first. */
 const MAX_PANES = 64;
+
+/** The key of one pane's list: its machine, session and agent count, so no pane shows another's. */
+export function commandAnswerKey(scope: Scope | undefined, paneId: string | undefined, family: string): string {
+  return `${scope?.host ?? ""}\0${scope?.session ?? ""}\0${paneId ?? ""}\0${family}`;
+}
 
 type Read = () => Promise<readonly ClaudeCommand[]>;
 

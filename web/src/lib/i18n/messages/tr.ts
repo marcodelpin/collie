@@ -1538,6 +1538,7 @@ export const tr: Dictionary = {
   "commands.title": "Aracı komutları",
   "commands.search.placeholder": "{count} komutta ara…",
   "commands.used.heading": "En çok kullanılanlar",
+  "commands.all.heading": "Diğer tüm komutlar",
   "commands.common.hint": "Ortak · {count} komutun tümünde aramak için yazın",
   "commands.empty": "“{query}” ile eşleşen komut yok.",
   "commands.confirm": "Onaylansın mı?",

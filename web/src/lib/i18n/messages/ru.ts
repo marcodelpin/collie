@@ -1614,6 +1614,7 @@ export const ru: Dictionary = {
   "commands.title": "Команды агента",
   "commands.search.placeholder": "Искать по {count} командам…",
   "commands.used.heading": "Самые используемые",
+  "commands.all.heading": "Все остальные команды",
   "commands.common.hint": "Частые · начните ввод для поиска по всем {count}",
   "commands.empty": "Нет команд по запросу «{query}».",
   "commands.confirm": "Подтвердить?",

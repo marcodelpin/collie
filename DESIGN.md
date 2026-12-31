@@ -301,7 +301,7 @@ instead of greyed, which moves every pill after it.
 
 **A list whose rows arrive late keeps the order it was opened with.** The command sheet
 (`command-palette.tsx`) waits up to 600ms with a skeleton in the rows' place, and draws once. An
-answer after that goes below the rows already there, and on top at the next opening; an answer that
+answer after that goes below the rows already there, and in its place at the next opening; an answer that
 changes a list drawn from the last one serves the next opening. A search adds late hits below the
 ones it shows. The sheet has one height from the start, because it stands on the bottom edge and a
 row added below would lift every row above it. A tap that began on the skeleton does nothing.

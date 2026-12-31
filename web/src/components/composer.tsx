@@ -63,12 +63,13 @@ import { addPending, dropPending, handOverPending, setPendingState } from "@/lib
 import { ExpandedEditor } from "@/components/composer-expanded";
 import { useVisibleHeight } from "@/hooks/use-visible-height";
 import { DRAFT_LINE_HEIGHT, draftCapPx, pastDraftCap } from "@/lib/draft-cap";
+import { useCommandSuggestions } from "@/hooks/use-command-suggestions";
 import { useLongPress } from "@/hooks/use-long-press";
 import { useWalkyComposer, type WalkyAim } from "@/hooks/use-walky-composer";
 import type { DeliverNow } from "@/lib/walky";
 import * as api from "@/lib/api";
 import { describeApiError, describeThrownError } from "@/lib/api-error-message";
-import { commandsFor, suggestCommands, type AgentCommand } from "@/lib/agent-commands";
+import { commandsFor, type AgentCommand } from "@/lib/agent-commands";
 import { useMuxCapability, useMuxUnsupportedKeys } from "@/lib/mux-capability";
 import { useOperatorCommands, useOperatorKeys, useUploadCapability } from "@/lib/operator-config";
 import {
@@ -2088,9 +2089,15 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
     setPinsOpen(false);
     document.querySelector<HTMLElement>('[data-slot="composer-actions"] button')?.focus();
   }, [pinCount, pinsOpen]);
-  // The suggestions above the box read the agent's command list only (the shipped catalog, or the
-  // operator's rows): never the skill and command files the palette finds on disk.
-  const commandSuggestions = locked || direct.active || isShell ? [] : suggestCommands(input, commandsFor(agent, operatorCommands));
+  // The suggestions above the box read the same list as the command sheet, the skills on the pane's disk included.
+  const commandSuggestions = useCommandSuggestions({
+    draft: input,
+    enabled: !(locked || direct.active || isShell),
+    agent,
+    paneId,
+    scope,
+    mine: operatorCommands,
+  });
   // What this collie takes as an attachment, off the same one-shot /api/config read. On a bridge
   // that publishes nothing (older than the field, or the read has not landed) `uploadLimits` answers
   // with the contract that shipped before attachments — images, 10 MB — so the button is never

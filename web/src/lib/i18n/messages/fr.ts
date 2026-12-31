@@ -1541,6 +1541,7 @@ export const fr: Dictionary = {
   "commands.title": "Commandes de l'agent",
   "commands.search.placeholder": "Rechercher parmi {count} commandes…",
   "commands.used.heading": "Les plus utilisées",
+  "commands.all.heading": "Toutes les autres commandes",
   "commands.common.hint": "Fréquentes · saisissez pour chercher parmi les {count}",
   "commands.empty": "Aucune commande ne correspond à « {query} ».",
   "commands.confirm": "Confirmer ?",

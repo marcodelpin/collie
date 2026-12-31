@@ -23,10 +23,11 @@ import { cn } from "@/lib/utils";
 //   ADR 0150), filtered and ranked for the active `@` token (`lib/file-suggest.ts`), at most
 //   SUGGEST_LIMIT chips. Tapping a folder stages `@folder/` so the row lists its children; tapping a
 //   file appends a trailing space, closing the row.
-// - COMMANDS, on an agent pane (#475). The agent's own command list (the shipped catalog, or the
-//   operator's `commands.toml` rows where they address the pane), filtered by the typed `/` or `$`
+// - COMMANDS, on an agent pane (#475). The agent's own command list (the shipped catalog and the skills
+//   and commands on the pane's disk, or the operator's `commands.toml` rows where they address the pane), filtered by the typed `/` or `$`
 //   token (lib/agent-commands.ts `suggestCommands` ranks them), at most SUGGEST_LIMIT chips. A tap fills the box with the command
-//   and a trailing space, and the trailing space closes the row. Nothing here reads a file on disk.
+//   and a trailing space, and the trailing space closes the row. The list comes with
+//   `useCommandSuggestions`.
 //
 // IT MUST NEVER TAKE THE KEYBOARD AWAY. A tap on a button moves focus off the text box, and that
 // closes a phone's keyboard. The chips cancel `mousedown`, whose default is that focus move; a touch

@@ -579,12 +579,22 @@ export function firstScreen(commands: readonly AgentCommand[]): FirstScreen {
 /** The agent names the shipped catalog is filed under — pinned against AGENT_FAMILIES in the tests. */
 export const CATALOG_AGENTS: readonly string[] = [...CATALOG.keys()];
 
+/** Whether the box holds one `/` or `$` word and nothing else. */
+export function isCommandDraft(draft: string): boolean {
+  return /^[/$]\S*$/u.test(draft);
+}
+
+/** The commands the person uses most first, the others after them in the order they came. */
+function usedFirst(commands: readonly AgentCommand[]): readonly AgentCommand[] {
+  return commands.toSorted((a, b) => (a.usedRank ?? Number.MAX_SAFE_INTEGER) - (b.usedRank ?? Number.MAX_SAFE_INTEGER));
+}
+
 /**
  * Commands matching a single-token `/` or `$` draft in the composer (`^([/$])\S*$`).
  *
  * Prefix matches on the command name come first, then substring matches on the command name, then
- * substring matches on the description. A bare sigil (`/` or `$`) lists common commands first and
- * the rest after, so Codex's `$` skills (which are `common: false`) still show on `$`. Returns `[]`
+ * substring matches on the description; in each of them the most used commands come first. A bare sigil (`/`
+ * or `$`) lists the used commands first, then the common ones and the rest after, so Codex's `$` skills (which are `common: false`) still show on `$`. Returns `[]`
  * when the draft is empty, has whitespace, starts with neither sigil, or no command in `commands`
  * uses that sigil.
  */
@@ -592,12 +602,14 @@ export function suggestCommands(
   draft: string,
   commands: readonly AgentCommand[],
 ): readonly AgentCommand[] {
-  if (!/^([/$])\S*$/u.test(draft) || commands.length === 0) return [];
+  if (!isCommandDraft(draft) || commands.length === 0) return [];
   const sigil = draft[0]!;
-  const pool = commands.filter((c) => c.command.startsWith(sigil));
+  const pool = usedFirst(commands.filter((c) => c.command.startsWith(sigil)));
   if (pool.length === 0) return [];
   if (draft.length === 1) {
-    return [...pool.filter((c) => c.common), ...pool.filter((c) => !c.common)];
+    const used = pool.filter((c) => c.usedRank !== undefined);
+    const others = pool.filter((c) => c.usedRank === undefined);
+    return [...used, ...others.filter((c) => c.common), ...others.filter((c) => !c.common)];
   }
   const q = draft.toLowerCase();
   const bare = q.slice(1);

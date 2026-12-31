@@ -7,7 +7,7 @@ import { AgentIcon } from "@/components/agent-icon";
 import { usePendingConfirm } from "@/hooks/use-pending-confirm";
 import { commandsFor, firstScreen, type AgentCommand } from "@/lib/agent-commands";
 import { fetchClaudeCommands } from "@/lib/api";
-import { askCommands, lastCommandAnswer } from "@/lib/command-answers";
+import { askCommands, commandAnswerKey, lastCommandAnswer } from "@/lib/command-answers";
 import { canonicalAgent, rowsFor } from "@/lib/operator-scope";
 import type { Scope } from "@/lib/scope";
 import type { OperatorCommand } from "@/lib/types";
@@ -40,23 +40,39 @@ export const HOLD_MS = 600;
 interface Opening {
   used: readonly AgentCommand[];
   common: readonly AgentCommand[];
+  /** Every other command, in order of name: what a person has not found above is on this screen too. */
+  rest: readonly AgentCommand[];
   /** The used commands of an answer that came after the drawing: below the rest, on top at the next opening. */
   late: readonly AgentCommand[];
+  /** The other commands of that answer, below those. */
+  lateRest: readonly AgentCommand[];
   /** The number in the heading over the common rows; it stays too, a longer one could wrap the line. */
   count: number;
 }
 
 function openingOf(all: readonly AgentCommand[]): Opening {
-  return { ...firstScreen(all), late: [], count: all.length };
+  const first = firstScreen(all);
+  return { ...first, rest: othersOf(all, [...first.used, ...first.common]), late: [], lateRest: [], count: all.length };
+}
+
+/** The rows of `all` that are not in `shown`, in order of name. */
+function othersOf(all: readonly AgentCommand[], shown: readonly AgentCommand[]): readonly AgentCommand[] {
+  const names = new Set(shown.map((c) => c.command));
+  return all.filter((c) => !names.has(c.command)).toSorted((a, b) => a.command.localeCompare(b.command));
 }
 
 function withLate(opening: Opening, all: readonly AgentCommand[]): Opening {
-  const shown = new Set([...opening.used, ...opening.common].map((c) => c.command));
-  return { ...opening, late: firstScreen(all).used.filter((c) => !shown.has(c.command)) };
+  const drawn = [...opening.used, ...opening.common, ...opening.rest];
+  const shown = new Set(drawn.map((c) => c.command));
+  const late = firstScreen(all).used.filter((c) => !shown.has(c.command));
+  return { ...opening, late, lateRest: othersOf(all, [...drawn, ...late]) };
 }
 
+/** The commands whose name holds the words come before the ones that only speak of them. */
 function matching(all: readonly AgentCommand[], q: string): readonly AgentCommand[] {
-  return all.filter((c) => c.command.toLowerCase().includes(q) || c.description.toLowerCase().includes(q));
+  const named = all.filter((c) => c.command.toLowerCase().includes(q));
+  const told = all.filter((c) => !c.command.toLowerCase().includes(q) && c.description.toLowerCase().includes(q));
+  return [...named, ...told];
 }
 
 /** The rows a search already shows stay where they are; what a newer list adds goes below them. */
@@ -89,7 +105,7 @@ export function CommandPalette({ open, onClose, ...pane }: CommandPaletteProps) 
   useLocale();
   const { agent, paneId, scope, mine } = pane;
   const family = canonicalAgent(agent?.toLowerCase().trim() ?? "");
-  const key = `${scope?.host ?? ""}\0${scope?.session ?? ""}\0${paneId ?? ""}\0${family}`;
+  const key = commandAnswerKey(scope, paneId, family);
   // A pane with no agent (a plain shell) has nothing to load, and the operator's own rows replace the list
   // (ADR 0018). Every other pane asks; the bridge answers an empty list for an agent it has no loader for.
   const asks = family !== "" && paneId !== undefined && rowsFor(mine ?? [], agent, (row) => row.command).length === 0;
@@ -252,13 +268,15 @@ function PaletteBody({ answerKey, asks, tall, family, onClose, agent, paneId, sc
 
   function content() {
     if (opening === null) return <RowsSkeleton />;
-    const { used, common, late, count } = opening;
-    const none = q ? hits.length === 0 : used.length + common.length + late.length === 0;
+    const { used, common, rest, late, lateRest, count } = opening;
+    const none = q ? hits.length === 0 : used.length + common.length + rest.length + late.length + lateRest.length === 0;
     return (
       <>
         {!q && used.length > 0 && section(t("commands.used.heading"), used)}
         {!q && section(t("commands.common.hint", { count }), common)}
+        {!q && rest.length > 0 && section(t("commands.all.heading"), rest)}
         {!q && late.length > 0 && section(t("commands.used.heading"), late)}
+        {!q && lateRest.length > 0 && section(t("commands.all.heading"), lateRest)}
         {q && <div className="flex flex-col gap-1">{hits.map(row)}</div>}
         {none && (
           <p className="py-8 text-center text-sm text-muted-foreground">

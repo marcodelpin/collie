@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 
 import { CommandPalette } from "./command-palette";
+import { commandsFor } from "@/lib/agent-commands";
 import type { OperatorCommand } from "@/lib/types";
 import { server } from "@/test/setup";
 
@@ -23,11 +24,65 @@ function setup(overrides?: { agent?: string | null; mine?: OperatorCommand[] }) 
 }
 
 describe("CommandPalette", () => {
-  it("shows only common commands when the query is empty", () => {
+  const namesOnScreen = () =>
+    [...document.querySelectorAll("button .font-semibold")].map((el) => el.textContent ?? "");
+
+  it("shows every command when the query is empty, the common ones first and the others by name", () => {
     setup();
     // /status is common; /doctor is not.
-    expect(screen.getByText("/status")).toBeInTheDocument();
-    expect(screen.queryByText("/doctor")).toBeNull();
+    const names = namesOnScreen();
+    expect(names.indexOf("/status")).toBeGreaterThanOrEqual(0);
+    expect(names.indexOf("/doctor")).toBeGreaterThan(names.indexOf("/status"));
+    expect(new Set(names)).toEqual(new Set(commandsFor("claude").map((c) => c.command)));
+    expect(names).toHaveLength(commandsFor("claude").length);
+    const others = names.slice(commandsFor("claude").filter((c) => c.common).length);
+    expect(others).toEqual(others.toSorted((a, b) => a.localeCompare(b)));
+  });
+
+  it("shows a skill nobody has used yet with no search, also when the list comes late, and moves no drawn row", async () => {
+    let answer: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    server.use(
+      http.get("/api/pane/w1%3Ap9/claude-commands", async () => {
+        await held;
+        return HttpResponse.json({ commands: [{ command: "/pppr-status", description: "PR status", argHint: "" }] });
+      }),
+    );
+    const props = { onClose: vi.fn(), agent: "claude", paneId: "w1:p9", onInsert: vi.fn(), onSubmit: vi.fn() };
+    const { rerender } = render(<CommandPalette open {...props} />);
+    await screen.findByText("/doctor", undefined, { timeout: 3000 });
+    const drawn = namesOnScreen();
+    expect(drawn).not.toContain("/pppr-status");
+    answer();
+    expect(await screen.findByText("/pppr-status")).toBeInTheDocument();
+    expect(namesOnScreen()).toEqual([...drawn, "/pppr-status"]);
+
+    // At the next opening it stands in its place by name.
+    rerender(<CommandPalette open={false} {...props} />);
+    rerender(<CommandPalette open {...props} />);
+    const names = namesOnScreen();
+    expect(names.indexOf("/pppr-status")).toBeGreaterThan(names.indexOf("/plugin"));
+    expect(names.indexOf("/pppr-status")).toBeLessThan(names.indexOf("/vim"));
+  });
+
+  it("puts a command whose name holds the search before the ones that only mention it", async () => {
+    server.use(
+      http.get("/api/pane/w1%3Ap8/claude-commands", () =>
+        HttpResponse.json({
+          commands: [
+            { command: "/aaa", description: "Runs after /zzz-status", argHint: "" },
+            { command: "/zzz-status", description: "Mine", argHint: "" },
+          ],
+        }),
+      ),
+    );
+    const user = userEvent.setup();
+    render(<CommandPalette open onClose={vi.fn()} agent="claude" paneId="w1:p8" onInsert={vi.fn()} onSubmit={vi.fn()} />);
+    await screen.findByText("/aaa");
+    await user.type(screen.getByPlaceholderText(/Search \d+ commands/), "zzz-status");
+    expect(namesOnScreen()).toEqual(["/zzz-status", "/aaa"]);
   });
 
   it("filters across the full catalog as you type", async () => {
