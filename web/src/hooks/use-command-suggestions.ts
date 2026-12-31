@@ -30,7 +30,7 @@ interface Options {
 
 export interface CommandSuggestions {
   commands: readonly AgentCommand[];
-  /** The first list of this pane is on its way: the row keeps its place until it is here, matches or none. */
+  /** A list is on its way: the row keeps its place until it is here, matches or none. */
   holdOpen: boolean;
 }
 
@@ -67,5 +67,5 @@ export function useCommandSuggestions({ draft, enabled, agent, paneId, instance,
     () => (sigil === "" ? NONE : suggestCommands(draft, commandsFor(agent, mine, found))),
     [sigil, draft, agent, mine, found],
   );
-  return { commands, holdOpen: word !== "" && found === undefined && settled !== key };
+  return { commands, holdOpen: word !== "" && settled !== key };
 }

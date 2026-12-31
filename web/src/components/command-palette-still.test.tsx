@@ -230,6 +230,14 @@ describe("CommandPalette, a search while the list is on its way", () => {
     expect(shown()).toContain("/mine-1");
   });
 
+  it("ranks the first results on the list that came while nothing was drawn yet", async () => {
+    answerAfter(200, [{ command: "/directory-tools", description: "Mine", argHint: "" }]);
+    render(<CommandPalette open {...props} />);
+    type("directory");
+    await wait(300);
+    expect(shown()[0]).toBe("/directory-tools");
+  });
+
   it("keeps a hit that the new answer no longer has until the query changes", async () => {
     answerAfter(100, used(2));
     const { rerender } = render(<CommandPalette open {...props} />);

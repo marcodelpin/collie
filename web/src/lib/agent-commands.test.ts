@@ -575,3 +575,14 @@ describe("suggestCommands (#458)", () => {
   });
 });
 
+
+describe("suggestCommands, a name typed in full", () => {
+  it("comes first, before more used and shipped commands that only begin with it", () => {
+    const found = [
+      { command: "/ci-build", description: "Mine", argHint: "", usedRank: 1 },
+      { command: "/ci-check", description: "Mine", argHint: "", usedRank: 2 },
+      { command: "/c", description: "Mine", argHint: "" },
+    ];
+    expect(suggestCommands("/c", commandsFor("claude", [], found))[0]?.command).toBe("/c");
+  });
+});

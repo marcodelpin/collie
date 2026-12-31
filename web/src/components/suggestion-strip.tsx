@@ -44,7 +44,7 @@ import { cn } from "@/lib/utils";
 // attachment chip; for files it is an agent pane, box focused, not a sign-in field, not confirming a
 // send, no Type into terminal, no dialog card, not locked, and an active `@` token with entries (or a
 // folder drill in flight); for commands it is an agent pane, not locked, no Type into terminal, and a
-// typed token that matches at least one command, or a first list still on its way.
+// typed token that matches at least one command, or a list still on its way.
 
 /** Lines from Sent, on a shell pane. */
 export interface SentSource {
@@ -62,7 +62,7 @@ export interface CommandSource {
   kind: "commands";
   /** The commands to offer, in order. An empty list draws no row. */
   commands: readonly AgentCommand[];
-  /** Keeps the 44px row in place while the pane's first list is on its way. */
+  /** Keeps the 44px row in place while a list is on its way. */
   holdOpen?: boolean;
   /** A chip was tapped: put this command in the box. */
   onPick: (command: AgentCommand) => void;

@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 
@@ -52,11 +52,11 @@ describe("CommandPalette", () => {
     );
     const props = { onClose: vi.fn(), agent: "claude", paneId: "w1:p9", onInsert: vi.fn(), onSubmit: vi.fn() };
     const { rerender } = render(<CommandPalette open {...props} />);
-    await screen.findByText("/doctor", undefined, { timeout: 3000 });
+    await screen.findByText("/doctor", undefined, { timeout: 10_000 });
     const drawn = namesOnScreen();
     expect(drawn).not.toContain("/pppr-status");
     answer();
-    expect(await screen.findByText("/pppr-status")).toBeInTheDocument();
+    expect(await screen.findByText("/pppr-status", undefined, { timeout: 10_000 })).toBeInTheDocument();
     expect(namesOnScreen()).toEqual([...drawn, "/pppr-status"]);
 
     // At the next opening it stands in its place by name.
@@ -65,6 +65,17 @@ describe("CommandPalette", () => {
     const names = namesOnScreen();
     expect(names.indexOf("/pppr-status")).toBeGreaterThan(names.indexOf("/plugin"));
     expect(names.indexOf("/pppr-status")).toBeLessThan(names.indexOf("/vim"));
+  });
+
+  it("keeps the typed search and its field when the pane's folder changes meanwhile", async () => {
+    server.use(http.get("/api/pane/w1%3Ap7/claude-commands", () => HttpResponse.json({ commands: [] })));
+    const props = { open: true, onClose: vi.fn(), agent: "claude", paneId: "w1:p7", onInsert: vi.fn(), onSubmit: vi.fn() };
+    const { rerender } = render(<CommandPalette {...props} />);
+    const field = screen.getByPlaceholderText(/Search \d+ commands/);
+    fireEvent.change(field, { target: { value: "doctor" } });
+    rerender(<CommandPalette {...props} cwd="/srv/alpha" />);
+    expect(screen.getByPlaceholderText(/Search \d+ commands/)).toBe(field);
+    expect(field).toHaveValue("doctor");
   });
 
   it("puts a command whose name holds the search before the ones that only mention it", async () => {

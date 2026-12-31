@@ -592,7 +592,7 @@ function usedFirst(commands: readonly AgentCommand[]): readonly AgentCommand[] {
 /**
  * Commands matching a single-token `/` or `$` draft in the composer (`^([/$])\S*$`).
  *
- * Prefix matches on the command name come first, then substring matches on the command name, then
+ * The command of that very name comes first, then prefix matches on the command name, then substring matches on the command name, then
  * substring matches on the description; in each of them the most used commands come first. A bare sigil (`/`
  * or `$`) lists the used commands first, then the common ones and the rest after, so Codex's `$` skills (which are `common: false`) still show on `$`. Returns `[]`
  * when the draft is empty, has whitespace, starts with neither sigil, or no command in `commands`
@@ -613,12 +613,15 @@ export function suggestCommands(
   }
   const q = draft.toLowerCase();
   const bare = q.slice(1);
+  const exact: AgentCommand[] = [];
   const prefix: AgentCommand[] = [];
   const nameHit: AgentCommand[] = [];
   const descHit: AgentCommand[] = [];
   for (const c of pool) {
     const cmd = c.command.toLowerCase();
-    if (cmd.startsWith(q)) {
+    if (cmd === q) {
+      exact.push(c);
+    } else if (cmd.startsWith(q)) {
       prefix.push(c);
     } else if (cmd.includes(bare)) {
       nameHit.push(c);
@@ -626,7 +629,7 @@ export function suggestCommands(
       descHit.push(c);
     }
   }
-  return [...prefix, ...nameHit, ...descHit];
+  return [...exact, ...prefix, ...nameHit, ...descHit];
 }
 
 function catalogFor(agent: string | undefined | null): readonly AgentCommand[] {

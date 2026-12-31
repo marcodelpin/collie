@@ -109,6 +109,8 @@ export function CommandPalette({ open, onClose, ...pane }: CommandPaletteProps) 
   const { agent, paneId, instance, cwd, scope, mine } = pane;
   const family = canonicalAgent(agent?.toLowerCase().trim() ?? "");
   const key = commandAnswerKey({ scope, paneId, instance, cwd, family });
+  // The search a person types stays through an update of the pane's folder, so only the pane itself is counted here.
+  const body = commandAnswerKey({ scope, paneId, instance: undefined, cwd: undefined, family });
   // A pane with no agent (a plain shell) has nothing to load, and the operator's own rows replace the list
   // (ADR 0018). Every other pane asks; the bridge answers an empty list for an agent it has no loader for.
   const asks = family !== "" && paneId !== undefined && rowsFor(mine ?? [], agent, (row) => row.command).length === 0;
@@ -127,7 +129,7 @@ export function CommandPalette({ open, onClose, ...pane }: CommandPaletteProps) 
     >
       {/* The sheet mounts its content per opening, and the key per pane: a search or an armed confirm never
           carries over, also between two machines that use the same pane id. */}
-      <PaletteBody key={key} answerKey={key} asks={asks} tall={tall.current} family={family} onClose={onClose} {...pane} />
+      <PaletteBody key={body} answerKey={key} asks={asks} tall={tall.current} family={family} onClose={onClose} {...pane} />
     </BottomSheet>
   );
 }
@@ -156,6 +158,9 @@ function PaletteBody({ answerKey, asks, tall, family, onClose, agent, paneId, sc
   const q = query.trim().toLowerCase();
   const qRef = useRef(q);
   qRef.current = q;
+  // Whether rows are on screen: a hit nobody has seen yet has no place to keep.
+  const drawnRef = useRef(false);
+  drawnRef.current = opening !== null;
 
   const host = scope?.host ?? "";
   const session = scope?.session ?? "";
@@ -182,7 +187,9 @@ function PaletteBody({ answerKey, asks, tall, family, onClose, agent, paneId, sc
       clearTimeout(hold);
       const all = commandsFor(agent, mineRef.current, rows ?? []);
       setNewest(all);
-      setHits((cur) => (qRef.current === "" ? cur : withNewHits(cur, all, qRef.current)));
+      const words = qRef.current;
+      const seen = drawnRef.current;
+      if (words !== "") setHits((cur) => (seen ? withNewHits(cur, all, words) : matching(all, words)));
       setOpening((cur) => {
         if (cur === null) return openingOf(all);
         return known === undefined ? withLate(cur, all) : cur;

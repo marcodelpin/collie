@@ -386,6 +386,30 @@ describe("Composer: one strip, two sources (#475)", () => {
     await waitFor(() => expect(isOpen(COMMANDS)).toBe(false));
   });
 
+  it("keeps the row open through a second read too, for a skill installed since the first", async () => {
+    let rows: { command: string; description: string; argHint: string }[] = [];
+    let release: () => void = () => undefined;
+    let held = Promise.resolve();
+    server.use(
+      http.get("/api/pane/w1%3Ap1/claude-commands", async () => {
+        await held;
+        return HttpResponse.json({ commands: rows });
+      }),
+    );
+    renderComposer({ isShell: false, agent: "claude" });
+    await userEvent.type(box(), "/ppp");
+    await waitFor(() => expect(isOpen(COMMANDS)).toBe(false));
+    await userEvent.clear(box());
+    rows = [{ command: "/pppr-status", description: "PR status", argHint: "" }];
+    held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await userEvent.type(box(), "/ppp");
+    expect(isOpen(COMMANDS)).toBe(true);
+    release();
+    expect(await screen.findByRole("button", { name: "/pppr-status" })).toBeInTheDocument();
+  });
+
   it("forgets a list whose next read fails, and asks again with the next word", async () => {
     const machine = serveCommands([{ command: "/pppr-status", description: "PR status", argHint: "" }]);
     machine.release();
