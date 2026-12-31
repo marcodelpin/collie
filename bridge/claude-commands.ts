@@ -43,8 +43,8 @@ export interface ReadFileOptions {
 export interface DiscoveryIo {
   /** Canonical path of `dir` when it exists and resolves inside `roots`, else null. */
   realDir(dir: string, roots: readonly string[]): Promise<string | null>;
-  /** True when `<dir>/.git` exists and resolves inside `roots`. */
-  hasGit(dir: string, roots: readonly string[]): Promise<boolean>;
+  /** True when `<dir>/.git` exists, a link out of the folder included: git takes it for a repository too. */
+  hasGit(dir: string): Promise<boolean>;
   /** The entries of `dir`, symlinks followed and sorted by name; null when absent, unreadable, or outside `roots`. */
   list(dir: string, roots: readonly string[], opts?: ListOptions): Promise<Array<{ name: string; dir: boolean }> | null>;
   /** The file's text, or null when absent, unreadable, not a regular file, or outside `roots`. */
@@ -100,8 +100,9 @@ export const discoveryDiskIo: DiscoveryIo = {
       return null;
     }
   },
-  async hasGit(dir, roots) {
-    return (await realUnder(join(dir, ".git"), roots)) !== null;
+  async hasGit(dir) {
+    // Only whether it is there: nothing in it is read, so a `.git` linked elsewhere still ends the walk.
+    return stat(join(dir, ".git")).then(() => true, () => false);
   },
   async list(dir, roots, opts) {
     const realDir = await realUnder(dir, roots);
@@ -287,13 +288,12 @@ function booleanEntries(value: JsonValue | undefined): Map<string, boolean> {
  */
 export async function projectDirs(io: DiscoveryIo, cwd: string, home: string): Promise<string[]> {
   if (isInside(HOST, home, cwd)) return [];
-  const inHome = isInside(HOST, cwd, home);
   const dirs: string[] = [];
   let dir = cwd;
   for (let i = 0; i < MAX_WALK; i++) {
     if (isInside(HOST, home, dir)) break;
     dirs.push(dir);
-    if (await io.hasGit(dir, [inHome ? home : dir])) return dirs;
+    if (await io.hasGit(dir)) return dirs;
     const up = dirname(dir);
     if (up === dir) break;
     dir = up;

@@ -557,6 +557,21 @@ describe("a trust store keyed by the real path", () => {
     expect(rows.map((row) => row.command)).toContain("/probe");
   });
 
+  test("a refusal of the real folder holds when a link below a trusted folder leads to it", async () => {
+    const key = await trustKey();
+    const grok = await rowsAt("grok", {
+      [join(base, ".grok", "trusted_folders.toml")]: `[folders.${JSON.stringify(base)}]\ntrusted = true\n[folders.${JSON.stringify(key)}]\ntrusted = false\n`,
+      [join(link, ".git", "HEAD")]: "ref",
+      [join(link, ".grok", "skills", "probe", "SKILL.md")]: skill(),
+    });
+    const pi = await rowsAt("pi", {
+      [join(base, ".pi", "agent", "trust.json")]: JSON.stringify({ [base]: true, [key]: false }),
+      [join(link, ".git", "HEAD")]: "ref",
+      [join(link, ".pi", "skills", "probe", "SKILL.md")]: skill(),
+    });
+    expect([...grok, ...pi]).toEqual([]);
+  });
+
   test("pi loads a trusted project reached through a link", async () => {
     const key = await trustKey();
     const rows = await rowsAt("pi", {

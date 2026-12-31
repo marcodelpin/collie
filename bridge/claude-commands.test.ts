@@ -250,6 +250,14 @@ describe("discoverClaudeCommands", () => {
       const farRows = await discoverClaudeCommands({ home, cwd: join(far, "src"), configDir });
       expect(farRows.map((r) => r.command)).toEqual(["/dotfiles-skill", "/far-skill"]);
 
+      // A checkout whose `.git` is a link to somewhere else still ends the walk at its own root.
+      const inner = join(far, "vendor", "inner");
+      await mkdir(join(inner, ".claude", "skills", "inner-skill"), { recursive: true });
+      await writeFile(join(inner, ".claude", "skills", "inner-skill", "SKILL.md"), skill("inner repo"));
+      await symlink(outside, join(inner, ".git"));
+      const innerRows = await discoverClaudeCommands({ home, cwd: inner, configDir });
+      expect(innerRows.map((r) => r.command)).toEqual(["/dotfiles-skill", "/inner-skill"]);
+
       // A folder that holds the home is no project: its `.claude` is not read.
       await mkdir(join(sandbox, ".claude", "skills", "above-home"), { recursive: true });
       await writeFile(join(sandbox, ".claude", "skills", "above-home", "SKILL.md"), skill("above the home"));

@@ -292,8 +292,8 @@ function atOrUnder(path: string, ancestor: string): boolean {
   return here === ancestor || here.startsWith(ancestor.endsWith(sep) ? ancestor : `${ancestor}${sep}`);
 }
 
-/** `decisions` keyed by path: the nearest folder at or above `cwd` with an entry decides. */
-function nearestDecision(cwd: string, decisions: ReadonlyMap<string, boolean>): boolean {
+/** `decisions` keyed by path: the nearest folder at or above `cwd` with an entry decides, null without one. */
+function nearestDecision(cwd: string, decisions: ReadonlyMap<string, boolean>): boolean | null {
   let dir = resolve(cwd);
   for (let i = 0; i < MAX_TRUST_WALK; i++) {
     const decision = decisions.get(dir);
@@ -302,7 +302,16 @@ function nearestDecision(cwd: string, decisions: ReadonlyMap<string, boolean>): 
     if (up === dir) break;
     dir = up;
   }
-  return false;
+  return null;
+}
+
+/**
+ * Whether the folder an agent stands in is trusted. The agents key a folder by its real path, so that
+ * spelling decides first: a link below a trusted folder does not lend its trust to a project the person
+ * refused. The cwd as the shell spelled it counts only when the real path has no decision.
+ */
+async function trustedAt(cwd: string, decisions: ReadonlyMap<string, boolean>): Promise<boolean> {
+  return nearestDecision(await realPath(cwd), decisions) ?? nearestDecision(cwd, decisions) ?? false;
 }
 
 function decisionsFrom(entries: ReadonlyArray<[string, JsonValue | undefined]>): Map<string, boolean> {
@@ -479,7 +488,7 @@ async function piTrusted(
   const decisions = decisionsFrom(Object.entries(trust));
   // pi keys a folder by its real path (`canonicalizePath`), so a cwd reached through a link is looked up
   // by both spellings.
-  return nearestDecision(cwd, decisions) || nearestDecision(await realPath(cwd), decisions);
+  return trustedAt(cwd, decisions);
 }
 
 async function piRows(
@@ -613,7 +622,7 @@ async function grokTrusted(
   const decisions = decisionsFrom(entries);
   // Grok keys a folder by its real path (live: `/private/var/...` for a cwd under `/var/...`), so the
   // cwd is looked up by both spellings.
-  return nearestDecision(cwd, decisions) || nearestDecision(await realPath(cwd), decisions);
+  return trustedAt(cwd, decisions);
 }
 
 interface GrokPlace {

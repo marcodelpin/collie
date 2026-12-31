@@ -460,6 +460,20 @@ describe("commandsFor with the commands found on the pane's machine", () => {
     });
   });
 
+  it("offers the skills that come with Claude Code, staged in the composer", () => {
+    const all = commandsFor("claude");
+    for (const command of ["/run", "/schedule", "/update-config", "/verify"]) {
+      expect(all.find((c) => c.command === command)).toMatchObject({ takesArg: true, common: false });
+    }
+  });
+
+  it("describes the project's own skill when it has the name of a skill that comes with Claude Code", () => {
+    const mine = { command: "/verify", description: "Check the weld", argHint: "[seam]" };
+    const rows = commandsFor("claude", [], [mine]).filter((c) => c.command === "/verify");
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ description: "Check the weld", argHint: "[seam]", takesArg: true });
+  });
+
   it("leaves shipped built-in rows untouched when a discovered file shares the name", () => {
     const local = { command: "/clear", description: "My own clear", argHint: "[force]" };
     const rows = commandsFor("claude", [], [local]).filter((c) => c.command === "/clear");
