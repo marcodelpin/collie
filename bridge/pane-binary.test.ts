@@ -75,14 +75,15 @@ describe("paneBinaryOf — the file the pane's harness runs", () => {
   });
 
   test.skipIf(process.platform !== "linux")("procProbe reads a live process's PATH and follows the link it ran through", () => {
-    const sleep = Bun.which("sleep");
-    expect(sleep).not.toBeNull();
+    // Not a coreutils program: the Rust coreutils refuse to run under another name. grep waits on its stdin.
+    const grep = Bun.which("grep");
+    expect(grep).not.toBeNull();
     const root = mkdtempSync(join(tmpdir(), "collie-pane-link-"));
     const bin = join(root, "bin");
     mkdirSync(bin);
     const link = join(bin, "claude");
-    symlinkSync(realpathSync(sleep ?? ""), link);
-    const child = Bun.spawn(["claude", "30"], { env: { PATH: bin } });
+    symlinkSync(realpathSync(grep ?? ""), link);
+    const child = Bun.spawn(["claude", "30"], { env: { PATH: bin }, stdin: "pipe" });
     try {
       const real = procProbe(linux);
       for (let i = 0; i < 100 && real.cmdlineOf(child.pid)?.length === 0; i++) Bun.sleepSync(10);
