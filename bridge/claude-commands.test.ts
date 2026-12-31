@@ -236,9 +236,25 @@ describe("discoverClaudeCommands", () => {
       const rows = await discoverClaudeCommands({ home, cwd: repo, configDir });
       expect(rows.map((r) => r.command)).toEqual(["/dotfiles-skill", "/local-skill", "/ok"]);
 
-      // A cwd outside home is ignored for project discovery.
-      const outsideRows = await discoverClaudeCommands({ home, cwd: outside, configDir });
-      expect(outsideRows.map((r) => r.command)).toEqual(["/dotfiles-skill"]);
+      // A repository outside the home is a project too, read up to its own root and never past it.
+      const work = join(sandbox, "work");
+      const far = join(work, "app");
+      await mkdir(join(far, ".git"), { recursive: true });
+      await mkdir(join(far, "src"), { recursive: true });
+      await mkdir(join(far, ".claude", "skills", "far-skill"), { recursive: true });
+      await writeFile(join(far, ".claude", "skills", "far-skill", "SKILL.md"), skill("far repo"));
+      await mkdir(join(work, ".claude", "skills", "above-repo"), { recursive: true });
+      await writeFile(join(work, ".claude", "skills", "above-repo", "SKILL.md"), skill("above the far repo"));
+      await symlink(secretHome, join(far, ".claude", "skills", "escape-to-home"));
+      await symlink(join(outside, "escaped-skill"), join(far, ".claude", "skills", "escape-outside"));
+      const farRows = await discoverClaudeCommands({ home, cwd: join(far, "src"), configDir });
+      expect(farRows.map((r) => r.command)).toEqual(["/dotfiles-skill", "/far-skill"]);
+
+      // A folder that holds the home is no project: its `.claude` is not read.
+      await mkdir(join(sandbox, ".claude", "skills", "above-home"), { recursive: true });
+      await writeFile(join(sandbox, ".claude", "skills", "above-home", "SKILL.md"), skill("above the home"));
+      const aboveRows = await discoverClaudeCommands({ home, cwd: sandbox, configDir });
+      expect(aboveRows.map((r) => r.command)).toEqual(["/dotfiles-skill"]);
     } finally {
       await rm(sandbox, { recursive: true, force: true });
     }

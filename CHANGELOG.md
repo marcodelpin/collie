@@ -23,6 +23,11 @@ Running a crew? Update the lead first; members follow on their own. Details:
 
 ## [Unreleased]
 
+### Fixed
+
+- **The command list shows the skills of a project outside your home folder.** Collie read a project's own skills and commands only when the project was in your home folder. A repository somewhere else, for example in `/srv` or on a second disk, showed none of them and Collie did not say so. It now reads the project's `.claude` folder wherever the repository is, up to the root of the repository and not past it. The same is true for the skills of Codex and the other agents.
+- **The command list has the skills that come with Claude Code.** Sixteen of them were missing, for example `/run`, `/verify`, `/schedule` and `/update-config`. A tap puts the name in the message box and sends nothing.
+
 ## [1.34.1] - 2026-12-28
 
 ### Added

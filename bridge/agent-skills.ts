@@ -1,7 +1,6 @@
 import { realpath } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join, resolve, sep } from "node:path";
 
-import { HOST, isInside } from "./host.ts";
 import { containedRealpath } from "./journal/files.ts";
 import type { JsonObject, JsonValue } from "./json.ts";
 import {
@@ -806,17 +805,9 @@ export async function discoverAgentSkills(
   const diskIo = io ?? discoveryDiskIo;
   const realHome = io === undefined ? await containedRealpath(where.home, where.home) : where.home;
   if (realHome === null) return [];
-  const realCwd =
-    where.cwd === null
-      ? null
-      : io === undefined
-        ? await containedRealpath(where.cwd, realHome)
-        : isInside(HOST, where.cwd, realHome)
-          ? where.cwd
-          : null;
-  // On real disk `realCwd` is already verified inside `realHome`; when a custom `io` is supplied for
-  // unit tests, keep the caller's spelling so symlink-keyed trust tests can exercise both paths.
-  const walkCwd = realCwd === null ? null : io === undefined ? realCwd : where.cwd;
+  // On real disk the walk starts from the resolved cwd; when a custom `io` is supplied for unit tests,
+  // keep the caller's spelling so symlink-keyed trust tests can exercise both paths.
+  const walkCwd = where.cwd === null || io !== undefined ? where.cwd : await containedRealpath(where.cwd, where.cwd);
   const dirs = walkCwd === null ? [] : await projectDirs(diskIo, walkCwd, realHome);
   const projectRoots: readonly string[] = dirs.length > 0 ? [dirs.at(-1)!] : [];
   const budget = scanBudget(warnCut, where.mask);

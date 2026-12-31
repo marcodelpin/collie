@@ -90,6 +90,23 @@ const CLAUDE: readonly AgentCommand[] = [
   { command: "/terminal-setup", description: "Configure terminal keybindings (e.g. Shift+Enter)", takesArg: false, argHint: "", common: false, dangerous: false },
   { command: "/theme", description: "Change the color theme", takesArg: false, argHint: "", common: false, dangerous: false },
   { command: "/vim", description: "Toggle Vim editing mode for the prompt", takesArg: false, argHint: "", common: false, dangerous: false },
+  // Bundled skills. Each takes free text, so a tap puts the name in the composer and sends nothing.
+  { command: "/batch", description: "Split a large change into units and run them in parallel", takesArg: true, argHint: "<instruction>", common: false, dangerous: false },
+  { command: "/claude-api", description: "Load the Claude API reference, or migrate and audit API code", takesArg: true, argHint: "[task]", common: false, dangerous: false },
+  { command: "/claude-approvals", description: "Edit, explain, or tune a Claude Approvals policy", takesArg: true, argHint: "[request]", common: false, dangerous: false },
+  { command: "/dataviz", description: "Design guidance for charts, graphs, and dashboards", takesArg: true, argHint: "[request]", common: false, dangerous: false },
+  { command: "/debug", description: "Turn on debug logging and troubleshoot this session", takesArg: true, argHint: "[description]", common: false, dangerous: false },
+  { command: "/eval-builder", description: "Test code review on this repository's past bugs", takesArg: true, argHint: "[question]", common: false, dangerous: false },
+  { command: "/fewer-permission-prompts", description: "Allow common read-only calls so fewer prompts appear", takesArg: true, argHint: "[request]", common: false, dangerous: false },
+  { command: "/plugin-authoring", description: "Load the reference for writing a mod", takesArg: true, argHint: "[request]", common: false, dangerous: false },
+  { command: "/run", description: "Launch and drive the project's app to see a change working", takesArg: true, argHint: "[request]", common: false, dangerous: false },
+  { command: "/run-skill-generator", description: "Teach /run and /verify how to start this project's app", takesArg: true, argHint: "[request]", common: false, dangerous: false },
+  { command: "/schedule", description: "Create, update, list, or run cloud scheduled tasks", takesArg: true, argHint: "[description]", common: false, dangerous: false },
+  { command: "/ship", description: "Commit, push, open a pull request, then review and watch it", takesArg: true, argHint: "[level] [pr]", common: false, dangerous: false },
+  { command: "/steward", description: "Watch an open pull request and push fixes for it", takesArg: true, argHint: "[pr]", common: false, dangerous: false },
+  { command: "/update-config", description: "Describe a settings change and let Claude edit settings.json", takesArg: true, argHint: "[request]", common: false, dangerous: false },
+  { command: "/verify", description: "Check a code change by running the app and watching it", takesArg: true, argHint: "[request]", common: false, dangerous: false },
+  { command: "/workflow-authoring", description: "Load the reference for writing workflow scripts", takesArg: true, argHint: "[request]", common: false, dangerous: false },
   { command: "/exit", description: "Exit the CLI (detaches if attached to a background session)", takesArg: false, argHint: "", common: false, dangerous: true },
 ];
 

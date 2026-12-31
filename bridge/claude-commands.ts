@@ -281,16 +281,19 @@ function booleanEntries(value: JsonValue | undefined): Map<string, boolean> {
 /**
  * The folders from `cwd` up to the repository root, nearest first. With no repository above it the
  * cwd alone counts, which is where Claude Code started. The walk never climbs past `home`: a
- * `.claude` there is the personal folder, read once as such.
+ * `.claude` there is the personal folder, read once as such. A repository may live outside the home
+ * (`/srv`, a second disk): its own root bounds it then. A cwd that holds the home, such as `/`, is
+ * no project.
  */
 export async function projectDirs(io: DiscoveryIo, cwd: string, home: string): Promise<string[]> {
-  if (!isInside(HOST, cwd, home)) return [];
+  if (isInside(HOST, home, cwd)) return [];
+  const inHome = isInside(HOST, cwd, home);
   const dirs: string[] = [];
   let dir = cwd;
   for (let i = 0; i < MAX_WALK; i++) {
-    if (dir === home) break;
+    if (isInside(HOST, home, dir)) break;
     dirs.push(dir);
-    if (await io.hasGit(dir, [home])) return dirs;
+    if (await io.hasGit(dir, [inHome ? home : dir])) return dirs;
     const up = dirname(dir);
     if (up === dir) break;
     dir = up;
@@ -687,13 +690,7 @@ export async function discoverClaudeCommands(opts: DiscoverOptions): Promise<Cla
   const { home, configDir } = opts;
   const realHome = opts.io === undefined ? await containedRealpath(home, home) : home;
   const realCwd =
-    opts.cwd === null || realHome === null
-      ? null
-      : opts.io === undefined
-        ? await containedRealpath(opts.cwd, realHome)
-        : isInside(HOST, opts.cwd, realHome)
-          ? opts.cwd
-          : null;
+    opts.cwd === null || opts.io !== undefined ? opts.cwd : await containedRealpath(opts.cwd, opts.cwd);
   const dirs = realCwd === null || realHome === null ? [] : await projectDirs(io, realCwd, realHome);
   const personalRoots = [configDir, home];
 

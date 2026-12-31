@@ -623,6 +623,16 @@ describe("discoverAgentSkills: real-disk containment and size bounds", () => {
         expect(codexRows.map((r) => r.command)).toEqual(["$inside_codex", "$inside_project"]);
         expect(JSON.stringify(codexRows)).not.toContain("SENTINEL");
 
+        // A repository outside the home is read up to its own root, and a link out of it is refused.
+        const farRepo = join(sandbox, "work", "far-repo");
+        const farSkills = join(farRepo, ".agents", "skills");
+        mkdirSync(join(farRepo, ".git"), { recursive: true });
+        mkdirSync(join(farSkills, "far"), { recursive: true });
+        writeFileSync(join(farSkills, "far", "SKILL.md"), skill("far repo", "name: far\n"));
+        symlinkSync(repoBSkillDir, join(farSkills, "sibling"));
+        const farRows = await discoverAgentSkills("codex", { home, cwd: farRepo, env: {} });
+        expect(farRows.map((r) => r.command)).toEqual(["$far", "$inside_codex"]);
+
         // Antigravity plugin containment: a symlink inside plugin-a pointing to a valid skill in `~/.gemini/skills`
         // (inside home, but outside plugin-a's own root) is refused while plugin-a's own skill loads.
         const geminiUserSkill = join(home, ".gemini", "skills", "user-gemini");
