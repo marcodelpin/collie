@@ -63,7 +63,12 @@ function matching(all: readonly AgentCommand[], q: string): readonly AgentComman
 function withNewHits(hits: readonly AgentCommand[], all: readonly AgentCommand[], q: string): readonly AgentCommand[] {
   const shown = new Set(hits.map((c) => c.command));
   const newer = new Map(all.map((c) => [c.command, c] as const));
-  return [...hits.map((c) => newer.get(c.command) ?? c), ...matching(all, q).filter((c) => !shown.has(c.command))];
+  // A row that loses its description gets shorter and moves the rows below it under a finger: it waits for the next search.
+  const reworded = (c: AgentCommand): AgentCommand => {
+    const next = newer.get(c.command);
+    return next === undefined || (next.description === "" && c.description !== "") ? c : next;
+  };
+  return [...hits.map(reworded), ...matching(all, q).filter((c) => !shown.has(c.command))];
 }
 
 const NO_ROWS: readonly AgentCommand[] = [];

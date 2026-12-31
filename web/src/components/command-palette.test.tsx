@@ -233,6 +233,31 @@ describe("CommandPalette", () => {
     expect(screen.getAllByText("/verify")).toHaveLength(1);
   });
 
+  it("keeps a shown row's description line when the project's own skill has none, so no row below moves", async () => {
+    let answer: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    server.use(
+      http.get("/api/pane/w1%3Ap1/claude-commands", async () => {
+        await held;
+        return HttpResponse.json({
+          commands: [
+            { command: "/run", description: "", argHint: "" },
+            { command: "/run-mine", description: "Mine", argHint: "" },
+          ],
+        });
+      }),
+    );
+    const user = userEvent.setup();
+    render(<CommandPalette open onClose={vi.fn()} agent="claude" paneId="w1:p1" onInsert={vi.fn()} onSubmit={vi.fn()} />);
+    await user.type(screen.getByPlaceholderText(/Search \d+ commands/), "/run");
+    expect(await screen.findByText(/^Launch and drive/)).toBeInTheDocument();
+    answer();
+    expect(await screen.findByText("/run-mine")).toBeInTheDocument();
+    expect(screen.getByText(/^Launch and drive/)).toBeInTheDocument();
+  });
+
   it("asks the bridge for any agent pane, and not for a pane with no agent", async () => {
     let calls = 0;
     server.use(
