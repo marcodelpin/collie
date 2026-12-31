@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { commandsFor, isCommandDraft, suggestCommands, type AgentCommand } from "@/lib/agent-commands";
-import { fetchClaudeCommands, type ClaudeCommand } from "@/lib/api";
+import { fetchClaudeCommands } from "@/lib/api";
 import { askCommands, commandAnswerKey, lastCommandAnswer } from "@/lib/command-answers";
 import { canonicalAgent, rowsFor } from "@/lib/operator-scope";
 import type { Scope } from "@/lib/scope";
@@ -9,7 +9,8 @@ import type { OperatorCommand } from "@/lib/types";
 
 // The commands the strip above the box offers for a typed `/` or `$` word. They come from the same list as the
 // command sheet: the shipped commands and the skills and commands the pane's machine has on disk. The machine
-// is asked when the word begins, once per word, so a skill installed a minute ago is there.
+// is asked when the word begins, once per word, so a skill installed a minute ago is there. The chips follow the
+// newest list at once, best match first: a tap on one fills the box and sends nothing.
 
 const NONE: readonly AgentCommand[] = [];
 
@@ -19,53 +20,52 @@ interface Options {
   enabled: boolean;
   agent: string | null | undefined;
   paneId: string | undefined;
+  /** Which process and folder the pane holds: a list belongs to both. */
+  instance: string | undefined;
+  cwd: string | undefined;
   scope: Scope | undefined;
   /** The operator's own rows; where they address the pane they replace the list, and nothing is asked. */
   mine: readonly OperatorCommand[] | undefined;
 }
 
-export function useCommandSuggestions({ draft, enabled, agent, paneId, scope, mine }: Options): readonly AgentCommand[] {
-  const wanted = enabled && isCommandDraft(draft);
+export interface CommandSuggestions {
+  commands: readonly AgentCommand[];
+  /** The first list of this pane is on its way: the row keeps its place until it is here, matches or none. */
+  holdOpen: boolean;
+}
+
+export function useCommandSuggestions({ draft, enabled, agent, paneId, instance, cwd, scope, mine }: Options): CommandSuggestions {
+  const sigil = enabled && isCommandDraft(draft) ? draft.charAt(0) : "";
   const family = canonicalAgent(agent?.toLowerCase().trim() ?? "");
   const host = scope?.host ?? "";
   const session = scope?.session ?? "";
-  const key = commandAnswerKey(scope, paneId, family);
-  const own = wanted && rowsFor(mine ?? [], agent, (row) => row.command).length > 0;
-  const asks = wanted && !own && family !== "" && paneId !== undefined;
-  const [answer, setAnswer] = useState<{ key: string; rows: readonly ClaudeCommand[] } | null>(null);
+  const key = commandAnswerKey({ scope, paneId, instance, cwd, family });
+  const own = sigil !== "" && rowsFor(mine ?? [], agent, (row) => row.command).length > 0;
+  const word = own || family === "" || paneId === undefined ? "" : sigil;
+  // The answers live in lib/command-answers.ts; this only says which read of which pane has ended.
+  const [settled, setSettled] = useState("");
 
   useEffect(() => {
-    if (!asks || paneId === undefined) return;
+    if (word === "" || paneId === undefined) return;
     let live = true;
     const requestScope: Scope = {};
     if (host !== "") requestScope.host = host;
     if (session !== "") requestScope.session = session;
+    setSettled("");
     const run = async () => {
-      const rows = await askCommands(key, () => fetchClaudeCommands(paneId, requestScope));
-      if (live && rows !== null) setAnswer({ key, rows });
+      await askCommands(key, () => fetchClaudeCommands(paneId, requestScope));
+      if (live) setSettled(key);
     };
     void run();
     return () => {
       live = false;
     };
-  }, [asks, key, paneId, host, session]);
+  }, [word, key, paneId, host, session]);
 
-  // A chip on screen keeps its place while the word stays the same: what the answer adds goes after the others.
-  const drawn = useRef<{ draft: string; key: string; rows: readonly AgentCommand[] }>({ draft: "", key: "", rows: NONE });
-  if (!wanted) {
-    drawn.current = { draft: "", key: "", rows: NONE };
-    return NONE;
-  }
-  const found = own ? undefined : answer?.key === key ? answer.rows : lastCommandAnswer(key);
-  const rows = suggestCommands(draft, commandsFor(agent, mine, found));
-  const before = drawn.current;
-  if (before.draft === draft && before.key === key && before.rows.length > 0) {
-    const shown = new Set(before.rows.map((c) => c.command));
-    const added = rows.filter((c) => !shown.has(c.command));
-    if (added.length === 0) return before.rows;
-    drawn.current = { draft, key, rows: [...before.rows, ...added] };
-  } else {
-    drawn.current = { draft, key, rows };
-  }
-  return drawn.current.rows;
+  const found = word === "" ? undefined : lastCommandAnswer(key);
+  const commands = useMemo(
+    () => (sigil === "" ? NONE : suggestCommands(draft, commandsFor(agent, mine, found))),
+    [sigil, draft, agent, mine, found],
+  );
+  return { commands, holdOpen: word !== "" && found === undefined && settled !== key };
 }

@@ -2090,14 +2090,17 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
     document.querySelector<HTMLElement>('[data-slot="composer-actions"] button')?.focus();
   }, [pinCount, pinsOpen]);
   // The suggestions above the box read the same list as the command sheet, the skills on the pane's disk included.
-  const commandSuggestions = useCommandSuggestions({
+  const { commands: commandSuggestions, holdOpen: holdCommandStripOpen } = useCommandSuggestions({
     draft: input,
     enabled: !(locked || direct.active || isShell),
     agent,
     paneId,
+    instance,
+    cwd,
     scope,
     mine: operatorCommands,
   });
+  const commandStripOpen = commandSuggestions.length > 0 || holdCommandStripOpen;
   // What this collie takes as an attachment, off the same one-shot /api/config read. On a bridge
   // that publishes nothing (older than the field, or the read has not landed) `uploadLimits` answers
   // with the contract that shipped before attachments — images, 10 MB — so the button is never
@@ -3974,7 +3977,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
     fileSuggest.loading;
   // The strip over the box shows a typed token's chips: the same rule the branches below draw it by (ADR 0203).
   const fileStripOpen = activeAt !== null && (fileSuggest.suggestions.length > 0 || holdFileStripOpen);
-  const tokenStripOpen = !isShell && (activeAt !== null ? fileStripOpen : commandSuggestions.length > 0);
+  const tokenStripOpen = !isShell && (activeAt !== null ? fileStripOpen : commandStripOpen);
   const onTokenStripRef = useRef(onTokenStrip);
   onTokenStripRef.current = onTokenStrip;
   useEffect(() => {
@@ -4807,11 +4810,11 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
           />
         ) : (
           <SuggestionStrip
-            open={commandSuggestions.length > 0}
+            open={commandStripOpen}
             typed={input}
             containerRef={suggestionStripRef}
             onBlur={onSuggestionStripBlur}
-            source={{ kind: "commands", commands: commandSuggestions, onPick: selectSuggestion }}
+            source={{ kind: "commands", commands: commandSuggestions, holdOpen: holdCommandStripOpen, onPick: selectSuggestion }}
           />
         )}
         {secretOpen ? (
@@ -5463,6 +5466,8 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
         onClose={closeDrawer}
         agent={agent}
         paneId={paneId}
+        instance={instance}
+        cwd={cwd}
         scope={scope}
         mine={operatorCommands}
         onInsert={insertCommand}

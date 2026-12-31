@@ -7,9 +7,20 @@ import type { Scope } from "@/lib/scope";
 /** Panes remembered at most; the one answered longest ago goes first. */
 const MAX_PANES = 64;
 
-/** The key of one pane's list: its machine, session and agent count, so no pane shows another's. */
-export function commandAnswerKey(scope: Scope | undefined, paneId: string | undefined, family: string): string {
-  return `${scope?.host ?? ""}\0${scope?.session ?? ""}\0${paneId ?? ""}\0${family}`;
+export interface CommandAnswerOf {
+  scope: Scope | undefined;
+  paneId: string | undefined;
+  instance: string | undefined;
+  cwd: string | undefined;
+  family: string;
+}
+
+/**
+ * The key of one pane's list. The machine, session, pane and agent count, and so do the process in the pane and its
+ * folder: another project, or a new agent in the same pane, has another list.
+ */
+export function commandAnswerKey({ scope, paneId, instance, cwd, family }: CommandAnswerOf): string {
+  return [scope?.host, scope?.session, paneId, instance, cwd, family].map((part) => part ?? "").join("\0");
 }
 
 type Read = () => Promise<readonly ClaudeCommand[]>;
@@ -40,7 +51,7 @@ async function ask(key: string, read: Read): Promise<readonly ClaudeCommand[] | 
 
 /**
  * Asks the pane's machine for its list, with `read`; null on any fault (an older bridge or member, one that
- * does not answer). `key` names machine, session, pane and agent, so one machine's rows are never another's. An
+ * does not answer). `key` ({@link commandAnswerKey}) names the pane and what runs in it, so one machine's rows are never another's. An
  * open that comes while the pane is still being asked shares that read. Closing the sheet does not stop
  * it: a slow answer is what the next opening starts from. The read ends at the API's own time limit.
  */

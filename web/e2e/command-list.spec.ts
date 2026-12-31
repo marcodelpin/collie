@@ -35,6 +35,10 @@ test("the command sheet has every skill with no search, and a tap puts it in the
   const row = page.getByRole("dialog").getByText(OWN, { exact: true });
   await row.scrollIntoViewIfNeeded();
   await expect(row).toBeInViewport();
+  // The last skill of 300 is there too: the list is not cut.
+  const last = page.getByRole("dialog").getByText("/skill-299", { exact: true });
+  await last.scrollIntoViewIfNeeded();
+  await expect(last).toBeInViewport();
   await row.click();
   await expect(page.locator("textarea").first()).toHaveValue(`${OWN} `);
 });

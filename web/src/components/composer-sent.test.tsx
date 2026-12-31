@@ -297,6 +297,8 @@ describe("Composer: the suggestion strip", () => {
   });
 });
 
+// covers: web/src/hooks/use-command-suggestions.ts
+// covers: web/src/components/suggestion-strip.tsx
 describe("Composer: one strip, two sources (#475)", () => {
   const SENT = { name: "Suggestions from Sent" };
   const COMMANDS = { name: "Agent commands" };
@@ -361,19 +363,40 @@ describe("Composer: one strip, two sources (#475)", () => {
     expect(recordedSends()).toEqual([]);
   });
 
-  it("adds a list that comes late after the chips on screen, and moves none of them", async () => {
-    const machine = serveCommands([{ command: "/compass", description: "Mine", argHint: "", usedRank: 1 }]);
+  it("ranks a list that comes late at once: the exact name of a skill in use comes before the shipped matches", async () => {
+    const machine = serveCommands([{ command: "/st", description: "Mine", argHint: "", usedRank: 1 }]);
     renderComposer({ isShell: false, agent: "claude" });
-    await userEvent.type(box(), "/comp");
+    await userEvent.type(box(), "/st");
     await waitFor(() => expect(isOpen(COMMANDS)).toBe(true));
-    const before = chipNames();
-    expect(before).not.toContain("/compass");
+    expect(chipNames()).not.toContain("/st");
     machine.release();
-    await screen.findByRole("button", { name: "/compass" });
-    expect(chipNames()).toEqual([...before, "/compass"].slice(0, SUGGEST_LIMIT));
-    // With the next letter the ranking is new, and the command the person uses comes first.
-    await userEvent.type(box(), "a");
-    expect(chipNames()[0]).toBe("/compass");
+    await screen.findByRole("button", { name: "/st" });
+    expect(chipNames()[0]).toBe("/st");
+  });
+
+  it("keeps the row open while the first list is on its way, and closes it when nothing matches", async () => {
+    const machine = serveCommands([{ command: "/pppr-status", description: "PR status", argHint: "" }]);
+    renderComposer({ isShell: false, agent: "claude" });
+    await userEvent.type(box(), "/ppp");
+    expect(isOpen(COMMANDS)).toBe(true);
+    expect(chipNames()).toEqual([]);
+    machine.release();
+    await screen.findByRole("button", { name: "/pppr-status" });
+    await userEvent.type(box(), "zzz");
+    await waitFor(() => expect(isOpen(COMMANDS)).toBe(false));
+  });
+
+  it("forgets a list whose next read fails, and asks again with the next word", async () => {
+    const machine = serveCommands([{ command: "/pppr-status", description: "PR status", argHint: "" }]);
+    machine.release();
+    renderComposer({ isShell: false, agent: "claude" });
+    await userEvent.type(box(), "/ppp");
+    await screen.findByRole("button", { name: "/pppr-status" });
+    await userEvent.clear(box());
+    server.use(http.get("/api/pane/w1%3Ap1/claude-commands", () => new HttpResponse(null, { status: 501 })));
+    await userEvent.type(box(), "/ppp");
+    await waitFor(() => expect(isOpen(COMMANDS)).toBe(false));
+    expect(screen.queryByRole("button", { name: "/pppr-status" })).toBeNull();
   });
 
   it("asks the machine nothing for a plain text", async () => {

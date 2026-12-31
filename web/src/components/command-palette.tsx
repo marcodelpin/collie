@@ -21,6 +21,9 @@ interface CommandPaletteProps {
   agent: string | undefined | null;
   /** The pane the palette types into; its machine is asked which skills Claude Code would load there. */
   paneId?: string;
+  /** Which process and folder the pane holds: the kept answer belongs to both. */
+  instance?: string | undefined;
+  cwd?: string | undefined;
   scope?: Scope;
   /** The operator's own rows (`commands.toml`); they replace the catalog on panes they address. */
   mine?: readonly OperatorCommand[];
@@ -103,9 +106,9 @@ function RowsSkeleton() {
 
 export function CommandPalette({ open, onClose, ...pane }: CommandPaletteProps) {
   useLocale();
-  const { agent, paneId, scope, mine } = pane;
+  const { agent, paneId, instance, cwd, scope, mine } = pane;
   const family = canonicalAgent(agent?.toLowerCase().trim() ?? "");
-  const key = commandAnswerKey(scope, paneId, family);
+  const key = commandAnswerKey({ scope, paneId, instance, cwd, family });
   // A pane with no agent (a plain shell) has nothing to load, and the operator's own rows replace the list
   // (ADR 0018). Every other pane asks; the bridge answers an empty list for an agent it has no loader for.
   const asks = family !== "" && paneId !== undefined && rowsFor(mine ?? [], agent, (row) => row.command).length === 0;

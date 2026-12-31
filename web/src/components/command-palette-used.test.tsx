@@ -33,12 +33,15 @@ function shown(): string[] {
 }
 
 const shippedCommon = commandsFor("claude").filter((c) => c.common).map((c) => c.command);
+/** Every other command, in order of name, with these found ones among them. */
+const others = (...unused: string[]) =>
+  [...commandsFor("claude").filter((c) => !c.common).map((c) => c.command), ...unused].toSorted((a, b) => a.localeCompare(b));
 
 describe("CommandPalette, the most used commands", () => {
-  it("shows them above the shipped ones, most used first, and leaves unused found ones to the search", async () => {
+  it("shows them above the shipped ones, most used first, and the unused found ones among the others", async () => {
     await open([found("/aaa"), found("/wrap-up", 2), found("/try-again", 1)]);
     expect(screen.getByText("Most used")).toBeInTheDocument();
-    expect(shown()).toEqual(["/try-again", "/wrap-up", ...shippedCommon]);
+    expect(shown()).toEqual(["/try-again", "/wrap-up", ...shippedCommon, ...others("/aaa")]);
   });
 
   it("puts a most used command into the box and never submits it", async () => {
@@ -48,15 +51,15 @@ describe("CommandPalette, the most used commands", () => {
     expect(props.onSubmit).not.toHaveBeenCalled();
   });
 
-  it("without a rank, as from an older bridge, shows the shipped ones alone", async () => {
+  it("without a rank, as from an older bridge, shows no used section", async () => {
     await open([found("/wrap-up"), found("/try-again")]);
     expect(screen.queryByText("Most used")).toBeNull();
-    expect(shown()).toEqual(shippedCommon);
+    expect(shown()).toEqual([...shippedCommon, ...others("/wrap-up", "/try-again")]);
   });
 
   it("shows a shipped command that is also used once, with its two taps", async () => {
     const props = await open([found("/clear", 1), found("/wrap-up", 2)]);
-    expect(shown()).toEqual(["/clear", "/wrap-up", ...shippedCommon.filter((c) => c !== "/clear")]);
+    expect(shown()).toEqual(["/clear", "/wrap-up", ...shippedCommon.filter((c) => c !== "/clear"), ...others()]);
     await userEvent.click(screen.getByText("/clear"));
     expect(props.onSubmit).not.toHaveBeenCalled();
     expect(screen.getByText("Confirm?")).toBeInTheDocument();
