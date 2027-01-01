@@ -181,4 +181,30 @@ describe("Add to it and Replace over a draft whose cursor is not at its end (iss
     }
   });
 
+
+  test("a draft whose second line opens with a ! hides no shell mark that comes at the desk (collie-5i5)", async () => {
+    const draft = "\n! note";
+    for (const [key, at] of [["ctrl+e", 4], ["Backspace", draft.length]] as const) {
+      const pane = new CursorPane(draft, at);
+      pane.shellOn = key;
+      const answer = await rig({ pane }).send(" later", { mode: "append", rowsHash: OFFERED });
+      expect(answer.receipt, key).toMatchObject({ outcome: "refused", reason: "draft_present" });
+      expect(pane.calls.filter((call) => !call.endsWith(PROBE)), key).toEqual([]);
+      expect(pane.keysSeen, key).not.toContain("Enter");
+    }
+  });
+
+  test("a box that grows to its scroll height still shows the shell mark on its prompt row: no Enter (collie-5i5)", async () => {
+    const draft = Array.from({ length: 99 }, () => "a").join("\n");
+    for (const text of ["\n!note", "\nnote"]) {
+      const pane = new CursorPane(draft, draft.length);
+      pane.afterInput = (_pane, what) => {
+        if (!what.endsWith(PROBE)) pane.shell = true;
+      };
+      const answer = await rig({ pane }).send(text, { mode: "append", rowsHash: OFFERED });
+      expect(answer.receipt, text).toMatchObject({ outcome: "typed_not_submitted" });
+      expect(pane.keysSeen, text).not.toContain("Enter");
+    }
+  });
+
 });

@@ -8,6 +8,9 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { muxAck, muxOk, type MuxAck, type MuxGrid, type MuxOutcome } from "../mux/types.ts";
+import { parseAnsi } from "../../web/src/lib/ansi.ts";
+import { splitLines } from "../../web/src/lib/blocks.ts";
+import { findInputFrame } from "../../web/src/lib/surface/frame.ts";
 import { loadProfiles, profileFor } from "../../web/src/lib/surface/profile.ts";
 import type { SendAnswer } from "../../web/src/lib/surface/send.ts";
 import type { Surface } from "../../web/src/lib/surface/surface.ts";
@@ -39,6 +42,8 @@ class Pane {
   stuck = false;
   /** Runs once the box was written to, before the next read. */
   onType: ((text: string) => void) | null = null;
+  /** Runs once keys were pressed, before the next read. */
+  onKeys: (() => void) | null = null;
   readonly asMessage: string[] = [];
   readonly asShell: string[] = [];
   readonly typed: string[] = [];
@@ -66,6 +71,7 @@ class Pane {
     this.keys.push(...keys);
     this.waiting.push(...keys.map((key) => `<${key}>`));
     this.drain();
+    this.onKeys?.();
     return Promise.resolve(muxAck());
   };
   private drain(): void {
@@ -190,6 +196,31 @@ describe("a message never goes into an empty shell-mode box without a question",
     expect((await send(TEXT, { mode: "replace", rowsHash: offer.rowsHash })).receipt?.outcome).toBe("sent");
     expect(pane.asShell).toEqual([]);
     expect(pane.asMessage).toEqual([TEXT]);
+  });
+
+  test("! typed at the desk once Replace emptied the box, or after the draft was emptied there: asked about (collie-5i5)", async () => {
+    for (const when of ["cleared", "before"] as const) {
+      const { pane, send } = rig();
+      pane.box = "old words";
+      const offer = await send(TEXT);
+      expect(offer.receipt, when).toMatchObject({ outcome: "refused", reason: "draft_present" });
+      let turned = false;
+      const turn = (): void => {
+        if (turned || pane.box !== "") return;
+        turned = true;
+        pane.shell = true;
+      };
+      if (when === "before") {
+        pane.box = "";
+        turn();
+      } else pane.onKeys = turn;
+      const again = await send(TEXT, { mode: "replace", rowsHash: offer.rowsHash });
+      expect(turned, when).toBe(true);
+      asked(again, pane);
+      // The offer now shows the mark, so the same tap is a yes to it.
+      expect((await send(TEXT, { mode: "replace", rowsHash: again.rowsHash })).receipt?.outcome, when).toBe("sent");
+      expect([pane.asMessage, pane.asShell], when).toEqual([[TEXT], []]);
+    }
   });
 
   test("Add to it after the shell line was emptied at the desk asks again", async () => {
@@ -378,9 +409,24 @@ describe("a text that starts with ! is the person's own shell command, as before
   });
 });
 
-test("a box drawn with no prompt mark that holds a ! as text is no shell-mode box", () => {
-  for (const [row, text, want] of [["! ls", "ls", true], ["!", "", true], ["! !ls", "!ls", true], ["! note", "! note", false], ["!", "!", false], ["\u276f ! note", "! note", false]] as const) {
-    expect(shellMode([row], { interior: { prompt: 0, text } }), row).toBe(want);
+test("the mark is what the profile's prompt row shows in place of its glyph, never a ! of the draft", () => {
+  const box = (...rows: string[]): string[] => ["\u25cf Ready.", "", "\u2500".repeat(80), ...rows, "\u2500".repeat(80), "  ? for shortcuts"];
+  const claude = loadProfiles().get("claude")!.idle;
+  const read = (rows: string[], idle = claude): boolean | null => shellMode(findInputFrame(splitLines(parseAnsi(rows.join("\n"))), idle));
+  for (const [rows, want] of [
+    [["! ls"], true],
+    [["!"], true],
+    [["! !ls"], true],
+    [["!", "  ! note"], true],
+    [["\u276f", "  ! note"], false],
+    [["\u276f ! note"], false],
+    [["\u276f note"], false],
+  ] as const) {
+    expect(read(box(...rows)), rows.join("|")).toBe(want);
   }
+  expect(read(["no box here"])).toBeNull();
+  // A harness whose prompt row has no glyph of its own shows a typed ! as text.
+  const bare: typeof claude = { ...claude, frame: { ...claude.frame, prompt: { ...claude.frame.prompt, pattern: "^(?<draft>.*)$" } } };
+  expect(read(box("! note"), bare)).toBe(false);
   expect(readFileSync(join(import.meta.dir, "shell-mode.ts"), "utf8")).not.toMatch(/claude|cursor/iu);
 });

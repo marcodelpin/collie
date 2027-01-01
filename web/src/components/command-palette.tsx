@@ -216,15 +216,16 @@ function PaletteBody({ answerKey, asks, tall, family, onClose, agent, paneId, sc
     downOnNothing.current = false;
   }
 
-  function pick(c: AgentCommand) {
+  function pick(drawn: AgentCommand) {
+    // The drawn row stays as it was; what the tap does comes from the row that applies now: the operator's own
+    // confirm mark or argument may have come since (collie-07p, collie-5i5).
+    const c = commandsFor(agent, mine).find((own) => own.command === drawn.command) ?? drawn;
     if (c.takesArg) {
       onInsert(`${c.command} `);
       onClose();
       return;
     }
-    // The drawn row stays as it was; the operator's own confirm mark may have come since (collie-07p).
-    const asksFirst = commandsFor(agent, mine).find((own) => own.command === c.command)?.dangerous ?? c.dangerous;
-    if (asksFirst && !confirm(c.command)) return; // first tap arms the confirm
+    if (c.dangerous && !confirm(c.command)) return; // first tap arms the confirm
     reset();
     onSubmit(c.command);
     onClose();

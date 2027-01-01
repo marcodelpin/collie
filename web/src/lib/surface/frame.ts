@@ -50,6 +50,9 @@ export interface RowSpan {
   readonly last: number;
 }
 
+/** What stands in front of the draft hole of a box in shell mode. */
+const SHELL_MARK = /^\s*!\s*$/u;
+
 /** Which profile anchor matched. `top`, `prompt` and `bottom` are on every frame. */
 export type FrameAnchorHit = "top" | "label" | "prompt" | "draft" | "bottom" | "placeholder-text" | "placeholder-sgr" | "placeholder-fg";
 
@@ -94,6 +97,12 @@ export interface Frame {
    * reads it as blank (cues.ts `readCuesFor`). Absent otherwise.
    */
   readonly ownPrompt?: { readonly row: number; readonly end: number };
+  /**
+   * The prompt row shows a bare `!` in the place of the prompt glyph: Enter runs the box as a shell command. Read from
+   * what the profile's prompt anchor took in front of the draft hole, so a `!` in the draft is never one. Absent
+   * otherwise, and where the prompt row is out of view.
+   */
+  readonly shellMark?: true;
   /**
    * The box may hide the head of its draft above its view (`idle.frame.scroll`), so `interior.text` is
    * only the tail and never the whole draft ({@link wholeDraft}). Set in one of two ways: a box whose
@@ -905,7 +914,8 @@ export function frameAt(rows: readonly FrameRow[], bottom: number, idle: IdlePro
     volatile: { above, status, footer, named },
     anchorsHit,
   };
-  return promptScrolled ? { ...frame, scrolled: true } : frame;
+  const marked: Frame = SHELL_MARK.test(texts[prompt]!.slice(0, holeStart)) ? { ...frame, shellMark: true } : frame;
+  return promptScrolled ? { ...marked, scrolled: true } : marked;
 }
 
 /**
@@ -1163,7 +1173,8 @@ function interiorFrameAt(rows: readonly FrameRow[], bottom: number, idle: IdlePr
     anchorsHit,
   };
   const read: Frame = popup === null ? baseFrame : { ...baseFrame, popup };
-  const frame: Frame = promptScrolled ? { ...read, scrolled: true } : read;
+  const marked: Frame = SHELL_MARK.test(texts[prompt]!.slice(0, holeStart)) ? { ...read, shellMark: true } : read;
+  const frame: Frame = promptScrolled ? { ...marked, scrolled: true } : marked;
   const hinted = hint === null ? frame : { ...frame, hint };
   // The layout's own prompt glyph (`ownPrompt`): only on a box whose every row the profile's `rows` named.
   return idle.frame.ownPrompt === true && c.interior.rows !== null ? { ...hinted, ownPrompt: { row: prompt, end: holeStart } } : hinted;

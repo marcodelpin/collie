@@ -4023,7 +4023,7 @@ export class SendProtocol {
    * {@link rowsSeen}) and a hash of the box's text as that read showed it, or null with no box (an
    * offer is a yes to one draft, {@link offerDraftSeen}).
    */
-  private readonly issued = new Map<string, { readonly loose: string; readonly clock: string; readonly draft: string | null }>();
+  private readonly issued = new Map<string, IssuedForms>();
 
   constructor(private readonly deps: SendDeps) {
     this.now = deps.now ?? (() => Date.now());
@@ -6131,13 +6131,14 @@ export class SendProtocol {
       state.marks.s0 = s0;
       this.lap(state, "clear");
     }
+    // Once more before the key that deletes the mark: it may have come with the clear (collie-5i5).
+    keepsMode(asked);
     if (request.mode === "replace" && shellOf(s0) === true) {
       s0 = await this.leaveShellMode(state);
       state.marks.s0 = s0;
       this.lap(state, "clear");
     }
     keepsMode(s0);
-    keepsMode(asked);
 
     if (!state.command && !state.noticeKey) {
       // A lone upload path is one paste on every multiplexer (the write per line), so the harness may attach it there too (uploadAlone).
@@ -6838,7 +6839,7 @@ export class SendProtocol {
   }
 
   /** A rows hash a read handed out, with its loose and clock forms ({@link Snap.looseHash}, {@link Snap.clockHash}); the oldest goes past {@link ISSUED_MAX}. */
-  private noteIssued(exact: string, forms: { readonly loose: string; readonly clock: string; readonly draft: string | null }): void {
+  private noteIssued(exact: string, forms: IssuedForms): void {
     this.issued.delete(exact);
     this.issued.set(exact, forms);
     if (this.issued.size <= ISSUED_MAX) return;
@@ -6897,10 +6898,12 @@ export class SendProtocol {
     const { request } = state;
     if (request.mode !== "append" && request.mode !== "replace") return;
     const { frame, surface } = s0;
-    if (frame === null || surface.turn === "unknown" || surface.modal !== "none" || surface.composer !== "draft") return;
+    if (frame === null || surface.turn === "unknown" || surface.modal !== "none") return;
     const box = boxText(frame);
-    if (box.length === 0 || this.residueOf(state, s0) > 0) return;
     const seen = request.rowsHash;
+    // An empty box that turned to shell mode since the offer: a Replace would delete a mark nobody was shown.
+    if (box.length === 0 && seen !== undefined && shellOf(s0) === true && this.issued.get(seen)?.shell === false) throw draftRefusal(state, s0);
+    if (surface.composer !== "draft" || box.length === 0 || this.residueOf(state, s0) > 0) return;
     if (seen !== undefined && (seen === s0.rowsHash || this.issued.get(seen)?.draft === draftName(s0))) return;
     throw draftRefusal(state, s0);
   }
@@ -7383,7 +7386,7 @@ export class SendProtocol {
     const viewed = secretView(state.request.text, suggestionTailView(state.ghost, state.request.text, ghostView(state.ghost, read)));
     const snap = completionTailView(state.match, state.request.text, viewed);
     // The box as this read shows it: offerDraftSeen holds a later view against it.
-    this.noteIssued(read.rowsHash, { loose: read.looseHash, clock: read.clockHash, draft: draftName(snap) });
+    this.noteIssued(read.rowsHash, { loose: read.looseHash, clock: read.clockHash, draft: draftName(snap), shell: shellOf(snap) });
     state.previousRead = state.lastRead;
     state.lastRead = snap;
     return snap;
@@ -8633,7 +8636,7 @@ export const DRAFT_TEXT_MAX = 2000;
 
 /** Whether the box of a read is in shell mode ({@link shellMode}); null with no read, or one that cannot say. */
 function shellOf(snap: Snap | null): boolean | null {
-  return snap === null ? null : shellMode(snap.texts, snap.frame);
+  return snap === null ? null : shellMode(snap.frame);
 }
 
 /**
@@ -8644,6 +8647,17 @@ function shellOf(snap: Snap | null): boolean | null {
 function shellFits(text: string, snap: Snap): boolean {
   const shell = shellOf(snap);
   return shell === null || snap.frame === null || (shell || asksForShell(boxText(snap.frame))) === asksForShell(text);
+}
+
+/** What the bridge keeps of a read whose rows hash it handed out. */
+interface IssuedForms {
+  /** {@link Snap.looseHash} and {@link Snap.clockHash}. */
+  readonly loose: string;
+  readonly clock: string;
+  /** {@link draftName}. */
+  readonly draft: string | null;
+  /** {@link shellOf}. */
+  readonly shell: boolean | null;
 }
 
 /** The name of the draft a read shows, for an offer's yes: the box's text and its shell mark. Null with no box. */

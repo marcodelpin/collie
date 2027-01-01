@@ -255,6 +255,18 @@ describe("CommandPalette", () => {
     }
   });
 
+  it("puts a drawn command in the box when the row that applies now takes an argument (collie-5i5)", async () => {
+    const user = userEvent.setup();
+    const row = (takesArg: boolean): OperatorCommand => ({ agent: "claude", command: "/report", description: "Report", takesArg, argHint: "", confirm: false });
+    const props = { open: true, onClose: vi.fn(), agent: "claude", onInsert: vi.fn(), onSubmit: vi.fn() };
+    const { rerender } = render(<CommandPalette {...props} mine={[row(false)]} />);
+    await screen.findByText("/report");
+    rerender(<CommandPalette {...props} mine={[row(true)]} />);
+    await user.click(screen.getByText("/report"));
+    expect(props.onSubmit).not.toHaveBeenCalled();
+    expect(props.onInsert).toHaveBeenCalledExactlyOnceWith("/report ");
+  });
+
   it("asks twice before a row the operator marked confirm", async () => {
     const user = userEvent.setup();
     const props = setup({

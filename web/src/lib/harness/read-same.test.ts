@@ -69,4 +69,12 @@ describe("the advance of a checkbox question with no tabs, which may send the ti
     expect(multiSelectsReadSame(open, ticked, { acts: "answers" })).toBe(false);
     expect(multiSelectsReadSame(open, ticked, { acts: "question" })).toBe(true);
   });
+
+  it("keeps a held advance that only opens the review (OpenCode's one question, collie-5i5)", () => {
+    const [one, two] = ["oc--question--multi.txt", "oc--question--multi--toggled.txt"].map((name) => dialogOf(name, "opencode"));
+    if (one?.kind !== "multi-select" || two?.kind !== "multi-select") throw new Error("the captures are no pick-many question");
+    expect([one.multi.phase === "checkbox" && one.multi.steps, one.multi.phase === "checkbox" && one.multi.advanceKeys]).toEqual([null, ["Tab"]]);
+    expect(multiSelectsReadSame(one.multi, two.multi, { acts: "answers" })).toBe(true);
+  });
+
 });

@@ -262,7 +262,7 @@ export class SurfaceShadow {
     // A read with no styling at all (herdr-core): a draft there may be the placeholder (M78 spec 06).
     const plain = fold.screen.rows !== null && readIsUnstyled(fold.screen.rows);
     // The box is in shell mode: what is typed there runs as a shell command (collie-rwq).
-    const shell = fold.screen.rows !== null && shellMode(fold.screen.rows.map((row) => rowText(row)), frame) === true;
+    const shell = fold.screen.rows !== null && shellMode(frame) === true;
     // A box at its scroll height has no whole draft (null) before any suggestion check (PR 857, issue 854).
     const whole = frame === null ? null : wholeDraft(frame);
     return { box: whole === null ? null : this.showsSuggestion(state!) ? "" : whole, at: fold.screen.at, turn, plain, shell };
