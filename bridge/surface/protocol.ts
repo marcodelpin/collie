@@ -6901,8 +6901,9 @@ export class SendProtocol {
     if (frame === null || surface.turn === "unknown" || surface.modal !== "none") return;
     const box = boxText(frame);
     const seen = request.rowsHash;
-    // An empty box that turned to shell mode since the offer: a Replace would delete a mark nobody was shown.
-    if (box.length === 0 && seen !== undefined && shellOf(s0) === true && this.issued.get(seen)?.shell === false) throw draftRefusal(state, s0);
+    // An empty box in shell mode, and the offer is not known to have shown one (after a bridge restart nothing is):
+    // a Replace would delete a mark nobody was asked about.
+    if (box.length === 0 && seen !== undefined && seen !== s0.rowsHash && shellOf(s0) === true && this.issued.get(seen)?.shell !== true) throw draftRefusal(state, s0);
     if (surface.composer !== "draft" || box.length === 0 || this.residueOf(state, s0) > 0) return;
     if (seen !== undefined && (seen === s0.rowsHash || this.issued.get(seen)?.draft === draftName(s0))) return;
     throw draftRefusal(state, s0);
@@ -8532,6 +8533,8 @@ export class SendProtocol {
       }
       const left = [...text].length;
       if (left === 0) return snap;
+      // Another draft took the box between two batches, one that runs as a shell command: it is not the one to delete.
+      if (pressedAt !== null && shellOf(from) === false && shellOf(snap) === true) throw draftRefusal(state, snap);
       unchanged = text === pressedAt ? unchanged + 1 : 0;
       if (clearAll !== undefined && !allPressed && unchanged >= CLEAR_ALL_AFTER) {
         // `left` is above 0 here: this very read showed a draft the Backspace batches did not move.
@@ -8646,7 +8649,9 @@ function shellOf(snap: Snap | null): boolean | null {
  */
 function shellFits(text: string, snap: Snap): boolean {
   const shell = shellOf(snap);
-  return shell === null || snap.frame === null || (shell || asksForShell(boxText(snap.frame))) === asksForShell(text);
+  // A scrolled box hides how its text opens, so there only the mark says something (collie-5i5).
+  if (shell === null || snap.frame === null || (!shell && snap.frame.scrolled === true)) return true;
+  return (shell || asksForShell(boxText(snap.frame))) === asksForShell(text);
 }
 
 /** What the bridge keeps of a read whose rows hash it handed out. */
@@ -8662,7 +8667,7 @@ interface IssuedForms {
 
 /** The name of the draft a read shows, for an offer's yes: the box's text and its shell mark. Null with no box. */
 function draftName(snap: Snap): string | null {
-  return snap.frame === null ? null : shortHash(`${shellOf(snap) === true ? "! " : ""}${boxText(snap.frame)}`);
+  return snap.frame === null ? null : shortHash(`${shellOf(snap) === true ? "shell" : "message"}\n${boxText(snap.frame)}`);
 }
 
 /**

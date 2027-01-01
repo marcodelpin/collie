@@ -267,6 +267,20 @@ describe("CommandPalette", () => {
     expect(props.onInsert).toHaveBeenCalledExactlyOnceWith("/report ");
   });
 
+  it("takes the argument of a command the pane itself offers once the override is gone (collie-5i5)", async () => {
+    server.use(http.get("/api/pane/w1%3Ap5/claude-commands", () => HttpResponse.json({ commands: [{ command: "/report", description: "Report on a topic", argHint: "<topic>" }] })));
+    const user = userEvent.setup();
+    const own: OperatorCommand = { agent: "claude", command: "/report", description: "Report", takesArg: false, argHint: "", confirm: false };
+    const props = { open: true, onClose: vi.fn(), agent: "claude", paneId: "w1:p5", onInsert: vi.fn(), onSubmit: vi.fn() };
+    const { rerender } = render(<CommandPalette {...props} mine={[own]} />);
+    await screen.findByText("/report");
+    rerender(<CommandPalette {...props} />);
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    await user.click(screen.getByText("/report"));
+    expect(props.onSubmit).not.toHaveBeenCalled();
+    expect(props.onInsert).toHaveBeenCalledExactlyOnceWith("/report ");
+  });
+
   it("asks twice before a row the operator marked confirm", async () => {
     const user = userEvent.setup();
     const props = setup({

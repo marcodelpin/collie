@@ -146,6 +146,7 @@ function PaletteBody({ answerKey, asks, tall, family, onClose, agent, paneId, sc
   const mineRef = useRef(mine);
   mineRef.current = mine;
   const [known] = useState(() => (asks ? lastCommandAnswer(answerKey) : undefined));
+  const [found, setFound] = useState(known);
   const [newest, setNewest] = useState(() => commandsFor(agent, mine, known));
   // Only Claude Code counts what a person uses, so only its answer can change the first screen: no other
   // agent's pane waits. Null while it does.
@@ -185,6 +186,7 @@ function PaletteBody({ answerKey, asks, tall, family, onClose, agent, paneId, sc
       const rows = await askCommands(answerKey, () => fetchClaudeCommands(paneId, requestScope));
       if (!live) return;
       clearTimeout(hold);
+      setFound(rows ?? []);
       const all = commandsFor(agent, mineRef.current, rows ?? []);
       setNewest(all);
       const words = qRef.current;
@@ -219,7 +221,7 @@ function PaletteBody({ answerKey, asks, tall, family, onClose, agent, paneId, sc
   function pick(drawn: AgentCommand) {
     // The drawn row stays as it was; what the tap does comes from the row that applies now: the operator's own
     // confirm mark or argument may have come since (collie-07p, collie-5i5).
-    const c = commandsFor(agent, mine).find((own) => own.command === drawn.command) ?? drawn;
+    const c = commandsFor(agent, mine, found).find((own) => own.command === drawn.command) ?? drawn;
     if (c.takesArg) {
       onInsert(`${c.command} `);
       onClose();

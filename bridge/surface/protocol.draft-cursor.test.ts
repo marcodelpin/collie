@@ -207,4 +207,35 @@ describe("Add to it and Replace over a draft whose cursor is not at its end (iss
     }
   });
 
+
+  test("an offer over a message draft is no yes to a shell draft that reads like it (collie-5i5)", async () => {
+    const pane = new CursorPane("\n! ! echo", 9);
+    const { send } = rig({ pane });
+    const offer = await send("hello");
+    expect(offer.receipt).toMatchObject({ outcome: "refused", reason: "draft_present" });
+    [pane.box, pane.at, pane.shell] = ["\n! echo", 7, true];
+    const answer = await send(" hello", { mode: "append", rowsHash: offer.rowsHash });
+    expect(answer.receipt).toMatchObject({ outcome: "refused", reason: "draft_present" });
+    expect(pane.keysSeen).not.toContain("Enter");
+  });
+
+  test("a shell draft that takes the box between two batches of Replace's keys is not deleted (collie-5i5)", async () => {
+    const pane = new CursorPane("word ".repeat(80).trim(), 399);
+    const press = pane.writeKeys;
+    let turned = false;
+    pane.writeKeys = async (id, keys) => {
+      const ack = await press(id, keys);
+      if (!turned && keys.length > 1) {
+        turned = true;
+        [pane.box, pane.at, pane.shell] = ["note", 4, true];
+      }
+      return ack;
+    };
+    const answer = await rig({ pane }).send("hello there", { mode: "replace", rowsHash: OFFERED });
+    expect(turned).toBe(true);
+    expect(answer.receipt).toMatchObject({ outcome: "refused", reason: "draft_present" });
+    expect(pane.box).toBe("note");
+    expect(pane.keysSeen).not.toContain("Enter");
+  });
+
 });

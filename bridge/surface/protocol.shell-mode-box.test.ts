@@ -223,6 +223,18 @@ describe("a message never goes into an empty shell-mode box without a question",
     }
   });
 
+  test("an offer made before the bridge restarted is no yes to a mark typed since (collie-5i5)", async () => {
+    const { pane, send, restart } = rig();
+    pane.box = "old words";
+    const offer = await send(TEXT);
+    restart();
+    pane.box = "";
+    pane.shell = true;
+    const again = await send(TEXT, { mode: "replace", rowsHash: offer.rowsHash });
+    asked(again, pane);
+    expect((await send(TEXT, { mode: "replace", rowsHash: again.rowsHash })).receipt?.outcome).toBe("sent");
+  });
+
   test("Add to it after the shell line was emptied at the desk asks again", async () => {
     const { pane, send } = rig();
     pane.shell = true;

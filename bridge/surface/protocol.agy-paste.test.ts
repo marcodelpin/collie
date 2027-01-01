@@ -287,4 +287,14 @@ describe("SendProtocol on agy 1.5.30: folded whole pastes and scrolled literal d
     expect(() => parseProfile({ ...base, paste: { bracketed: true, block: true, blockChars: "" } })).toThrow(ProfileError);
     expect(parseProfile({ ...base, paste: { bracketed: true, block: true, blockChars: "\u201c\u2018" } }).paste?.blockChars).toBe("\u201c\u2018");
   });
+
+  test("a Submit of a text whose second line opens with a ! holds while the box hides its first (collie-5i5)", async () => {
+    const pane = new Agy1530Pane(11);
+    const text = ["Intro", "!important", ...Array.from({ length: 10 }, (_, i) => `line ${String(i)}`)].join("\n");
+    pane.box = text;
+    const { send } = rig({ pane, harness: "agy", version: "1.5.30", block: true });
+    // The rows hash is of another screen: only the words in the box let this go.
+    const answer = await send(text, { mode: "submit", rowsHash: "00000000000000" });
+    expect(answer.receipt).toMatchObject({ outcome: "sent" });
+  });
 });

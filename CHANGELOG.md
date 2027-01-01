@@ -28,7 +28,7 @@ Running a crew? Update the lead first; members follow on their own. Details:
 ### Fixed
 
 - **Collie always sees when the message box of Claude Code runs shell commands.** With a draft whose second line starts with `!`, or one of about a hundred lines, Collie could miss that someone at the desk had turned the box to shell mode, and your words ran as a command. It now reads the mark itself, types nothing more and presses no Enter.
-- **Replace asks again when the box turned to shell mode since you looked.** If someone typed `!` at the desk while Replace emptied the box, Collie took the mark out and sent your message without asking.
+- **Replace asks again when the box turned to shell mode since you looked.** If someone typed `!` at the desk while Replace emptied the box, Collie took the mark out and sent your message without asking. This holds also after Collie restarted.
 - **A command in an open list does what your settings say now.** If a command of yours changed to one that takes an argument while the Agent commands sheet was open, a tap sent it without the argument. It now goes into the message box.
 - **Confirm works again at the first tap when a tick changes in an OpenCode question.** The button only opens the review page there, so the tap no longer has to be repeated.
 
