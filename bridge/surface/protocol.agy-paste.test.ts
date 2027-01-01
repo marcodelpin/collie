@@ -297,4 +297,15 @@ describe("SendProtocol on agy 1.5.30: folded whole pastes and scrolled literal d
     const answer = await send(text, { mode: "submit", rowsHash: "00000000000000" });
     expect(answer.receipt).toMatchObject({ outcome: "sent" });
   });
+
+  test("a Submit of a shell line never goes on a scrolled draft that only ends like it (collie-5i5)", async () => {
+    const pane = new Agy1530Pane(2);
+    const { send } = rig({ pane, harness: "agy", version: "1.5.30", block: true });
+    pane.box = "Private notes\necho\nok";
+    const answer = await send("!echo ok", { mode: "submit", rowsHash: "00000000000000" });
+    expect(answer.receipt).toMatchObject({ outcome: "refused", reason: "stale_surface" });
+    expect(pane.keysSeen).not.toContain("Enter");
+    expect(pane.box).toBe("Private notes\necho\nok");
+  });
+
 });

@@ -8649,8 +8649,9 @@ function shellOf(snap: Snap | null): boolean | null {
  */
 function shellFits(text: string, snap: Snap): boolean {
   const shell = shellOf(snap);
-  // A scrolled box hides how its text opens, so there only the mark says something (collie-5i5).
-  if (shell === null || snap.frame === null || (!shell && snap.frame.scrolled === true)) return true;
+  if (shell === null || snap.frame === null) return true;
+  // A scrolled box with no mark hides how its text opens: it may hold a message, and proves no shell line (collie-5i5).
+  if (!shell && snap.frame.scrolled === true) return !asksForShell(text);
   return (shell || asksForShell(boxText(snap.frame))) === asksForShell(text);
 }
 
