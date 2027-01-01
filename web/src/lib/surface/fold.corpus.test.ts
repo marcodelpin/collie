@@ -4,6 +4,8 @@ import { agentOf, CUES_BLIND, fixtureRows, idleFor, incidentScreens, readScreen 
 import { askOf, isFree } from "./surface";
 import { CLAUDE, CORPUS_WALK, FIXTURES, labelOf, LABELS, NEGATIVE, own, WRONG_PROFILE_FREE } from "../../test/surface-fold";
 
+// covers: web/src/lib/surface/fold.ts
+
 // M56 spec 04, the corpus half: the labels, the idle matcher against the modal detector, the negative set and
 // the generic cues alone, over the whole fixture corpus. The fold was one file of 1329 tests and 142 s on a
 // loaded machine; the parts are fold.<part>.test.ts, the shared reads are in src/test/surface-fold.ts.

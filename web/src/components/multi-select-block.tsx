@@ -8,7 +8,7 @@ import { AnswerFieldSurface, answerFieldCopy, stepOf, useAnswerEditor } from "@/
 import { AnswerList } from "@/components/answer-list";
 import { KeyBadge, optionSurface, PromptPanel, QuestionHeading } from "@/components/option-button";
 import { WizardStepper } from "@/components/wizard-stepper";
-import { multiSelectsReadSame, type MultiSelectHeld } from "@/lib/harness/multi-select-model";
+import { canAdvance, multiSelectsReadSame, type MultiSelectHeld } from "@/lib/harness/multi-select-model";
 import { WIZARD_BACK_KEYS, WIZARD_NEXT_KEYS } from "@/lib/harness/wizard-model";
 import { t } from "@/lib/i18n";
 import { useLive } from "@/lib/liveness";
@@ -157,6 +157,7 @@ function CheckboxRow({
   label,
   description,
   checked,
+  keyLabel,
   busy,
   disabled,
   typed,
@@ -166,6 +167,8 @@ function CheckboxRow({
   label: string;
   description?: string;
   checked: boolean;
+  /** The badge printed next to the checkbox (`n` for digit/pointer modes, `❯` or empty for walk mode). */
+  keyLabel?: string;
   busy: boolean;
   disabled: boolean;
   /** The row is the answer field holding someone's words: drawn in the content face. */
@@ -173,6 +176,7 @@ function CheckboxRow({
   onToggle: () => void;
 }) {
   const tone = busy ? "busy" : "default";
+  const badge = keyLabel ?? String(n);
   return (
     <button
       type="button"
@@ -193,7 +197,7 @@ function CheckboxRow({
       >
         {checked ? <Icon name="selected" className="size-3" /> : null}
       </span>
-      <KeyBadge tone={tone}>{n}</KeyBadge>
+      {badge !== "" ? <KeyBadge tone={tone}>{badge}</KeyBadge> : null}
       <span className="min-w-0 flex-1">
         <span className={cn("block text-sm font-medium leading-snug text-foreground", typed && "font-content")}>
           {label}
@@ -243,6 +247,7 @@ function CheckboxPhase({
             label={option.label}
             description={option.description}
             checked={option.checked}
+            keyLabel={multi.toggle === "walk" ? (multi.pointerRow === option.n ? "❯" : "") : undefined}
             busy={sending === `opt-${option.n}`}
             disabled={locked}
             typed={false}
@@ -268,7 +273,7 @@ function CheckboxPhase({
       <button
         type="button"
         data-slot={ADVANCE_SLOT}
-        disabled={locked}
+        disabled={locked || !canAdvance(multi)}
         // The name is on the ATTRIBUTE, not just the text: this same button element is renamed
         // "Next" → "Submit" underneath a user who may already have it focused, and a plain
         // child-text swap on a focused control is not reliably re-announced.

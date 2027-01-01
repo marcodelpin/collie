@@ -171,7 +171,7 @@ const SHELL_DIR = join(import.meta.dirname, "..", "..", "fixtures", "shell-scree
 const SHELLS = readdirSync(SHELL_DIR).map((file) => ({ name: file, texts: readFileSync(join(SHELL_DIR, file), "utf8").replace(/\n$/u, "").split("\n") }));
 const ANCHORED = { anchor: ANCHOR_ROWS };
 
-/** The dialog fixtures the anchored reading misses, measured 2026-11-17: an agent draws more than K rows that are no menu part under them (a palette or a picker over a tall status). On the blind road each of them shows a profile's rows, which reads the whole window. */
+/** The dialog fixtures the anchored reading misses, measured 2026-12-30: an agent draws more than K rows that are no menu part under them (a palette or a picker over a tall status). On the blind road each of them shows a profile's rows, which reads the whole window. */
 const ANCHORED_DIALOG_MISSES = [
   "oc--agents-picker.txt",
   "oc--command-palette-query.txt",
@@ -179,7 +179,6 @@ const ANCHORED_DIALOG_MISSES = [
   "oc--update-available.txt",
   "oc--v226-command-palette.txt",
   "oc--v226-models-picker.txt",
-  "oc--v1195-slash-comp.txt",
   // omp 19's Ask form of several questions (issue 866): its options sit above the folded questions and
   // the Submit row, out of the tail the reading anchors on. Under the omp profile they never read free.
   "omp--v19-1-1-ask-multi--w89.txt",
@@ -192,6 +191,9 @@ const ANCHORED_DIALOG_MISSES = [
 
 /** The one shell screen the anchored reading fires on: a dev server's key list ("press r + enter to restart") that waits for a key. */
 const ANCHORED_SHELL_HITS = ["npm-run-dev-help.txt"];
+
+/** The notices whose key row stands more than K rows over the tail: the anchored reading does not reach them. */
+const ANCHORED_NOTICE_PAST = new Set(["claude--v2303-titled-edge-survey--w160.txt", "claude--v2353-transcript-survey-wrapped-head--w69.txt"]);
 
 describe("the anchored reading (the blind road on a program or an unknown foreground)", () => {
   it("has at least 40 shell screens to read", () => {
@@ -210,11 +212,21 @@ describe("the anchored reading (the blind road on a program or an unknown foregr
     expect(hits.length / SHELLS.length).toBeLessThanOrEqual(0.05);
   });
 
-  it("the false rate on idle screens with no box stays where it was measured (26 of 242 on 2026-12-23, above the 5 % goal)", () => {
+  it("the false rate on idle screens with no box stays where it was measured (20 of 233 on 2027-01-01, notice rows apart)", () => {
     // An idle agent's answer list sits a few rows over its box and status, as a dialog's options do: with
     // no box, K cannot tell the two apart. Kept for the dialog rate, which comes first.
-    const hits = BOX_IDLES.filter((c) => menuSign(c.texts, null, ANCHORED) !== null).length;
-    expect(hits / BOX_IDLES.length).toBeLessThanOrEqual(0.12);
+    // K 5 reaches the key row of a notice over the box too, so those hits are pinned by name, as the
+    // profile-free rate above does, and the rate is taken over the other idle screens: 20 of 233 (0.0858).
+    // The bound 0.088 lets no 21st hit in.
+    const hits = BOX_IDLES.flatMap((c) => {
+      const sign = menuSign(c.texts, null, ANCHORED);
+      return sign === null ? [] : [{ c, sign }];
+    });
+    const onNoticeKeyRow = hits.filter(({ c, sign }) => noticeKeyRowOf(c) === sign.row).map(({ c }) => c.name);
+    expect(onNoticeKeyRow.toSorted()).toEqual(NOTICE_KEY_ROW_HITS.filter((name) => !ANCHORED_NOTICE_PAST.has(name)).toSorted());
+    const rest = BOX_IDLES.filter((c) => !NOTICE_KEY_ROW_HITS.includes(c.name));
+    const other = hits.filter(({ c }) => !NOTICE_KEY_ROW_HITS.includes(c.name)).length;
+    expect(other / rest.length).toBeLessThanOrEqual(0.088);
   });
 
   it("leaves a found box's reading as it was", () => {
