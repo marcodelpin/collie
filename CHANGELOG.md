@@ -40,7 +40,6 @@ Running a crew? Update the lead first; members follow on their own. Details:
 - **Codex's `AGENTS.md` file no longer shows as your first message.** In Chat and History, Codex's injected instructions block at the start of a session is now skipped instead of printed as a message you sent. Nothing to turn on. Thanks @GGGODLIN (#991). ([dfe3cf2](https://github.com/AltanS/collie/commit/dfe3cf2))
 - **`collie doctor` no longer warns on blind sends to Devin panes.** Name-only agents have no input profile yet, so Collie cannot confirm whether a send landed, and `collie doctor` now keeps their send, hold and screen rows informational like a shell's. Nothing to turn on. Thanks @pypeaday (#982). ([cf0ff2c](https://github.com/AltanS/collie/commit/cf0ff2c))
 - **Add to it no longer runs your words as a shell command when the box changes mode at that moment.** If someone typed `!` at the desk while Collie moved the cursor of your draft, your message could run as a command on that machine. Collie now types nothing and shows you the draft again.
-- **A Heads up tip that comes up during a long message no longer stops it.** When Claude Code showed its tip just after a long text scrolled the message box, Collie took the tip's buttons for a question and left the text unsent.
 - **A command you marked to confirm asks first also in a list that was already open.** If your own settings arrived after you opened the Agent commands sheet, one tap sent the command.
 
 ## [1.34.3] - 2026-12-31

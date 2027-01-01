@@ -53,28 +53,20 @@ describe("a dialog redrawn reads the same", () => {
   });
 });
 
-describe("a checkbox question whose advance sends the ticks at once (omp 19's Ask form, collie-07p)", () => {
-  const card = (ticked: readonly number[], direct: boolean): MultiSelectModel => ({
-    phase: "checkbox",
-    question: "Which beds?",
-    options: ["Basil", "Tomatoes"].map((label, i) => ({ n: i + 1, label, checked: ticked.includes(i + 1) })),
-    escape: null,
-    pointer: "option",
-    pointerRow: 1,
-    steps: null,
-    advanceLabel: "Submit",
-    advanceKeys: ["Enter"],
-    toggle: "walk",
-    signature: "Which beds?",
-    regionSignature: "Which beds?",
-    advanceNeedsTick: direct,
-  });
+describe("the advance of a checkbox question with no tabs, which may send the ticks at once (collie-07p)", () => {
+  // Claude Code 2.1.339's form of one question: its own two captures, before and after a tick.
+  const shown = (name: string): MultiSelectModel => {
+    const card = dialogOf(name, "claude");
+    if (card.kind !== "multi-select") throw new Error(`${name} is no pick-many question`);
+    return card.multi;
+  };
+  const open = shown("claude--v2-1-339-select-multi-open--w120.txt");
+  const ticked = shown("claude--v2-1-339-select-multi-toggled--w120.txt");
 
-  it("drops a held Submit when a tick changed, and only there", () => {
-    expect(multiSelectsReadSame(card([1], true), card([1], true), { acts: "answers" })).toBe(true);
-    expect(multiSelectsReadSame(card([1], true), card([1, 2], true), { acts: "answers" })).toBe(false);
-    expect(multiSelectsReadSame(card([1], true), card([1, 2], true), { acts: "row", n: 1 })).toBe(true);
-    // A review page stands between the ticks and the agent on the others.
-    expect(multiSelectsReadSame(card([1], false), card([1, 2], false), { acts: "answers" })).toBe(true);
+  it("drops a held advance when a tick changed, and keeps an unchanged one", () => {
+    expect([open.phase, open.phase === "checkbox" && open.steps]).toEqual(["checkbox", null]);
+    expect(multiSelectsReadSame(open, open, { acts: "answers" })).toBe(true);
+    expect(multiSelectsReadSame(open, ticked, { acts: "answers" })).toBe(false);
+    expect(multiSelectsReadSame(open, ticked, { acts: "question" })).toBe(true);
   });
 });

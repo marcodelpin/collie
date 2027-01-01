@@ -5942,6 +5942,15 @@ export class SendProtocol {
     state.marks.s0 = s0;
     /** The box the request started on: the draft's proof, or a probe, may hand back a later read to go on from. */
     const asked = s0;
+    // A `!` that goes after a draft opens no shell line, so it is no yes to one.
+    const shellAsked = asksForShell(request.text) && (request.mode !== "append" || asked.frame === null || boxText(asked.frame).trim().length === 0);
+    // Someone turned the box to shell mode since a read: nothing is typed (collie-rwq).
+    const keepsMode = (then: Snap): void => {
+      const now = state.lastRead;
+      if (now === null || shellAsked || shellOf(now) !== true || shellOf(then) !== false) return;
+      state.queued = false;
+      throw draftRefusal(state, now);
+    };
     // A suggestion the profile's own colour already marks (issue 854): the run knows its words and colour as
     // if a probe had proven them, so the text Collie types that starts it compares without its rest.
     this.knownSuggestion(state, s0);
@@ -6112,6 +6121,9 @@ export class SendProtocol {
     }
     // The probe showed in the box and went again: the starting harness reads keys, its window ends.
     if (state.starting && state.probed) this.noteFramed(state);
+    // Held against the first read: a cursor moved to the draft's end, or a second probe, goes on from a later
+    // one (collie-07p). Before the clear, which deletes the mark with the draft.
+    keepsMode(asked);
     if (clears) {
       // The draft is the person's (or one a refusal left there): Collie knows only what the box shows.
       // Emptying the box is its own step with its own bound.
@@ -6124,13 +6136,8 @@ export class SendProtocol {
       state.marks.s0 = s0;
       this.lap(state, "clear");
     }
-    // Someone turned the box to shell mode while the probe was read: nothing is typed (collie-rwq). Held against
-    // the first read: a cursor moved to the draft's end, or a second probe, goes on from a later one (collie-07p).
-    const before = state.lastRead;
-    if (before !== null && !asksForShell(request.text) && shellOf(before) === true && (shellOf(s0) === false || shellOf(asked) === false)) {
-      state.queued = false;
-      throw draftRefusal(state, before);
-    }
+    keepsMode(s0);
+    keepsMode(asked);
 
     if (!state.command && !state.noticeKey) {
       // A lone upload path is one paste on every multiplexer (the write per line), so the harness may attach it there too (uploadAlone).
@@ -6163,7 +6170,7 @@ export class SendProtocol {
     this.checkGeneration(state, "typed_not_submitted");
     // The last look before Enter: the box is in the mode S0 read, unless the text itself opens a shell line.
     const [modeThen, modeNow] = [shellOf(s0), shellOf(s1)];
-    if (!asksForShell(request.text) && modeThen !== null && modeNow !== null && modeThen !== modeNow) {
+    if (!shellAsked && modeThen !== null && modeNow !== null && modeThen !== modeNow) {
       throw new Ended("typed_not_submitted", "changed", sawNote(s1, { framed: true, rowsHash: s1.rowsHash, detail: SHELL_MODE_MOVED }));
     }
 

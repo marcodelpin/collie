@@ -166,14 +166,18 @@ describe("Add to it and Replace over a draft whose cursor is not at its end (iss
   });
 
   test("the desk turns the box to shell mode while the cursor is moved: nothing is typed and no Enter (collie-07p)", async () => {
-    for (const key of ["Backspace", "ctrl+e", "Right"]) {
-      const pane = new CursorPane(DRAFT, 7);
-      pane.shellOn = key;
-      const answer = await rig({ pane }).send(" and more", { mode: "append", rowsHash: OFFERED });
-      expect(answer.receipt, key).toMatchObject({ outcome: "refused", reason: "draft_present" });
-      expect(pane.calls.filter((call) => !call.endsWith(PROBE)), key).toEqual([]);
-      expect(pane.keysSeen, key).not.toContain("Enter");
-      expect(pane.box, key).toBe(DRAFT);
+    // A `!` in the words that go after a draft opens no shell line, so it is no yes to one.
+    for (const [text, mode] of [[" and more", "append"], ["\n!important", "append"], ["hello there", "replace"]] as const) {
+      for (const key of ["Backspace", "ctrl+e", "Right"]) {
+        const what = `${mode} ${key} ${JSON.stringify(text)}`;
+        const pane = new CursorPane(DRAFT, 7);
+        pane.shellOn = key;
+        const answer = await rig({ pane }).send(text, { mode, rowsHash: OFFERED });
+        expect(answer.receipt, what).toMatchObject({ outcome: "refused", reason: "draft_present" });
+        expect(pane.calls.filter((call) => !call.endsWith(PROBE)), what).toEqual([]);
+        expect(pane.keysSeen, what).not.toContain("Enter");
+        expect(pane.box, what).toBe(DRAFT);
+      }
     }
   });
 

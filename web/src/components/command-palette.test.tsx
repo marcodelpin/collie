@@ -233,6 +233,28 @@ describe("CommandPalette", () => {
     expect(props.onSubmit).toHaveBeenCalledExactlyOnceWith("/record");
   });
 
+  it("takes the confirm mark of the row that applies to the pane now, by family and by override (collie-07p)", async () => {
+    const own = (agent: string | undefined, confirm: boolean): OperatorCommand => {
+      const row: OperatorCommand = { command: "/status", description: "Status", takesArg: false, argHint: "", confirm };
+      if (agent !== undefined) row.agent = agent;
+      return row;
+    };
+    const cases: readonly (readonly [agent: string, mine: OperatorCommand[], asks: boolean])[] = [
+      ["claude-code", [own("claude", true)], true],
+      ["claude", [own(undefined, true), own("claude", false)], false],
+    ];
+    for (const [agent, mine, asks] of cases) {
+      const user = userEvent.setup();
+      const props = { open: true, onClose: vi.fn(), agent, onInsert: vi.fn(), onSubmit: vi.fn() };
+      const { rerender, unmount } = render(<CommandPalette {...props} />);
+      await screen.findByText("/status");
+      rerender(<CommandPalette {...props} mine={mine} />);
+      await user.click(screen.getByText("/status"));
+      expect(props.onSubmit).toHaveBeenCalledTimes(asks ? 0 : 1);
+      unmount();
+    }
+  });
+
   it("asks twice before a row the operator marked confirm", async () => {
     const user = userEvent.setup();
     const props = setup({
