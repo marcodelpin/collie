@@ -222,7 +222,9 @@ function PaletteBody({ answerKey, asks, tall, family, onClose, agent, paneId, sc
       onClose();
       return;
     }
-    if (c.dangerous && !confirm(c.command)) return; // first tap arms the confirm
+    // The drawn row stays as it was; the operator's own confirm mark may have come since (collie-07p).
+    const marked = mine?.some((own) => own.command === c.command && own.confirm === true && (own.agent === undefined || own.agent === agent)) === true;
+    if ((c.dangerous || marked) && !confirm(c.command)) return; // first tap arms the confirm
     reset();
     onSubmit(c.command);
     onClose();

@@ -5940,6 +5940,8 @@ export class SendProtocol {
     this.begin(state);
     let s0 = await this.settledS0(state);
     state.marks.s0 = s0;
+    /** The box the request started on: the draft's proof, or a probe, may hand back a later read to go on from. */
+    const asked = s0;
     // A suggestion the profile's own colour already marks (issue 854): the run knows its words and colour as
     // if a probe had proven them, so the text Collie types that starts it compares without its rest.
     this.knownSuggestion(state, s0);
@@ -6122,9 +6124,10 @@ export class SendProtocol {
       state.marks.s0 = s0;
       this.lap(state, "clear");
     }
-    // Someone turned the box to shell mode while the probe was read: nothing is typed (collie-rwq).
+    // Someone turned the box to shell mode while the probe was read: nothing is typed (collie-rwq). Held against
+    // the first read: a cursor moved to the draft's end, or a second probe, goes on from a later one (collie-07p).
     const before = state.lastRead;
-    if (before !== null && !asksForShell(request.text) && shellOf(before) === true && shellOf(s0) === false) {
+    if (before !== null && !asksForShell(request.text) && shellOf(before) === true && (shellOf(s0) === false || shellOf(asked) === false)) {
       state.queued = false;
       throw draftRefusal(state, before);
     }

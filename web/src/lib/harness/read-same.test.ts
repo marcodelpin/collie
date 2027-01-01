@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { parseAnsi } from "@/lib/ansi";
 import { splitLines, type Block } from "@/lib/blocks";
 import { readerBlocks } from "@/lib/surface/lift";
-import { multiSelectsReadSame } from "./multi-select-model";
+import { multiSelectsReadSame, type MultiSelectModel } from "./multi-select-model";
 import { previewsReadSame } from "./preview-model";
 import { promptsReadSame } from "./prompt-model";
 import { WALK_PAIRS } from "./walk-pairs";
@@ -50,5 +50,31 @@ describe("a dialog redrawn reads the same", () => {
   it.each(SAME)("%s: %s and %s", (agent, a, b) => {
     const [one, two] = [dialogOf(a, agent), dialogOf(b, agent)];
     expect([readSame(one, one), readSame(one, two), readSame(two, one)]).toEqual([true, true, true]);
+  });
+});
+
+describe("a checkbox question whose advance sends the ticks at once (omp 19's Ask form, collie-07p)", () => {
+  const card = (ticked: readonly number[], direct: boolean): MultiSelectModel => ({
+    phase: "checkbox",
+    question: "Which beds?",
+    options: ["Basil", "Tomatoes"].map((label, i) => ({ n: i + 1, label, checked: ticked.includes(i + 1) })),
+    escape: null,
+    pointer: "option",
+    pointerRow: 1,
+    steps: null,
+    advanceLabel: "Submit",
+    advanceKeys: ["Enter"],
+    toggle: "walk",
+    signature: "Which beds?",
+    regionSignature: "Which beds?",
+    advanceNeedsTick: direct,
+  });
+
+  it("drops a held Submit when a tick changed, and only there", () => {
+    expect(multiSelectsReadSame(card([1], true), card([1], true), { acts: "answers" })).toBe(true);
+    expect(multiSelectsReadSame(card([1], true), card([1, 2], true), { acts: "answers" })).toBe(false);
+    expect(multiSelectsReadSame(card([1], true), card([1, 2], true), { acts: "row", n: 1 })).toBe(true);
+    // A review page stands between the ticks and the agent on the others.
+    expect(multiSelectsReadSame(card([1], false), card([1, 2], false), { acts: "answers" })).toBe(true);
   });
 });

@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { fixtureRows, loadLabels } from "../../test/surface-corpus";
 import { parseAnsi } from "../ansi";
 import { splitLines, type StyledLine } from "../blocks";
+import { noticeOver } from "./cues";
 import { inputFrameOf, surfaceOfScreen } from "./fold";
 import { findInputFrame, pastPrompt, rowText } from "./frame";
 import { requireProfile } from "./profile";
@@ -126,5 +127,17 @@ describe("a scrolled box with nothing new around it", () => {
 
   it("is read as before by a caller that knows no earlier screen", () => {
     for (const screen of screens) expect(free(screen)).toBe(false);
+  });
+});
+
+describe("a Heads up tip with no star that comes up over a scrolled box (collie-07p)", () => {
+  const TIP = styled(["  Heads up \u00b7 a long paste is easier to review in a file", "  1: Learn more  2: Know this already  0: Dismiss", ""]);
+  const screen = (over: StyledLine[]): StyledLine[] => [...ECHO, ...ANSWER, ...over, ...EDGE, ...PLAIN, ...BOTTOM, ...FOOTS[0]!];
+
+  it("is no dialog, and hides none", () => {
+    expect(noticeOver(screen(TIP).map(rowText), findInputFrame(screen(TIP), IDLE), IDLE)?.keyRowOnly).toBe(true);
+    expect(free(screen(TIP), STOOD)).toBe(true);
+    expect(free(screen([...styled(["\u276f 1. Allow", "  2. Deny", "  Enter to confirm \u00b7 Esc to cancel", ""]), ...TIP]), STOOD)).toBe(false);
+    expect(free(screen([...styled(["\u276f 1. Allow", "  2. Deny", ""]), ...TIP]), STOOD)).toBe(false);
   });
 });

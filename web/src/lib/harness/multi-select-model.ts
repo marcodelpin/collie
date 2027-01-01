@@ -398,6 +398,8 @@ export type MultiSelectHeld =
  *  that is ticked, so its words and its tick count there, also while someone types into it. */
 function sameHeld(a: MultiSelectCheckbox, b: MultiSelectCheckbox, held: MultiSelectHeld): boolean {
   if (held.acts === "question") return true;
+  // An advance that sends the ticks at once, with no review page after it, is a yes to the ticks as they were seen.
+  if (held.acts === "answers" && a.advanceNeedsTick === true && a.options.some((o, i) => o.checked !== b.options[i]?.checked)) return false;
   if (held.acts === "answers") return a.field?.checked === b.field?.checked && (a.field?.checked !== true || a.field.text === b.field?.text);
   const checked = (m: MultiSelectCheckbox): boolean | undefined => (m.field?.n === held.n ? m.field : m.options.find((o) => o.n === held.n))?.checked;
   return checked(a) === checked(b);

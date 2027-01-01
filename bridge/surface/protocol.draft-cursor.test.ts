@@ -16,12 +16,23 @@ class CursorPane extends FakePane {
   at: number;
   /** The cursor keys do nothing. */
   deafCursor = false;
+  /** The box is in shell mode: its prompt mark is a `!`. */
+  shell = false;
+  /** The key that makes the desk turn the box to shell mode, once it was pressed. */
+  shellOn: string | null = null;
 
   constructor(draft: string, at: number) {
     super("claude");
     this.box = draft;
     this.at = at;
     const enter = this.writeKeys;
+    const drawn = this.readGrid;
+    this.readGrid = async (pane, options) => {
+      const grid = await drawn(pane, options);
+      if (!this.shell || !grid.ok) return grid;
+      const mark = grid.value.text.lastIndexOf("\u276f");
+      return { ...grid, value: { ...grid.value, text: `${grid.value.text.slice(0, mark)}!${grid.value.text.slice(mark + 1)}` } };
+    };
     const put = (what: string, text: string): Promise<MuxAck> => {
       this.calls.push(`${what}:${text}`);
       if (this.dialog === null) {
@@ -43,6 +54,7 @@ class CursorPane extends FakePane {
         }
         this.keysSeen.push(key);
         this.revision++;
+        if (key === this.shellOn) this.shell = true;
         if (this.dialog !== null) continue;
         if (key === "Right" || key === "ctrl+e") {
           const lineEnd = this.box.indexOf("\n", this.at);
@@ -152,4 +164,17 @@ describe("Add to it and Replace over a draft whose cursor is not at its end (iss
       }
     }
   });
+
+  test("the desk turns the box to shell mode while the cursor is moved: nothing is typed and no Enter (collie-07p)", async () => {
+    for (const key of ["Backspace", "ctrl+e", "Right"]) {
+      const pane = new CursorPane(DRAFT, 7);
+      pane.shellOn = key;
+      const answer = await rig({ pane }).send(" and more", { mode: "append", rowsHash: OFFERED });
+      expect(answer.receipt, key).toMatchObject({ outcome: "refused", reason: "draft_present" });
+      expect(pane.calls.filter((call) => !call.endsWith(PROBE)), key).toEqual([]);
+      expect(pane.keysSeen, key).not.toContain("Enter");
+      expect(pane.box, key).toBe(DRAFT);
+    }
+  });
+
 });

@@ -49,6 +49,7 @@ import { signInShown } from "./secret-field";
 import { edgeListHolds, noticeOver, readCuesFor, runningSign, type CueKind, type CueRead } from "./cues";
 import { coveredFrame, dialogRowShown, findInputFrame, frameEdge, otherScreenUnder, overlayInRows, pastPrompt, rowText, type Frame, type FrameRow, type IdleProfile } from "./frame";
 import { LOST_STOP_READS, LOST_STOP_SPAN_MS, SETTLE_MS, type EdgeKind } from "./edges";
+import { noticeCueRows } from "./notice";
 import { snowless } from "./snow";
 import { isFree, type Ask, type Surface, type SurfaceComposer, type SurfaceModal, type SurfaceReason, type SurfaceTurn } from "./surface";
 
@@ -316,7 +317,10 @@ function nothingNew(rows: readonly FrameRow[], found: Frame, idle: IdleProfile, 
   const above = rows.slice(0, found.top);
   const notice = noticeOver(rows.map(rowText), found, idle);
   if (readCuesFor(above.filter((row, i) => (notice === null || i < notice.first) && rowText(row).trim() !== ""), null, idle).cues.some((cue) => KEY_CUES.has(cue.kind))) return false;
-  return none(rowsSince(above, stood, idle.volatile.above.snow === true)) && none(rows.slice(last + 1)) && typed.strength !== "strong" && typed.cues.every((cue) => cue.kind === "numbered-list");
+  // The rows of the notice every cue read leaves out. Its head and the rows beside it stay in the read.
+  const keys = notice === null ? null : noticeCueRows(notice);
+  const shown = keys === null ? above : above.filter((_row, i) => i < keys.first || i > keys.last);
+  return none(rowsSince(shown, stood, idle.volatile.above.snow === true)) && none(rows.slice(last + 1)) && typed.strength !== "strong" && typed.cues.every((cue) => cue.kind === "numbered-list");
 }
 
 /**

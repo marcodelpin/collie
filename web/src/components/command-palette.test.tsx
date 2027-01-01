@@ -220,6 +220,19 @@ describe("CommandPalette", () => {
     expect(props.onSubmit).toHaveBeenCalledExactlyOnceWith("/new");
   });
 
+  it("asks twice before a drawn row whose confirm mark comes while the sheet is open (collie-07p)", async () => {
+    const user = userEvent.setup();
+    const props = { open: true, onClose: vi.fn(), agent: "omp", onInsert: vi.fn(), onSubmit: vi.fn() };
+    const { rerender } = render(<CommandPalette {...props} />);
+    await screen.findByText("/record");
+    const own = { agent: "omp", command: "/record", description: "Record the screen", takesArg: false, argHint: "", confirm: true };
+    rerender(<CommandPalette {...props} mine={[own]} />);
+    await user.click(screen.getByText("/record"));
+    expect(props.onSubmit).not.toHaveBeenCalled();
+    await user.click(screen.getByText("/record"));
+    expect(props.onSubmit).toHaveBeenCalledExactlyOnceWith("/record");
+  });
+
   it("asks twice before a row the operator marked confirm", async () => {
     const user = userEvent.setup();
     const props = setup({
